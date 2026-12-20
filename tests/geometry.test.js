@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   screenToWorld, worldToScreen, cellOf, cellKey, parseCellKey, cellRect,
-  distanceFt, calibrate, snapDoor, clampToRevealed,
+  distanceFt, clampView, calibrate, snapDoor, clampToRevealed,
 } from '../js/geometry.js';
 
 const view = { panX: 100, panY: 50, zoom: 2 };
@@ -90,4 +90,21 @@ test('clampToRevealed blocks moves into fogged cells', () => {
   const last = { x: 70, y: 80 }; // inside cell 1_1
   assert.deepEqual(clampToRevealed(75, 85, last, grid, revealed), { x: 75, y: 85 });
   assert.deepEqual(clampToRevealed(200, 200, last, grid, revealed), { x: 70, y: 80 });
+});
+
+test('clampView keeps the map covering the viewport', () => {
+  // viewport 800×600, map 1000×1000 at zoom 1: pan must stay in [-200, 0] × [-400, 0]
+  assert.deepEqual(clampView({ panX: 50, panY: 30, zoom: 1 }, 800, 600, 1000, 1000), { panX: 0, panY: 0, zoom: 1 });
+  assert.deepEqual(clampView({ panX: -900, panY: -900, zoom: 1 }, 800, 600, 1000, 1000), { panX: -200, panY: -400, zoom: 1 });
+  assert.deepEqual(clampView({ panX: -100, panY: -100, zoom: 1 }, 800, 600, 1000, 1000), { panX: -100, panY: -100, zoom: 1 });
+});
+
+test('clampView centres an axis where the map is smaller than the viewport', () => {
+  // map 1000×1000 at zoom 0.6 = 600×600 in an 800×600 viewport: x centred, y exact fit
+  assert.deepEqual(clampView({ panX: -50, panY: 20, zoom: 0.6 }, 800, 600, 1000, 1000), { panX: 100, panY: 0, zoom: 0.6 });
+});
+
+test('clampView leaves the view alone before a map loads', () => {
+  const v = { panX: 40, panY: 40, zoom: 0.4 };
+  assert.equal(clampView(v, 800, 600, 0, 0), v);
 });
