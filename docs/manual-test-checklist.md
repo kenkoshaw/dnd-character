@@ -12,8 +12,10 @@
 - [ ] Player drag: live in DM window, blocked by fog, snaps back on fog drop
 - [ ] Ruler: shows both directions, red past walk speed, per-user toggle,
       clears on release and on toggle-off; killed tab mid-drag leaves no ghost
-- [ ] Fog: click toggles; drag from clear start adds fog; drag from fog start
-      reveals; player updates only on release; reveal all / hide all
+- [ ] Fog: press/drag hides; Ctrl/⌘+press reveals (green preview); 15×15 brush;
+      Mac Ctrl+click no context menu; player updates only on release; reveal all / hide all
+- [ ] View can't pan off the map at any zoom; zoom-out stops at fit; window resize re-clamps
+- [ ] Character tokens nearly fill a square; ruler counts diagonals as 5 ft
 - [ ] Doors: snap preview h/v flips near intersections, add, delete (preview
       never blocks deleting), hidden under fog for players
 - [ ] Monsters: add PNG with HP, spawn at view center, copy (stays in bounds),

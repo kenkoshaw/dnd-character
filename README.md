@@ -20,10 +20,10 @@ HP tracking, live token movement with distance rulers.
   same character just means two hands on one token.)
 - DM: upload map → place two points on grid intersections (pan/zoom freely,
   a third click adjusts) → OK → fine-tune → set start tile. New maps start
-  fully revealed with the grid hidden — paint fog ON and toggle the grid as
-  you like. Doors, monsters, and HP tracking live in the left rail.
+  fully revealed with the grid hidden — press to paint fog on, Ctrl+press
+  (⌘ on Mac) to reveal, and toggle the grid as you like. Doors, monsters, and HP tracking live in the left rail.
 - Players: drag your token (only within revealed squares — the label shows
-  distance in feet and turns red past your walk speed). The 📏 button toggles
+  distance in feet, 5 ft per square including diagonals, and turns red past your walk speed). The 📏 button toggles
   rulers for yourself.
 - Everything syncs live and persists — come back to the same URL next session.
 
