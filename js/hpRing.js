@@ -2,8 +2,8 @@
 // The arc starts at 12 o'clock and runs clockwise for cur/max of the circle;
 // losing HP shrinks it back anticlockwise towards 12.
 
-export const RING_RADIUS = 44;  // in a 100×100 viewBox
-export const RING_WIDTH = 12;   // 12% of the token size
+export const RING_RADIUS = 48;  // in a 100×100 viewBox: the ring hugs the token's edge
+export const RING_WIDTH = 4;    // 4% of the token size, so the portrait shows
 const CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 // stroke-dasharray for the arc: [visible length, gap].

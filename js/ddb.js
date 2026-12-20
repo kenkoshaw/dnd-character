@@ -144,6 +144,16 @@ export function attacks(c) {
   return list;
 }
 
+// The character's D&D Beyond portrait, or null. Only DDB's own avatar host is
+// accepted, because the URL goes straight into an <img src>. DDB sends a
+// 150 px crop; 300 px stays sharp on a zoomed-in token.
+const AVATAR = /^https:\/\/www\.dndbeyond\.com\/avatars\/[\w\-./]+(\?[\w\-.=&%]*)?$/;
+export function avatarUrl(c) {
+  const url = c?.decorations?.avatarUrl;
+  if (typeof url !== 'string' || !AVATAR.test(url)) return null;
+  return url.replace('width=150&height=150', 'width=300&height=300');
+}
+
 // Everything the board stores, one field at a time: a rule that throws on an
 // unexpected build loses only its own field (listed in `failed`).
 export function summarize(c) {
@@ -153,6 +163,7 @@ export function summarize(c) {
   const scores = mods && attempt('scores', () => abilityScores(c, mods));
   return {
     name: attempt('name', () => String(c.name).trim()),
+    avatar: avatarUrl(c),
     walk: mods ? attempt('walk', () => walkSpeed(c, mods)) : undefined,
     jump: scores ? attempt('jump', () => jump(scores.strength)) : undefined,
     hp: scores ? attempt('hp', () => hitPoints(c, scores, mods)) : undefined,
@@ -177,6 +188,23 @@ export function effective(ddb) {
 }
 
 // "just now", "3 min ago", "2 h ago", "5 days ago".
+// The picture a character's token shows: the D&D Beyond portrait, unless the
+// player picked their own picture after linking.
+export function tokenImage(ch) {
+  return ch?.imageChoice !== 'own' && ch?.ddb?.avatar ? ch.ddb.avatar : ch?.imageB64;
+}
+
+// "38/38 HP" or "30/38 HP (+5 temp)", from effective().
+export function hpText(eff) {
+  return `${eff.hpCur}/${eff.hpMax} HP${eff.hpTemp ? ` (+${eff.hpTemp} temp)` : ''}`;
+}
+
+const ACT_LABEL = { A: 'action', BA: 'bonus action', R: 'reaction', S: 'special' };
+// "Acupuncture Needle · 20/60 ft · action" (caller escapes it).
+export function attackText(a) {
+  return `${a.name} · ${a.long ? `${a.range}/${a.long}` : a.range} ft · ${ACT_LABEL[a.act] || ''}${a.save ? ' · save' : ''}`;
+}
+
 export function ago(then, now = Date.now()) {
   const minutes = Math.floor((now - then) / 60000);
   if (minutes < 1) return 'just now';
@@ -194,7 +222,7 @@ export function ago(then, now = Date.now()) {
 // (the ruler's single source) from the effective walk speed.
 export function syncUpdates(prev, summary, id, now = Date.now()) {
   const updates = { 'ddb/id': id, 'ddb/syncedAt': now };
-  for (const field of ['name', 'walk', 'jump', 'hp']) {
+  for (const field of ['name', 'avatar', 'walk', 'jump', 'hp']) {
     if (summary[field] !== undefined) updates[`ddb/${field}`] = summary[field];
   }
   if (summary.attacks !== undefined) {

@@ -27,10 +27,11 @@ button { cursor: pointer; }
 .token img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 .token.dragging { cursor: grabbing; z-index: 5; }
 .token .hp-ring { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.token.linked img { position: absolute; inset: 12%; width: 76%; height: 76%; border-radius: 50%; }
+.token.linked img { position: absolute; inset: 4%; width: 92%; height: 92%; border-radius: 50%; }
 .door { position: absolute; background: #b07a45; border: 1px solid #7a5230; border-radius: 3px; }
 #overlay { pointer-events: none; overflow: visible; z-index: 10; }
-.tooltip { position: absolute; background: rgba(10,10,14,.9); padding: 4px 8px; border-radius: 4px; font-size: 12px; white-space: nowrap; pointer-events: none; z-index: 20; }
+.tooltip { position: fixed; background: rgba(10,10,14,.9); padding: 4px 8px; border-radius: 4px; font-size: 12px; white-space: nowrap; z-index: 20; }
+.tooltip .tip-name { background: none; border: 0; padding: 0; color: #8ab4ff; font: inherit; text-decoration: underline; cursor: pointer; }
 .hpbar { height: 5px; background: #444; border-radius: 3px; margin-top: 3px; }
 .hpbar > div { height: 100%; background: #b04a4a; border-radius: 3px; }
 
@@ -82,3 +83,9 @@ button { cursor: pointer; }
 .ctx-menu div.disabled { color: #888; cursor: default; }
 .ctx-menu div.disabled:hover { background: none; }
 .ctx-menu small { display: block; font-size: 11px; color: #d08a8a; margin-top: 2px; }
+.card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.card-head h3 { margin: 0; }
+.card-portrait { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
+.card-stats { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 13px; }
+.card-stats dt { color: #aaa; }
+.card-attacks { margin: 2px 0 6px; padding-left: 16px; font-size: 12px; }

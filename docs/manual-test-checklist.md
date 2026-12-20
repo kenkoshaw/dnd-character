@@ -37,4 +37,7 @@
 - [ ] Hidden attack survives Resync; ring colour syncs to other windows
 - [ ] Private character → Public message; junk link → link message; Worker down → "Couldn't reach"
 - [ ] Unlink → ring gone, walk box back with the last speed
+- [ ] Linked token shows the D&D Beyond portrait; uploading a picture replaces it, "Use D&D Beyond picture" brings it back
+- [ ] Hover shows name · HP only; clicking the name opens the read-only card (any character; "Edit" only on your own)
+- [ ] Drag a token, keep the mouse still, Ctrl+Z → the hover label closes
 - [ ] `node --test` green (Node ≥ 20)

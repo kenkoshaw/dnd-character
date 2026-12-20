@@ -2,6 +2,7 @@ import * as store from '../store.js';
 import { cropCircle } from './cropper.js';
 import { esc } from './esc.js';
 import { ctx } from '../campaign.js';
+import { tokenImage } from '../ddb.js';
 
 // onRole({ kind: 'dm' }) or onRole({ kind: 'char', charId })
 // Roles are freely selectable — no claims or locks. A role only scopes what
@@ -39,14 +40,14 @@ export function showRolePopup(root, cid, onRole) {
     for (const [id, ch] of Object.entries(chars)) {
       if (ch.hidden) continue; // DM re-activates hidden characters via Settings
       const label = esc(ch.name) + (ch.speed ? ` · ${ch.speed} ft` : '');
-      list.appendChild(row(ch.imageB64, label, () => choose({ kind: 'char', charId: id })));
+      list.appendChild(row(tokenImage(ch), label, () => choose({ kind: 'char', charId: id })));
     }
   }
 
   function row(img, label, onClick) {
     const div = document.createElement('div');
     div.className = 'role-row free';
-    div.innerHTML = (img && img.startsWith('data:') ? `<img src="${img}">` : `<span>${img}</span>`)
+    div.innerHTML = (img && /^(data:|https:)/.test(img) ? `<img src="${esc(img)}">` : `<span>${img}</span>`)
       + `<span>${label}</span>`;
     div.onclick = onClick;
     return div;
