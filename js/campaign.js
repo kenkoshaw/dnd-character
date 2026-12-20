@@ -9,11 +9,13 @@ import { createTokenLayer } from './render/tokenLayer.js';
 import { createFogLayer } from './render/fogLayer.js';
 import { createOverlayLayer } from './render/overlayLayer.js';
 import { createDoorLayer } from './render/doorLayer.js';
+import { createWallLayer } from './render/wallLayer.js';
 import { createRail } from './ui/rail.js';
 import { showDmPanel } from './ui/dmPanel.js';
 import { showCharacterPanel } from './ui/characterPanel.js';
 import { createFogTool } from './tools/fogTool.js';
 import { createDoorTool } from './tools/doorTool.js';
+import { createWallTool } from './tools/wallTool.js';
 import { createMonsterTool } from './tools/monsterTool.js';
 import { roomList, visibleRoomIds, roomOf, fallbackRoomId, pickView } from './rooms.js';
 import { createTabBar } from './ui/tabBar.js';
@@ -24,7 +26,7 @@ import { bindUndoKey, resetMoves } from './moves.js';
 // Shared per-campaign context, extended by later tasks.
 export const ctx = {
   cid: null, role: null, // {kind:'dm'} | {kind:'char', charId}
-  grid: null, revealed: new Set(), viewMapId: null, mapSize: { w: 0, h: 0 },
+  grid: null, revealed: new Set(), walls: new Set(), viewMapId: null, mapSize: { w: 0, h: 0 },
   characters: {},
   rooms: [], roomIndex: null, legacyActiveId: null, // see the Rooms block in enterCampaign
 };
@@ -55,6 +57,7 @@ export function enterCampaign(root, cid, meta) {
   ctx.layers.tokens = createTokenLayer(ctx.world.el);
   ctx.layers.doors = createDoorLayer(ctx.world.el, ctx.layers.tokens.monstersEl);
   ctx.layers.fog = createFogLayer(ctx.world.el, ctx.layers.tokens.charsEl);
+  ctx.layers.walls = createWallLayer(ctx.world.el, ctx.layers.tokens.charsEl);
   ctx.layers.overlay = createOverlayLayer(ctx.world.el);
   ctx.world.registerHandler(e => ctx.layers.tokens.dragHandler(e));
   ctx.unsubs.push(store.sub(`campaigns/${cid}/characters`, chars => {
@@ -132,6 +135,8 @@ export function enterCampaign(root, cid, meta) {
     unsubMap?.();
     unsubMap = null;
     ctx.grid = null; // no snapping/rendering against the old map's grid while the new map loads
+    ctx.walls = new Set();
+    ctx.layers.walls.render();
     ctx.world.el.style.visibility = mapId ? '' : 'hidden'; // no open room: show nothing
     redrawRulers(); // rulers belong to one room
     ctx.tabBar?.render();
@@ -144,6 +149,8 @@ export function enterCampaign(root, cid, meta) {
       ctx.revealed = new Set(Object.keys(map.fog || {}));
       ctx.layers.fog.draw(ctx.revealed, ctx.fogPreview || null);
       ctx.layers.doors.render(map.doors);
+      ctx.walls = new Set(Object.keys(map.walls || {}));
+      ctx.layers.walls.render(); // skips itself unless walls, room, grid or role changed
       ctx.monsterData = map.monsters || {};
       ctx.layers.tokens.renderMonsters(ctx.monsterData, ctx.monsterLib);
       ctx.layers.map.setImage(map.image);
@@ -175,6 +182,7 @@ function refreshRoleViews() {
   resetMoves(); // undo only ever covers this role's own moves
   ctx.chooseView?.(); // players never keep a locked room the DM was viewing
   ctx.layers?.fog?.draw(ctx.revealed, ctx.fogPreview || null);
+  ctx.layers?.walls?.render(); // DM-only
   ctx.layers?.tokens?.renderMonsters(ctx.monsterData || {}, ctx.monsterLib);
   ctx.layers?.tokens?.renderCharacters(ctx.characters);
 }
@@ -234,6 +242,7 @@ function startUi(root, role) {
   if (role.kind === 'dm') {
     rail.button('☁', 'Fog of war', b => rail.setTool('fog', b)).dataset.tool = 'fog';      // handler Task 12
     rail.button('🚪', 'Doors', b => rail.setTool('door', b)).dataset.tool = 'door';         // handler Task 14
+    rail.button('🧱', 'Walls', b => rail.setTool('wall', b)).dataset.tool = 'wall';
     const monsterTool = createMonsterTool(rail, () => ctx.monsterLib);
     toolCleanups.push(monsterTool.bindTokenMenus(document.querySelector('#viewport')));
     rail.button('👾', 'Monsters', () => monsterTool.showPopover());
@@ -246,6 +255,10 @@ function startUi(root, role) {
     toolCleanups.push(ctx.world.registerHandler(e => doorTool.pointerHandler(e)));
     toolCleanups.push(doorTool.dispose);
     rail.onToolChange(t => { if (t !== 'door') ctx.layers.doors.hidePreview(); });
+    const wallTool = createWallTool(rail, document.querySelector('#viewport'));
+    toolCleanups.push(ctx.world.registerHandler(e => wallTool.pointerHandler(e)));
+    toolCleanups.push(wallTool.dispose);
+    rail.onToolChange(t => { if (t === 'wall') wallTool.showPopover(); });
   }
   if (role.kind === 'char')
     rail.button('🧝', 'Edit character', () => showCharacterPanel(rail, role.charId));
