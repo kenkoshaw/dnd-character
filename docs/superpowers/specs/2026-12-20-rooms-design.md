@@ -20,7 +20,7 @@ everyone Ctrl+clicks (or right-clicks) a revealed square there → **Move here**
 
 | Topic | Decision |
 |---|---|
-| Room = | an existing map (`maps/<mapId>`), unchanged in shape |
+| Room = | an existing map (`maps/<mapId>`), unchanged in shape, plus a small tab entry in `rooms/<mapId>` |
 | Player visibility | Only **unlocked** rooms appear; players don't see locked tabs or how many rooms exist |
 | Viewing | Players can open any unlocked tab, even if their character is elsewhere |
 | Moving between rooms | Player (own character) or DM (anyone), via **Move here** on a revealed square of an unlocked room |
@@ -37,8 +37,8 @@ Changes under `campaigns/<cid>/`:
 ```
 maps/<mapId>:
   name, image, grid, startTile, fog, doors, monsters   # unchanged
-  unlocked: bool        # NEW. DM-set. Players only see unlocked rooms
-  order: number         # NEW. Tab order (DM drags to reorder)
+rooms/<mapId>:          # NEW. Tab index: small, so the tab bar never loads images
+  name, unlocked: bool, order: number
 characters/<charId>:
   room: <mapId>         # NEW. The room the character is in
   positions/<mapId>: {x, y}                             # unchanged, per room
@@ -47,17 +47,24 @@ drags/<sessionId>:
 activeMapId             # LEGACY. Read for migration only, never written
 ```
 
-**Migration (on load, no write needed):**
+Why a separate `rooms/` index: storing `unlocked` and `order` on `maps/<mapId>`
+would make every player download every room's image (up to ~2 MB each) just
+to draw the tab bar. (Changed from the first draft during planning.)
 
-- A map with no `unlocked` field counts as unlocked if it is the legacy
-  `activeMapId`, locked otherwise.
-- A character with no `room` is in the legacy `activeMapId` room.
-- A map with no `order` sorts after ordered ones, by name.
-- The first DM write to a room (lock/unlock/reorder) writes the real fields.
+**Migration:**
 
-New characters (role popup → create) get `room` = the first unlocked room by
-`order`, positioned at that room's `startTile` (today's spawn logic, aimed at
-`room` instead of `activeMapId`).
+- No `rooms/` index yet (campaign made before rooms): everyone sees the legacy
+  `activeMapId` map as the one open room.
+- The first time a DM opens the campaign, their browser writes the index once
+  from `maps/`: the legacy active map unlocked with order 0, every other map
+  locked, ordered by name.
+- A room with no `order` sorts after ordered ones, by name.
+- A character with no `room` is in the **fallback room**: the legacy
+  `activeMapId` while that map still exists, else the first unlocked room.
+
+New characters are created without a `room`. They appear in the fallback
+room's start tile the first time someone views it (today's spawn logic), and
+that spawn writes `room` so the character stays there.
 
 ## 4. Viewing a room
 
@@ -84,7 +91,7 @@ A row of tabs across the top of the screen (above the map, right of the rail).
 - **DM:** every room. Locked rooms show 🔒 and a dimmed label.
   - Click: view the room.
   - Right-click (Ctrl+click on Mac) a tab: Unlock/Lock, Rename,
-    Recalibrate grid, Delete room (typed confirmation; characters in it
+    Grid and start tile, Delete room (typed confirmation; characters in it
     move to the first other unlocked room's start tile).
   - Drag a tab sideways to reorder (writes `order`).
   - **+** at the end: add a room (§7).
@@ -101,9 +108,9 @@ A row of tabs across the top of the screen (above the map, right of the rail).
   - Disabled with a reason if the square is fogged ("That square is hidden"),
     or the role is not a character.
   - Works on any unlocked tab, including a room the character isn't in.
-- **DM menu:** "Move <name> here" for each non-hidden character, plus the
-  existing monster menu entries when the click is on a monster. The DM can
-  target fogged squares.
+- **DM menu:** "Move <name> here" for each non-hidden character. The DM can
+  target fogged squares. Right-click on a monster still opens the existing
+  monster menu instead.
 - **Result:** one Firebase update on the character:
   `{ room: viewMapId, 'positions/<viewMapId>': {x, y} }`, at the centre of the
   clicked square. Everyone sees the token leave the old room and appear in the
@@ -132,12 +139,13 @@ A row of tabs across the top of the screen (above the map, right of the rail).
 2. A **rectangle cropper** opens (modal, like the token cropper): the whole
    image with a draggable, resizable rectangle (corner handles), defaulting to
    the whole image. Fields: room name.
-3. **Create room**: the crop is re-encoded with the existing
-   `processMapImage` pipeline (JPEG ≤ ~2 MB), saved as a new map with
-   `unlocked: false` and `order` = last + 1, and the calibration flow opens on
-   it.
-4. The cropper then offers **Crop another room from this image**, which
-   reopens it on the same picture, so one image becomes several rooms.
+3. **Create room**: the crop is re-encoded with the same JPEG steps as an
+   uploaded map (≤ ~2 MB), saved as a new map with `unlocked: false` and
+   `order` = last + 1. The cropper closes and the calibration flow opens on it.
+4. **Create and crop another** does the same but keeps the cropper open on
+   the same picture, so one image becomes several rooms. Calibration then
+   opens on the last room made; the DM sets up the others from their tabs
+   (right-click → Grid and start tile).
 
 The first-run setup wizard uses the same cropper for its first room and
 creates it `unlocked: true`.
@@ -154,12 +162,14 @@ creates it `unlocked: true`.
 ## 9. Testing
 
 - **Unit** (pure helpers in a new `js/rooms.js`):
-  - `visibleRooms(maps, isDm, legacyActiveId)` — unlocked filter, order and
-    migration fallbacks.
-  - `roomOf(character, legacyActiveId)`.
-  - `canMoveHere(role, room, cellKey, revealed)` with reasons.
-  - Undo stack: push, pop, cap at 20, empty pop.
-  - `cropRect` clamping (rectangle inside the image, minimum size).
+  - `roomList(index, legacyActiveId)` and `visibleRoomIds(list, isDm)` —
+    order, unlocked filter, no-index fallback.
+  - `roomOf(character, fallbackRoom)`.
+  - `canMoveHere({isDm, unlocked, revealed, key})` with reasons.
+  - Undo stack: push, pop, cap at 20, empty pop; `undoWrite` paths.
+  - `clampCrop` clamping (rectangle inside the image, minimum size).
+  - `fallbackRoomId`, `pickView` (follow, keep, locked → back), `reorderIds`,
+    `indexFromMaps`.
 - **Manual** (three windows: DM, player A, player B):
   - DM adds two rooms from one image via crop; both locked; players see no
     new tabs.
