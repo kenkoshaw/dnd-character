@@ -79,3 +79,6 @@ button { cursor: pointer; }
 .tab.add { font-weight: 700; }
 .tab-dot { color: #52c46a; margin-left: 6px; font-size: 10px; vertical-align: middle; }
 .tabs-empty { padding: 6px 12px; border-radius: 8px; background: #22222add; color: #9aa; font-size: 13px; }
+.ctx-menu div.disabled { color: #888; cursor: default; }
+.ctx-menu div.disabled:hover { background: none; }
+.ctx-menu small { display: block; font-size: 11px; color: #d08a8a; margin-top: 2px; }

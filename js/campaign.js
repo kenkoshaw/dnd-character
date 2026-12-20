@@ -18,6 +18,8 @@ import { createMonsterTool } from './tools/monsterTool.js';
 import { roomList, visibleRoomIds, roomOf, fallbackRoomId, pickView } from './rooms.js';
 import { createTabBar } from './ui/tabBar.js';
 import { ensureRoomIndex } from './roomOps.js';
+import { bindMoveHere } from './ui/moveHere.js';
+import { bindUndoKey, resetMoves } from './moves.js';
 
 // Shared per-campaign context, extended by later tasks.
 export const ctx = {
@@ -122,6 +124,7 @@ export function enterCampaign(root, cid, meta) {
   ctx.setView = setView;
   ctx.unsubs.push(store.sub(`campaigns/${cid}/rooms`, v => { ctx.roomIndex = v; chooseView(); }));
   ctx.unsubs.push(store.sub(`campaigns/${cid}/activeMapId`, v => { ctx.legacyActiveId = v; chooseView(); }));
+  ctx.unsubs.push(bindUndoKey());
 
   function setView(mapId) {
     ctx.viewMapId = mapId;
@@ -169,6 +172,7 @@ export function enterCampaign(root, cid, meta) {
 // so every role change must repaint them or the previous role's view lingers.
 function refreshRoleViews() {
   ctx.followedRoom = undefined; // a new role starts on its own character's room
+  resetMoves(); // undo only ever covers this role's own moves
   ctx.chooseView?.(); // players never keep a locked room the DM was viewing
   ctx.layers?.fog?.draw(ctx.revealed, ctx.fogPreview || null);
   ctx.layers?.tokens?.renderMonsters(ctx.monsterData || {}, ctx.monsterLib);
@@ -226,6 +230,7 @@ function startUi(root, role) {
   ctx.tabBar = createTabBar(rail);
   ctx.tabBar.render();
   if (role.kind === 'dm') ensureRoomIndex(ctx.cid).catch(err => toast(err.message));
+  toolCleanups.push(bindMoveHere(document.querySelector('#viewport'), rail));
   if (role.kind === 'dm') {
     rail.button('☁', 'Fog of war', b => rail.setTool('fog', b)).dataset.tool = 'fog';      // handler Task 12
     rail.button('🚪', 'Doors', b => rail.setTool('door', b)).dataset.tool = 'door';         // handler Task 14

@@ -1,0 +1,70 @@
+import { cellOf, cellKey, cellRect } from '../geometry.js';
+import { ctx, toast } from '../campaign.js';
+import { canMoveHere } from '../rooms.js';
+import { moveCharacter } from '../moves.js';
+import { esc } from './esc.js';
+
+// Right-click, or Ctrl/⌘+click, on the map → "Move <name> here".
+// Players: their own character, revealed squares of an unlocked room.
+// DM: any character that isn't hidden, any square. Tools that use Ctrl
+// (fog, doors) win while active; tokens keep their drag and menus.
+export function bindMoveHere(viewport, rail) {
+  const applies = e => rail === ctx.rail && !rail.getTool() && ctx.role && ctx.grid
+    && ctx.viewMapId && !e.target.closest('.token');
+
+  // Ctrl/⌘+click arrives as a pointerdown (Mac Ctrl+click also fires contextmenu).
+  const onPointer = e => {
+    if (!(e.ctrlKey || e.metaKey) || !applies(e)) return false;
+    openMenu(e);
+    return true; // no pan
+  };
+  const onContext = e => {
+    if (!applies(e)) return;
+    e.preventDefault();
+    if (!e.ctrlKey) openMenu(e); // with Ctrl held, onPointer already opened it
+  };
+  const unregister = ctx.world.registerHandler(onPointer);
+  viewport.addEventListener('contextmenu', onContext);
+  return () => { unregister(); viewport.removeEventListener('contextmenu', onContext); };
+
+  function openMenu(e) {
+    document.querySelector('.ctx-menu')?.remove();
+    const isDm = ctx.role.kind === 'dm';
+    const who = isDm
+      ? Object.entries(ctx.characters).filter(([, ch]) => !ch.hidden)
+      : [[ctx.role.charId, ctx.characters[ctx.role.charId]]].filter(([, ch]) => ch);
+    if (!who.length) return;
+    const w = ctx.world.toWorld(e);
+    const c = cellOf(w.x, w.y, ctx.grid);
+    const r = cellRect(c.col, c.row, ctx.grid);
+    const spot = { x: r.x + r.w / 2, y: r.y + r.h / 2 }; // centre of the clicked square
+    const room = ctx.viewMapId;
+    const check = () => canMoveHere({
+      isDm, unlocked: Boolean(ctx.rooms.find(x => x.id === room)?.unlocked),
+      revealed: ctx.revealed, key: cellKey(c.col, c.row),
+    });
+    const first = check();
+
+    const div = document.createElement('div');
+    div.className = 'ctx-menu';
+    div.style.left = `${e.clientX}px`; div.style.top = `${e.clientY}px`;
+    div.innerHTML = who.map(([id, ch]) => first.ok
+      ? `<div data-id="${esc(id)}">Move ${esc(ch.name)} here</div>`
+      : `<div class="disabled">Move ${esc(ch.name)} here<small>${esc(first.reason)}</small></div>`).join('');
+    document.body.appendChild(div);
+    // Close on the next press elsewhere (a click would close it straight away:
+    // the Ctrl+click that opened it ends in one).
+    const onDown = ev => { if (!div.contains(ev.target)) close(); };
+    const close = () => { div.remove(); removeEventListener('pointerdown', onDown, true); };
+    setTimeout(() => addEventListener('pointerdown', onDown, true));
+    div.onclick = ev => {
+      const id = ev.target.closest('[data-id]')?.dataset.id;
+      if (!id) return;
+      close();
+      if (room !== ctx.viewMapId) return; // the tab changed under the menu
+      const now = check(); // the room may have been locked meanwhile
+      if (!now.ok) { toast(now.reason); return; }
+      moveCharacter(id, room, spot.x, spot.y).catch(err => toast(err.message));
+    };
+  }
+}
