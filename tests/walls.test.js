@@ -220,7 +220,7 @@ test('clampIntoMap pulls a point back so that it is insideMap, and leaves good p
     assert.ok(p.x >= 0 && p.x < W && p.y >= 0 && p.y < H, `on the picture: (${p.x}, ${p.y})`);
   }
   const p = clampIntoMap(-100, 100, grid, W, H);
-  assert.equal(p.x, 10); // pulled to the nearest valid edge (the first square's left side)
+  assert.equal(p.x, 32.5); // pulled to the nearest valid edge (the first square's left side), plus half a token (0.45 square)
   assert.equal(p.y, 100);
   assert.deepEqual(clampIntoMap(5, 5, grid, 20, 20), { x: 5, y: 5 }); // no square on a 20px map: unchanged
 });

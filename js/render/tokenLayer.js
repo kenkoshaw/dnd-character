@@ -184,10 +184,13 @@ export function createTokenLayer(worldEl) {
       if (ev.pointerId !== e.pointerId) return;
       let w = ctx.world.toWorld(ev);
       if (!isDm) {
+        // Past the map edge: slide along the edge (a fast drag would otherwise
+        // stop a square or more short of it).
+        if (!insideMap(w.x, w.y, ctx.grid, ctx.mapSize.w, ctx.mapSize.h))
+          w = clampIntoMap(w.x, w.y, ctx.grid, ctx.mapSize.w, ctx.mapSize.h);
         w = clampToRevealed(w.x, w.y, last, ctx.grid, ctx.revealed);
-        // Walls and the map edge refuse a step like fog does: stay at the last allowed point.
-        if (!insideMap(w.x, w.y, ctx.grid, ctx.mapSize.w, ctx.mapSize.h)
-          || segmentBlocked(last, w, ctx.walls, ctx.grid)) w = { x: last.x, y: last.y };
+        // Walls refuse a step like fog does: stay at the last allowed point.
+        if (segmentBlocked(last, w, ctx.walls, ctx.grid)) w = { x: last.x, y: last.y };
       }
       last = w;
       el.style.left = `${w.x - el.offsetWidth / 2}px`;
