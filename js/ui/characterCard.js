@@ -31,7 +31,7 @@ export function showCharacterCard(rail, charId) {
   const line = a => {
     if (!a.attack) return `<li>${esc(a.name)}</li>`;
     attackByKey.set(a.attack.key, a.attack);
-    const text = esc(attackText(a.attack));
+    const text = esc(attackText(a.attack, false)); // the section heading says the action type
     return `<li>${mine ? `<button class="card-attack" data-key="${esc(a.attack.key)}">${text}</button>` : text}</li>`;
   };
   const section = ([act, title]) => {
