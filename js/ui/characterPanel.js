@@ -3,20 +3,24 @@ import { ctx, toast } from '../campaign.js';
 import { cropCircle } from './cropper.js';
 import { esc } from './esc.js';
 import { ddbEnabled, syncCharacter, setOverride, setAttackHidden, setRingColor, unlink } from '../ddbSync.js';
-import { effective, ago } from '../ddb.js';
+import { effective, ago, attackText } from '../ddb.js';
 
-const ACT_LABEL = { A: 'action', BA: 'bonus action', R: 'reaction', S: 'special' };
 const OVERRIDES = [['walk', 'Walk (ft)'], ['jumpLong', 'Long jump (ft)'], ['jumpHigh', 'High jump (ft)'], ['hpMax', 'Max HP']];
 
 export function showCharacterPanel(rail, charId) {
   const ch = ctx.characters?.[charId];
   if (!ch) return;
   const linked = ddbEnabled() && Boolean(ch.ddb?.id); // proxy off → plain walk box again
+  // A D&D Beyond portrait is used until the player uploads their own picture.
+  const portrait = ch.ddb?.avatar;
+  const ownPicture = ch.imageChoice === 'own';
   rail.showPopover(p => {
     p.innerHTML = `<h3>Your character</h3>
       <label>Name</label><input id="cpName" value="${esc(ch.name)}">
       ${linked ? '' : `<label>Walk speed (ft)</label><input id="cpSpeed" type="number" step="5" min="0" value="${ch.speed}">`}
       <label>Replace image</label><input id="cpImg" type="file" accept="image/*">
+      ${portrait && !ownPicture ? '<div class="help">Using your D&D Beyond picture. Choose a file to use your own instead.</div>' : ''}
+      ${portrait && ownPicture ? '<button id="cpDdbPic">Use D&D Beyond picture</button>' : ''}
       <button class="primary" id="cpSave">Save</button>
       ${ddbEnabled() ? ddbSection(ch) : ''}`;
     p.querySelector('#cpSave').onclick = async () => {
@@ -29,11 +33,16 @@ export function showCharacterPanel(rail, charId) {
           const b64 = await cropCircle(file);
           if (!b64) return; // crop cancelled — keep editing
           updates.imageB64 = b64;
+          updates.imageChoice = 'own'; // beats the D&D Beyond portrait, also after resyncs
         }
         await store.patch(`campaigns/${ctx.cid}/characters/${charId}`, updates);
         rail.closePopover();
       } catch (e) { toast(e.message); }
     };
+    p.querySelector('#cpDdbPic')?.addEventListener('click', async () => {
+      await store.patch(`campaigns/${ctx.cid}/characters/${charId}`, { imageChoice: null });
+      showCharacterPanel(rail, charId);
+    });
     if (ddbEnabled()) bindDdb(rail, p, charId, ch);
   });
 }
@@ -56,7 +65,7 @@ function ddbSection(ch) {
     .sort(([, a], [, b]) => a.order - b.order)
     .map(([key, a]) => `
       <label class="ddb-attack"><input type="checkbox" data-attack="${esc(key)}" ${d.hiddenAttacks?.[key] ? '' : 'checked'}>
-        ${esc(`${a.name} · ${a.long ? `${a.range}/${a.long}` : a.range} ft · ${ACT_LABEL[a.act] || ''}${a.save ? ' · save' : ''}`)}</label>`)
+        ${esc(attackText(a))}</label>`)
     .join('');
   return `<h3 class="ddb-head">D&D Beyond</h3>
     <div class="help">Linked to <b>${esc(d.name || '')}</b> · synced ${esc(ago(d.syncedAt))}</div>

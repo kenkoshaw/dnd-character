@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   parseCharacterId, abilityScores, hitPoints, walkSpeed, jump, attacks, summarize, effective, ago,
-  syncUpdates, overrideUpdates,
+  syncUpdates, overrideUpdates, avatarUrl, tokenImage, attackText, hpText,
 } from '../js/ddb.js';
 
 const fixture = name => JSON.parse(readFileSync(new URL(`./fixtures/ddb/${name}.json`, import.meta.url))).data;
@@ -119,4 +119,35 @@ test('overrideUpdates: set, clear back to synced, ignore junk', () => {
   assert.deepEqual(overrideUpdates(ddb, 'walk', ''), { 'ddb/overrides/walk': null, speed: 35 });
   assert.deepEqual(overrideUpdates(ddb, 'hpMax', '27.6'), { 'ddb/overrides/hpMax': 28 });
   assert.equal(overrideUpdates(ddb, 'walk', 'fast'), null);
+});
+
+test('avatarUrl: D&D Beyond portraits only, asked for at 300 px', () => {
+  const url = 'https://www.dndbeyond.com/avatars/60546/345/1581111423-103738151.jpeg?width=150&height=150&fit=crop&quality=95&auto=webp';
+  assert.equal(avatarUrl({ decorations: { avatarUrl: url } }),
+    'https://www.dndbeyond.com/avatars/60546/345/1581111423-103738151.jpeg?width=300&height=300&fit=crop&quality=95&auto=webp');
+  assert.equal(avatarUrl({ decorations: { avatarUrl: null } }), null);
+  assert.equal(avatarUrl({}), null);
+  assert.equal(avatarUrl({ decorations: { avatarUrl: 'https://evil.example/avatars/1.png' } }), null);
+  assert.equal(avatarUrl({ decorations: { avatarUrl: 'https://www.dndbeyond.com/avatars/1.png" onerror="x' } }), null);
+});
+
+test('summarize and syncUpdates carry the portrait (null clears it)', () => {
+  const url = 'https://www.dndbeyond.com/avatars/1/2/3.jpeg';
+  assert.equal(summarize({ ...seth, decorations: { avatarUrl: url } }).avatar, url);
+  assert.equal(syncUpdates({}, summarize(seth), '1', 1)['ddb/avatar'], null);
+});
+
+test('tokenImage: the D&D Beyond portrait unless the player chose their own', () => {
+  const ch = { imageB64: 'data:image/png;base64,AAA', ddb: { avatar: 'https://www.dndbeyond.com/avatars/1.jpeg' } };
+  assert.equal(tokenImage(ch), ch.ddb.avatar);
+  assert.equal(tokenImage({ ...ch, imageChoice: 'own' }), ch.imageB64);
+  assert.equal(tokenImage({ imageB64: ch.imageB64 }), ch.imageB64);
+  assert.equal(tokenImage({ ...ch, ddb: { avatar: null } }), ch.imageB64);
+});
+
+test('attackText and hpText', () => {
+  assert.equal(attackText({ name: 'Acupuncture Needle', range: 20, long: 60, act: 'A' }), 'Acupuncture Needle · 20/60 ft · action');
+  assert.equal(attackText({ name: 'Sacred Flame', range: 60, long: null, act: 'A', save: true }), 'Sacred Flame · 60 ft · action · save');
+  assert.equal(hpText({ hpCur: 30, hpMax: 38, hpTemp: 0 }), '30/38 HP');
+  assert.equal(hpText({ hpCur: 30, hpMax: 38, hpTemp: 5 }), '30/38 HP (+5 temp)');
 });

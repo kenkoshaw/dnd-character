@@ -6,7 +6,8 @@ import { roomOf, moveUpdate } from '../rooms.js';
 import { recordMove } from '../moves.js';
 import { esc } from '../ui/esc.js';
 import { ringSvg } from '../hpRing.js';
-import { effective } from '../ddb.js';
+import { effective, tokenImage, hpText } from '../ddb.js';
+import { showCharacterCard } from '../ui/characterCard.js';
 
 const THROTTLE_MS = 100;
 
@@ -22,6 +23,24 @@ export function createTokenLayer(worldEl) {
   tooltip.className = 'tooltip';
   tooltip.style.display = 'none';
   document.body.appendChild(tooltip);
+  // The tooltip sits beside its token and stays open while the pointer is on
+  // either, so a character's name in it can be clicked.
+  let tipOwner = null;
+  let hideTimer = null;
+  let pointer = { x: -1, y: -1 };
+  addEventListener('pointermove', e => { pointer = { x: e.clientX, y: e.clientY }; }, { passive: true });
+  tooltip.addEventListener('mouseenter', () => clearTimeout(hideTimer));
+  tooltip.addEventListener('mouseleave', hideTipSoon);
+  tooltip.addEventListener('click', e => {
+    const id = e.target.closest('[data-card]')?.dataset.card;
+    if (!id) return;
+    hideTip();
+    showCharacterCard(ctx.rail, id);
+  });
+  // Panning, zooming and dragging move tokens away from a tooltip.
+  const viewport = document.querySelector('#viewport') || document;
+  viewport.addEventListener('pointerdown', () => hideTip());
+  viewport.addEventListener('wheel', () => hideTip(), { passive: true });
 
   // While I drag a token, my own throttled writes echo back through the
   // characters subscription; a naive full re-render would destroy the element
@@ -43,17 +62,20 @@ export function createTokenLayer(worldEl) {
       const pos = ch.positions?.[ctx.viewMapId];
       if (!pos) { maybeSpawn(id, ch); continue; }
       const el = document.createElement('div');
-      // Linked to D&D Beyond: round health bar + walk/jump in the tooltip (spec §5–6).
+      // Linked to D&D Beyond: round health bar + HP in the tooltip (spec §5–6).
       const linked = Boolean(ch.ddb?.hp);
       const eff = linked ? effective(ch.ddb) : null;
       el.className = linked ? 'token linked' : 'token';
       el.dataset.charId = id;
       el.style.cssText = `width:${size}px;height:${size}px;left:${pos.x - size / 2}px;top:${pos.y - size / 2}px`;
-      el.innerHTML = `<img src="${ch.imageB64}" draggable="false">${linked ? ringSvg(eff.hpCur, eff.hpMax, ch.ringColor) : ''}`;
-      el.addEventListener('mouseenter', e => showTip(e, linked ? esc(characterTip(ch.name, eff)) : esc(ch.name)));
-      el.addEventListener('mouseleave', hideTip);
+      el.innerHTML = `<img src="${esc(tokenImage(ch))}" draggable="false">${linked ? ringSvg(eff.hpCur, eff.hpMax, ch.ringColor) : ''}`;
+      // The name opens the character card (stats and attacks) for anyone.
+      el.tipHtml = () => `<button class="tip-name" data-card="${esc(id)}">${esc(ch.name)}</button>${linked ? ` · ${esc(hpText(eff))}` : ''}`;
+      el.addEventListener('mouseenter', () => showTip(el));
+      el.addEventListener('mouseleave', hideTipSoon);
       charsEl.appendChild(el);
     }
+    refreshTip();
   }
 
   // First arrival on a map: my own character spawns at the start tile.
@@ -94,24 +116,44 @@ export function createTokenLayer(worldEl) {
       el.dataset.monsterId = id;
       el.style.cssText = `width:${side}px;height:${side}px;left:${m.x - side / 2}px;top:${m.y - side / 2}px`;
       el.innerHTML = `<img src="${lib.imageB64}" draggable="false">`;
-      el.addEventListener('mouseenter', e => {
-        if (isDm || m.hpVisible) {
-          const pct = Math.max(0, Math.min(100, (m.hp.cur / m.hp.max) * 100));
-          showTip(e, `${esc(lib.label)} · ${m.hp.cur}/${m.hp.max}<div class="hpbar"><div style="width:${pct}%"></div></div>`);
-        } else showTip(e, esc(lib.label));
-      });
-      el.addEventListener('mouseleave', hideTip);
+      el.tipHtml = () => {
+        if (!(isDm || m.hpVisible)) return esc(lib.label);
+        const pct = Math.max(0, Math.min(100, (m.hp.cur / m.hp.max) * 100));
+        return `${esc(lib.label)} · ${m.hp.cur}/${m.hp.max}<div class="hpbar"><div style="width:${pct}%"></div></div>`;
+      };
+      el.addEventListener('mouseenter', () => showTip(el));
+      el.addEventListener('mouseleave', hideTipSoon);
       monstersEl.appendChild(el);
     }
+    refreshTip();
   }
 
-  function showTip(e, html) {
-    tooltip.innerHTML = html;
+  function showTip(el) {
+    clearTimeout(hideTimer);
+    tipOwner = el;
+    tooltip.innerHTML = el.tipHtml();
     tooltip.style.display = 'block';
-    tooltip.style.left = `${e.clientX + 12}px`;
-    tooltip.style.top = `${e.clientY + 12}px`;
+    const r = el.getBoundingClientRect();
+    tooltip.style.left = `${r.right + 4}px`;
+    tooltip.style.top = `${r.top + r.height / 2 - tooltip.offsetHeight / 2}px`;
   }
-  function hideTip() { tooltip.style.display = 'none'; }
+  function hideTipSoon() { clearTimeout(hideTimer); hideTimer = setTimeout(hideTip, 250); }
+  function hideTip() { clearTimeout(hideTimer); tooltip.style.display = 'none'; tipOwner = null; }
+
+  // A redraw replaces the token elements, so the tooltip's token never gets
+  // its mouseleave. Follow the same token if the pointer is still on it (HP
+  // may have changed); otherwise close, as when undo moves it away.
+  function refreshTip() {
+    if (!tipOwner || tipOwner.isConnected) return;
+    const { charId, monsterId } = tipOwner.dataset;
+    const next = worldEl.querySelector(charId ? `[data-char-id="${charId}"]` : `[data-monster-id="${monsterId}"]`);
+    const under = el => {
+      const r = el.getBoundingClientRect();
+      return pointer.x >= r.left && pointer.x <= r.right && pointer.y >= r.top && pointer.y <= r.bottom;
+    };
+    if (next && (under(next) || under(tooltip))) showTip(next);
+    else hideTip();
+  }
 
   // ---- dragging (registered as a world pointer handler) ----
   function dragHandler(e) {
@@ -195,10 +237,4 @@ export function createTokenLayer(worldEl) {
   }
 
   return { renderCharacters, renderMonsters, dragHandler, monstersEl, charsEl, showTip, hideTip };
-}
-
-// "Seth · 38/38 HP (+5 temp) · walk 35 ft · jump 8 ft / 2 ft" (caller escapes it).
-function characterTip(name, eff) {
-  const temp = eff.hpTemp ? ` (+${eff.hpTemp} temp)` : '';
-  return `${name} · ${eff.hpCur}/${eff.hpMax} HP${temp} · walk ${eff.walk} ft · jump ${eff.jumpLong} ft / ${eff.jumpHigh} ft`;
 }

@@ -32,9 +32,12 @@ HP tracking, live token movement with distance rulers.
   rulers for yourself.
 - D&D Beyond (optional): in the 🧝 panel, paste your D&D Beyond character
   link (the character must be **Public**). The board reads your walk speed,
-  jump, HP and attacks, and draws a health ring round your token. Take damage
+  jump, HP, attacks and portrait, and draws a health ring round your token
+  (upload a picture in the panel to use your own instead). Take damage
   on D&D Beyond, then press **Resync**. The DM can resync anyone with ↻ in
   ⚙ Settings. Needs the one-off proxy setup in `docs/ddb-proxy-setup.md`.
+- Hover any token to see its HP; click a character's name there to see
+  their stats and attacks.
 - Everything syncs live and persists — come back to the same URL next session.
 
 ## Notes and known behaviors
