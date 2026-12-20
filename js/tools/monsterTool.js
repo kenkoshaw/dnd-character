@@ -40,12 +40,12 @@ export function createMonsterTool(rail, getLib) {
 
   // Spawn at the center of the DM's current view, clamped to map bounds.
   function spawn(libId, lib) {
-    if (!ctx.activeMapId) { toast('No active map.'); return; }
+    if (!ctx.viewMapId) { toast('No active map.'); return; }
     const vp = document.querySelector('#viewport').getBoundingClientRect();
     const c = screenToWorld(vp.width / 2, vp.height / 2, ctx.world.view);
     const x = Math.max(0, Math.min(ctx.mapSize.w, c.x));
     const y = Math.max(0, Math.min(ctx.mapSize.h, c.y));
-    store.write(`campaigns/${ctx.cid}/maps/${ctx.activeMapId}/monsters/${crypto.randomUUID().replaceAll('-', '')}`,
+    store.write(`campaigns/${ctx.cid}/maps/${ctx.viewMapId}/monsters/${crypto.randomUUID().replaceAll('-', '')}`,
       { libRef: libId, size: 1, x, y, hp: { cur: lib.defaultMaxHp, max: lib.defaultMaxHp }, hpVisible: false });
   }
 
@@ -73,7 +73,7 @@ export function createMonsterTool(rail, getLib) {
 
   async function menu(x, y, id) {
     document.querySelector('.ctx-menu')?.remove();
-    const base = `campaigns/${ctx.cid}/maps/${ctx.activeMapId}/monsters/${id}`;
+    const base = `campaigns/${ctx.cid}/maps/${ctx.viewMapId}/monsters/${id}`;
     const m = await store.readOnce(base);
     if (!m) return;
     const div = document.createElement('div');
@@ -89,7 +89,7 @@ export function createMonsterTool(rail, getLib) {
       if (a === 'copy') {
         const lib = library()[m.libRef];
         const maxHp = lib?.defaultMaxHp ?? m.hp.max;
-        store.write(`campaigns/${ctx.cid}/maps/${ctx.activeMapId}/monsters/${crypto.randomUUID().replaceAll('-', '')}`,
+        store.write(`campaigns/${ctx.cid}/maps/${ctx.viewMapId}/monsters/${crypto.randomUUID().replaceAll('-', '')}`,
           { ...m,
             x: Math.max(0, Math.min(ctx.mapSize.w, m.x + ctx.grid.cellPx / 2)),
             y: Math.max(0, Math.min(ctx.mapSize.h, m.y + ctx.grid.cellPx / 2)),
@@ -102,7 +102,7 @@ export function createMonsterTool(rail, getLib) {
   }
 
   function hpPanel(id) {
-    const base = `campaigns/${ctx.cid}/maps/${ctx.activeMapId}/monsters/${id}`;
+    const base = `campaigns/${ctx.cid}/maps/${ctx.viewMapId}/monsters/${id}`;
     store.readOnce(base).then(m => {
       if (!m) return;
       const lib = library()[m.libRef];

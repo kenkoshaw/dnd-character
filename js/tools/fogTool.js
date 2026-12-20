@@ -77,7 +77,7 @@ export function createFogTool(rail, viewport) {
       ctx.fogPreview = null;
       const updates = strokeUpdates(mode, [...cells], ctx.revealed);
       if (Object.keys(updates).length)
-        store.patch(`campaigns/${ctx.cid}/maps/${ctx.activeMapId}/fog`, updates);
+        store.patch(`campaigns/${ctx.cid}/maps/${ctx.viewMapId}/fog`, updates);
       else ctx.layers.fog.draw(ctx.revealed); // no-op stroke: clear the preview
     };
     addEventListener('pointermove', move);
@@ -102,11 +102,11 @@ export function createFogTool(rail, viewport) {
       };
       p.querySelector('#fogRevealAll').onclick = () => {
         const all = Object.fromEntries(allCellKeys(ctx.grid, ctx.mapSize.w, ctx.mapSize.h).map(k => [k, true]));
-        store.write(`campaigns/${ctx.cid}/maps/${ctx.activeMapId}/fog`, all);
+        store.write(`campaigns/${ctx.cid}/maps/${ctx.viewMapId}/fog`, all);
       };
       p.querySelector('#fogHideAll').onclick = () => {
         if (confirm('Hide the entire map from players?'))
-          store.del(`campaigns/${ctx.cid}/maps/${ctx.activeMapId}/fog`);
+          store.del(`campaigns/${ctx.cid}/maps/${ctx.viewMapId}/fog`);
       };
     });
   }

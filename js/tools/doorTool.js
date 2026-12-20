@@ -18,13 +18,13 @@ export function createDoorTool(rail, viewport) {
     if (rail !== ctx.rail || rail.getTool() !== 'door' || ctx.role?.kind !== 'dm' || !ctx.grid) return false;
     const doorEl = e.target.closest('.door[data-door-id]');
     if (doorEl) {
-      store.del(`campaigns/${ctx.cid}/maps/${ctx.activeMapId}/doors/${doorEl.dataset.doorId}`);
+      store.del(`campaigns/${ctx.cid}/maps/${ctx.viewMapId}/doors/${doorEl.dataset.doorId}`);
       return true;
     }
     const w = ctx.world.toWorld(e);
     const d = snapDoor(w.x, w.y, ctx.grid);
     store.write(
-      `campaigns/${ctx.cid}/maps/${ctx.activeMapId}/doors/${crypto.randomUUID().replaceAll('-', '')}`,
+      `campaigns/${ctx.cid}/maps/${ctx.viewMapId}/doors/${crypto.randomUUID().replaceAll('-', '')}`,
       d,
     );
     return true;
