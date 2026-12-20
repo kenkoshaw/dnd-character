@@ -40,6 +40,19 @@ export function distanceFt(a, b, grid) {
   return Math.max(Math.abs(cb.col - ca.col), Math.abs(cb.row - ca.row)) * 5;
 }
 
+// Keeps the map covering the viewport, so the view never pans into empty
+// space. On an axis where the scaled map is smaller than the viewport (only
+// at minimum zoom), the map is centred instead. No map yet → unchanged.
+export function clampView(view, viewW, viewH, mapW, mapH) {
+  if (!(mapW > 0 && mapH > 0)) return view;
+  const axis = (pan, viewLen, mapLen) => {
+    const scaled = mapLen * view.zoom;
+    if (scaled <= viewLen) return (viewLen - scaled) / 2;
+    return Math.min(0, Math.max(viewLen - scaled, pan));
+  };
+  return { ...view, panX: axis(view.panX, viewW, mapW), panY: axis(view.panY, viewH, mapH) };
+}
+
 // Two points on grid intersections, with the tile counts between them along
 // each axis (points may be diagonal). Either count can be omitted (0/blank)
 // when the points share a row/column; cells stay square — when both axes are

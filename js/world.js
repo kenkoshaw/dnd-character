@@ -1,4 +1,4 @@
-import { screenToWorld } from './geometry.js';
+import { screenToWorld, clampView } from './geometry.js';
 
 // Creates the transformed world container + pan/zoom + pointer dispatch.
 // Tools/tokens register handlers; first handler returning true wins, else pan.
@@ -10,9 +10,15 @@ export function createWorld(viewport, getMapSize) {
   const view = { panX: 40, panY: 40, zoom: 0.4 };
   const handlers = [];
   let panPointer = null;
-  const apply = () =>
+  // Every pan/zoom goes through apply(), so clamping here covers drag pan,
+  // trackpad pan, wheel/pinch zoom and fitTo alike.
+  const apply = () => {
+    const ms = getMapSize?.() || { w: 0, h: 0 };
+    Object.assign(view, clampView(view, viewport.clientWidth, viewport.clientHeight, ms.w, ms.h));
     el.style.transform = `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})`;
+  };
   apply();
+  window.addEventListener('resize', apply); // a smaller window must re-clamp
 
   // Zoom-out floor: the whole map just fits the viewport (fallback 0.1).
   function minZoom() {
