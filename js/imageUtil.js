@@ -20,7 +20,8 @@ function loadImage(file) {
 }
 
 function encode(img, maxSide, type, quality) {
-  const { w, h } = fitDimensions(img.naturalWidth, img.naturalHeight, maxSide);
+  // img: an <img> (naturalWidth) or a <canvas> (width), e.g. a cropped room
+  const { w, h } = fitDimensions(img.naturalWidth ?? img.width, img.naturalHeight ?? img.height, maxSide);
   const canvas = document.createElement('canvas');
   canvas.width = w; canvas.height = h;
   const g = canvas.getContext('2d');
@@ -35,10 +36,18 @@ function encode(img, maxSide, type, quality) {
 // Map: JPEG, retry at lower quality/size until base64 ≤ ~2.8M chars (~2 MB binary).
 export async function processMapImage(file) {
   if (file.size > MAX_SOURCE_BYTES) throw new Error('Image larger than 8 MB — please resize it first.');
-  const img = await loadImage(file);
+  return compressMap(await loadImage(file));
+}
+
+// A room cropped from a bigger picture (a canvas) gets the same treatment.
+export async function processMapCanvas(canvas) {
+  return compressMap(canvas);
+}
+
+function compressMap(src) {
   const attempts = [[3000, 0.85], [3000, 0.7], [2048, 0.7], [1600, 0.6]];
   for (const [maxSide, q] of attempts) {
-    const out = encode(img, maxSide, 'image/jpeg', q);
+    const out = encode(src, maxSide, 'image/jpeg', q);
     if (out.b64.length <= 2_800_000) return out;
   }
   throw new Error('Could not compress map under 2 MB.');
