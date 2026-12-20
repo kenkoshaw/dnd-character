@@ -1,7 +1,8 @@
 import { cellRect, cellOf, cellKey, clampToRevealed, distanceFt } from '../geometry.js';
 import * as store from '../store.js';
 import { sessionId } from '../session.js';
-import { ctx } from '../campaign.js';
+import { ctx, fallbackRoom } from '../campaign.js';
+import { roomOf, moveUpdate } from '../rooms.js';
 import { esc } from '../ui/esc.js';
 import { ringSvg } from '../hpRing.js';
 import { effective } from '../ddb.js';
@@ -37,6 +38,7 @@ export function createTokenLayer(worldEl) {
     const size = ctx.grid.cellPx * 0.9;
     for (const [id, ch] of Object.entries(chars || {})) {
       if (ch.hidden || id === draggingId) continue;
+      if (roomOf(ch, fallbackRoom()) !== ctx.viewMapId) continue; // in another room
       const pos = ch.positions?.[ctx.viewMapId];
       if (!pos) { maybeSpawn(id, ch); continue; }
       const el = document.createElement('div');
@@ -62,10 +64,9 @@ export function createTokenLayer(worldEl) {
     const dm = ctx.role?.kind === 'dm';
     if (!(mine || dm) || !ctx.startTile || !ctx.grid) return;
     const r = cellRect(ctx.startTile.col, ctx.startTile.row, ctx.grid);
-    store.write(
-      `campaigns/${ctx.cid}/characters/${id}/positions/${ctx.viewMapId}`,
-      { x: r.x + r.w / 2, y: r.y + r.h / 2 },
-    );
+    // Writes the room too, so a character with no room yet settles here.
+    store.patch(`campaigns/${ctx.cid}/characters/${id}`,
+      moveUpdate(ctx.viewMapId, r.x + r.w / 2, r.y + r.h / 2));
   }
 
   // ---- monsters ----
@@ -181,6 +182,7 @@ export function createTokenLayer(worldEl) {
     store.write(`campaigns/${ctx.cid}/drags/${sessionId}`, {
       startX: start.x, startY: start.y, x: w.x, y: w.y,
       charId: draggingId,
+      mapId: ctx.viewMapId, // rulers only show in their own room
     });
   }
 
