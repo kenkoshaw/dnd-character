@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { strokeMode, strokeUpdates, allCellKeys } from '../js/fogLogic.js';
+import { strokeModeFor, strokeUpdates, allCellKeys } from '../js/fogLogic.js';
 
-test('strokeMode: start on revealed cell adds fog, start on fogged removes', () => {
-  const revealed = new Set(['0_0']);
-  assert.equal(strokeMode('0_0', revealed), 'addFog');
-  assert.equal(strokeMode('5_5', revealed), 'removeFog');
+test('strokeModeFor: press hides, Ctrl or ⌘ + press reveals', () => {
+  assert.equal(strokeModeFor({ ctrlKey: false, metaKey: false }), 'addFog');
+  assert.equal(strokeModeFor({ ctrlKey: true, metaKey: false }), 'removeFog');
+  assert.equal(strokeModeFor({ ctrlKey: false, metaKey: true }), 'removeFog');
 });
 
 test('strokeUpdates addFog: nulls only currently-revealed cells', () => {

@@ -64,7 +64,7 @@ export function createWorld(viewport, getMapSize) {
   }, { passive: false });
 
   viewport.addEventListener('pointerdown', e => {
-    if (e.button === 2) return; // right-click → context menus
+    if (e.button === 2 && !e.ctrlKey) return; // right-click → context menus; Mac Ctrl+click → tools
     for (const h of handlers) if (h(e)) return;
     startPan(e);
   });

@@ -1,8 +1,10 @@
 // Fog-of-war semantics. Fog state = Set of revealed cell keys ("col_row").
 import { cellOf, cellKey } from './geometry.js';
 
-export function strokeMode(startKey, revealedSet) {
-  return revealedSet.has(startKey) ? 'addFog' : 'removeFog';
+// Press = hide squares; Ctrl (or ⌘ on Mac) + press = reveal them.
+// Decided once, when the press starts.
+export function strokeModeFor(event) {
+  return event.ctrlKey || event.metaKey ? 'removeFog' : 'addFog';
 }
 
 // Firebase multi-path update object for the map's fog/ node.
