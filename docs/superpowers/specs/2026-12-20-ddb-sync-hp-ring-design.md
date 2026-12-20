@@ -226,3 +226,23 @@ Attack targeting and range lines, the wall tool, attack animations, hit
 reactions (shake/glow), monster attacks from the DM library (all Phase 2);
 name and portrait sync; AC, to-hit and damage; automatic or scheduled sync;
 other speeds (fly, swim, climb).
+
+## 12. Phase 2 decisions so far (for its own spec)
+
+Collected 2026-12-20; Phase 2 gets a full design before it is built.
+
+- **Aiming:** pick an attack, then a line comes out from the centre of your
+  own token and turns to follow the mouse (no dragging). It shows the normal
+  range (solid) and long range (dashed, if the attack has one) at once.
+- **Distance:** the same 5-ft-per-square rule as movement, diagonals
+  included (`2026-12-20-map-view-fixes-design.md` §4).
+- **Stops at:** the first fogged square, DM-drawn wall, or enemy token along
+  the line. Only one enemy is ever targeted and highlighted. Walls come from
+  a new DM wall tool drawn along grid lines, like doors.
+- **Firing:** click to fire. A ranged attack plays its animation up to the
+  target (or to full range if nothing is hit); players choose an animation
+  per attack. A hit makes the target glow red and shake.
+- **Who:** players attack enemies; the DM attacks allies from monsters using
+  a per-monster attack list in the monster library (name, range, animation).
+- **No game effect:** HP is never changed by an attack; the DM and D&D
+  Beyond handle that. Firing again for fun is allowed.
