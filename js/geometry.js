@@ -33,10 +33,11 @@ export function cellRect(col, row, grid) {
   };
 }
 
-// Straight-line distance in feet (1 cell = 5 ft), rounded to nearest 5.
+// Feet between two points: 5 ft per square entered, diagonals included
+// (Player's Handbook grid rule), counted between the two points' cells.
 export function distanceFt(a, b, grid) {
-  const px = Math.hypot(b.x - a.x, b.y - a.y);
-  return Math.round(px / grid.cellPx) * 5;
+  const ca = cellOf(a.x, a.y, grid), cb = cellOf(b.x, b.y, grid);
+  return Math.max(Math.abs(cb.col - ca.col), Math.abs(cb.row - ca.row)) * 5;
 }
 
 // Two points on grid intersections, with the tile counts between them along
