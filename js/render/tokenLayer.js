@@ -31,7 +31,8 @@ export function createTokenLayer(worldEl) {
     const keep = draggingId ? charsEl.querySelector(`[data-char-id="${draggingId}"]`) : null;
     for (const child of [...charsEl.children]) if (child !== keep) child.remove();
     if (!ctx.grid) return;
-    const size = ctx.grid.cellPx / Math.sqrt(3); // ⅓ of a cell's area ≈ 0.58 of its side
+    // One Small/Medium creature per 5 ft square (5e SRD), with a small gap.
+    const size = ctx.grid.cellPx * 0.9;
     for (const [id, ch] of Object.entries(chars || {})) {
       if (ch.hidden || id === draggingId) continue;
       const pos = ch.positions?.[ctx.activeMapId];
