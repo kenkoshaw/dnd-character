@@ -141,6 +141,14 @@ Activation (`activation.activationType`, ids from ddb-importer): 1 action,
 3 bonus action, 4 reaction, 8 special. Seth's Unarmed Strike and Flurry of
 Blows are 3, Deflect Missiles is 4.
 
+**Action list** ✅: the card lists everything, not only attacks. Order:
+equipped weapons, unarmed strike, each entry of `actions.*` in sheet order,
+then attack spells. Each item is `{key, name, act, attack}`; `act` is the
+activation above (A, BA, R, or S for anything else). An `actions` entry that
+is an attack (above) is listed once, as that attack (`attack` = its key);
+other entries get key `a-<id>` and `attack: null`. A rename applies. Entries
+with no name are skipped. A sheet without `actions` lists attacks only.
+
 **Attack spells** ✅: `classSpells[].spells[]` and
 `spells.{race,class,feat,item}[]`. Keep a class spell only if it is a cantrip
 (`definition.level == 0`), `prepared` or `alwaysPrepared`. Include it when:

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  parseCharacterId, abilityScores, hitPoints, walkSpeed, jump, attacks, summarize, effective, ago,
+  parseCharacterId, abilityScores, hitPoints, walkSpeed, jump, attacks, actionList, boardAttacks, summarize, effective, ago,
   syncUpdates, overrideUpdates, avatarUrl, tokenImage, attackText, hpText,
 } from '../js/ddb.js';
 
@@ -69,7 +69,7 @@ test('hand-built cleric attack list: reach, thrown, spells', () => {
 test('summarize keeps the other fields when one rule throws', () => {
   const broken = { ...seth, classSpells: [{ spells: [{ definition: null }] }] };
   const s = summarize(broken);
-  assert.deepEqual(s.failed, ['attacks']);
+  assert.deepEqual(s.failed, ['attacks', 'actions']);
   assert.equal(s.attacks, undefined);
   assert.equal(s.walk, 35);
 });
@@ -150,4 +150,41 @@ test('attackText and hpText', () => {
   assert.equal(attackText({ name: 'Sacred Flame', range: 60, long: null, act: 'A', save: true }), 'Sacred Flame · 60 ft · action · save');
   assert.equal(hpText({ hpCur: 30, hpMax: 38, hpTemp: 0 }), '30/38 HP');
   assert.equal(hpText({ hpCur: 30, hpMax: 38, hpTemp: 5 }), '30/38 HP (+5 temp)');
+});
+
+test('actionList: every action grouped by activation, attacks linked once', () => {
+  const list = actionList(seth);
+  const byName = Object.fromEntries(list.map(a => [a.name, a]));
+  assert.deepEqual(byName['Flurry of Blows'], { key: 'a-74185', name: 'Flurry of Blows', act: 'BA', attack: 'a-74185' });
+  assert.deepEqual(byName['Patient Defense'], { key: 'a-74188', name: 'Patient Defense', act: 'BA', attack: null });
+  assert.equal(byName['Deflect Missiles'].act, 'R');
+  assert.equal(byName['Ki Points'].act, 'S');
+  assert.equal(byName['Kung Fu jab'].attack, 'a-55399');  // renamed action that is an attack
+  assert.equal(byName['Mantis Kick'].attack, 'u-1');
+  assert.equal(new Set(list.map(a => a.key)).size, list.length);
+  assert.ok(attacks(seth).every(a => list.some(x => x.attack === a.key)));
+});
+
+test('actionList: skips unnamed actions; no actions → attacks only', () => {
+  const noName = { ...seth, actions: { class: [{ id: '5', name: '', activation: { activationType: 1 } }, { id: '6', name: 'Dash', activation: { activationType: 1 } }] } };
+  assert.deepEqual(actionList(noName).filter(a => !a.attack), [{ key: 'a-6', name: 'Dash', act: 'A', attack: null }]);
+  const none = actionList({ ...seth, actions: undefined });
+  assert.deepEqual(none.map(a => a.attack), attacks({ ...seth, actions: undefined }).map(a => a.key));
+});
+
+test('boardAttacks: visible attacks in order, or one Unarmed Strike when unlinked', () => {
+  const stored = syncUpdates({}, summarize(seth), '1', 1)['ddb/attacks'];
+  const ch = { ddb: { attacks: stored, hiddenAttacks: { 'u-1': true } } };
+  const list = boardAttacks(ch);
+  assert.deepEqual(list.map(a => a.key), attacks(seth).map(a => a.key).filter(k => k !== 'u-1'));
+  assert.deepEqual(Object.keys(list[0]).sort(), ['act', 'key', 'long', 'name', 'range', 'save']);
+  assert.deepEqual(boardAttacks({}), [{ key: 'u-1', name: 'Unarmed Strike', range: 5, long: null, act: 'A', save: false }]);
+});
+
+test('syncUpdates stores ddb/actions as a map with order; failed or missing actions are not written', () => {
+  const u = syncUpdates({}, summarize(seth), '1', 1);
+  const list = actionList(seth);
+  assert.deepEqual(Object.keys(u['ddb/actions']), list.map(a => a.key));
+  assert.deepEqual(u['ddb/actions']['a-74185'], { name: 'Flurry of Blows', act: 'BA', attack: 'a-74185', order: list.findIndex(a => a.key === 'a-74185') });
+  assert.equal('ddb/actions' in syncUpdates({}, { ...summarize(seth), actions: undefined }, '1', 1), false);
 });
