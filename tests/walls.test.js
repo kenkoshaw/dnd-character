@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   edgeKey, parseEdgeKey, cornerPoint, snapCorner, wallKeysBetween, edgeSegment, sameKeys,
-  segmentBlocked, cellInMap, insideMap, clampIntoMap, reachable, castRay, pullDirection, pullEnd,
+  segmentBlocked, cellInMap, insideMap, clampIntoMap, reachable, mapCellCount, castRay, pullDirection, pullEnd,
 } from '../js/walls.js';
 
 // Cell (col,row) spans x 10+50·col .. 60+50·col, y 20+50·row .. 70+50·row.
@@ -252,6 +252,24 @@ test('reachable: goes around a wall that does not span the map', () => {
   assert.equal(reachable({ col: 0, row: 0 }, { col: 4, row: 0 }, { walls, inMap: bounds(5, 5) }), true);
   // the same wall on a map only 3 rows tall has no way round
   assert.equal(reachable({ col: 0, row: 0 }, { col: 4, row: 0 }, { walls, inMap: bounds(5, 3) }), false);
+});
+
+test('reachable: a big open map needs a bigger maxCells than the default', () => {
+  const grid = { cellPx: 50, offX: 0, offY: 0 };
+  const cols = 300, rows = 300; // 90,000 squares
+  const opts = { walls: set(), inMap: bounds(cols, rows) };
+  const far = { col: 299, row: 299 };
+  assert.equal(reachable({ col: 0, row: 0 }, far, opts), false); // default 40,000 gives up
+  const maxCells = mapCellCount(grid, cols * 50, rows * 50) + 1000;
+  assert.ok(maxCells >= cols * rows);
+  assert.equal(reachable({ col: 0, row: 0 }, far, { ...opts, maxCells }), true);
+});
+
+test('mapCellCount: an upper bound on the squares whose centre is on the map', () => {
+  const grid = { cellPx: 50, offX: 10, offY: 20 };
+  let n = 0;
+  for (let c = -2; c < 30; c++) for (let r = -2; r < 30; r++) if (cellInMap(c, r, grid, 500, 300)) n++;
+  assert.ok(mapCellCount(grid, 500, 300) >= n);
 });
 
 test('reachable: a walled-in square is closed from both sides, horizontal walls count too', () => {
