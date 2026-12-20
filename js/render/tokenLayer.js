@@ -9,6 +9,7 @@ import { esc } from '../ui/esc.js';
 import { ringSvg } from '../hpRing.js';
 import { effective, tokenImage, hpText } from '../ddb.js';
 import { showCharacterCard } from '../ui/characterCard.js';
+import { resumeHit } from '../fx/effects.js';
 
 const THROTTLE_MS = 100;
 
@@ -74,6 +75,7 @@ export function createTokenLayer(worldEl) {
       el.tipHtml = () => `<button class="tip-name" data-card="${esc(id)}">${esc(ch.name)}</button>${linked ? ` · ${esc(hpText(eff))}` : ''}`;
       el.addEventListener('mouseenter', () => showTip(el));
       el.addEventListener('mouseleave', hideTipSoon);
+      resumeHit(el, `char:${id}`); // a rebuild must not cut a running hit shake short
       charsEl.appendChild(el);
     }
     refreshTip();
@@ -124,6 +126,7 @@ export function createTokenLayer(worldEl) {
       };
       el.addEventListener('mouseenter', () => showTip(el));
       el.addEventListener('mouseleave', hideTipSoon);
+      resumeHit(el, `monster:${id}`);
       monstersEl.appendChild(el);
     }
     refreshTip();

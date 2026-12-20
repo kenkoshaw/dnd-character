@@ -505,15 +505,31 @@ export function playEffect(layerEl, id, from, to, { cellPx = 50, hit = true } = 
 // ---------------------------------------------------------------- hit reaction
 
 const hitTimers = new WeakMap();
+const HIT_MS = 600;
+const hitUntil = new Map(); // 'char:<id>' | 'monster:<id>' -> Date.now() when its shake ends
 
 // Shake and red glow on a token for ~600 ms (CSS class .hit) plus a hit
-// sound. Calling it again restarts the animation.
-export function hitReaction(tokenEl) {
+// sound. Calling it again restarts the animation. key ('kind:id') lets
+// resumeHit carry the shake over to a rebuilt token element.
+export function hitReaction(tokenEl, key) {
   if (!tokenEl?.classList) return;
   playHitSound();
   clearTimeout(hitTimers.get(tokenEl));
   tokenEl.classList.remove('hit');
+  tokenEl.style.animationDelay = '';
   void tokenEl.offsetWidth; // reflow so the CSS animation restarts
   tokenEl.classList.add('hit');
-  hitTimers.set(tokenEl, setTimeout(() => tokenEl.classList.remove('hit'), 600));
+  hitTimers.set(tokenEl, setTimeout(() => tokenEl.classList.remove('hit'), HIT_MS));
+  if (key) hitUntil.set(key, Date.now() + HIT_MS);
+}
+
+// A token element was just (re)built: if its shake is still running, carry on
+// from where it was (negative delay) and end it on time. No sound, no timers
+// unless a shake is live.
+export function resumeHit(tokenEl, key, now = Date.now()) {
+  const left = (hitUntil.get(key) ?? 0) - now;
+  if (!(left > 0)) { hitUntil.delete(key); return; }
+  tokenEl.style.animationDelay = `${left - HIT_MS}ms`;
+  tokenEl.classList.add('hit');
+  hitTimers.set(tokenEl, setTimeout(() => tokenEl.classList.remove('hit'), left));
 }

@@ -17,8 +17,9 @@ export function createFxLayer(worldEl) {
     const targetId = ev.targetId == null ? null : String(ev.targetId);
     playEffect(el, ev.effect, ev.from, ev.to, { cellPx: ctx.grid.cellPx, hit: targetId !== null }).then(() => {
       if (targetId === null || ctx.viewMapId !== mapId) return; // looking at another room by now
-      const attr = ev.targetKind === 'monster' ? 'data-monster-id' : 'data-char-id';
-      hitReaction(ctx.world.el.querySelector(`[${attr}="${CSS.escape(targetId)}"]`)); // null when not drawn (fogged)
+      const kind = ev.targetKind === 'monster' ? 'monster' : 'char';
+      const attr = kind === 'monster' ? 'data-monster-id' : 'data-char-id';
+      hitReaction(ctx.world.el.querySelector(`[${attr}="${CSS.escape(targetId)}"]`), `${kind}:${targetId}`); // null when not drawn (fogged)
     });
   }
 
