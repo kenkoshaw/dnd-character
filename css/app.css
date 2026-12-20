@@ -64,3 +64,7 @@ button { cursor: pointer; }
 
 .crop-stage { display: flex; justify-content: center; margin: 8px 0; }
 .crop-stage canvas { touch-action: none; cursor: grab; border-radius: 6px; }
+.popover .ddb-head { margin-top: 14px; }
+.popover .ddb-attack { display: flex; align-items: center; gap: 6px; color: #ddd; font-size: 12px; margin: 4px 0; }
+.popover .ddb-attack input { width: auto; }
+.popover input[type=color] { height: 32px; padding: 2px; }
