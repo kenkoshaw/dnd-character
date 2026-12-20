@@ -10,6 +10,7 @@ import { createFogLayer } from './render/fogLayer.js';
 import { createOverlayLayer } from './render/overlayLayer.js';
 import { createDoorLayer } from './render/doorLayer.js';
 import { createWallLayer } from './render/wallLayer.js';
+import { createFxLayer } from './render/fxLayer.js';
 import { createRail } from './ui/rail.js';
 import { showDmPanel } from './ui/dmPanel.js';
 import { showCharacterPanel } from './ui/characterPanel.js';
@@ -17,6 +18,8 @@ import { createFogTool } from './tools/fogTool.js';
 import { createDoorTool } from './tools/doorTool.js';
 import { createWallTool } from './tools/wallTool.js';
 import { createMonsterTool } from './tools/monsterTool.js';
+import { createAttackTool } from './tools/attackTool.js';
+import { isMuted, setMuted } from './fx/sounds.js';
 import { roomList, visibleRoomIds, roomOf, fallbackRoomId, pickView } from './rooms.js';
 import { createTabBar } from './ui/tabBar.js';
 import { ensureRoomIndex } from './roomOps.js';
@@ -59,12 +62,16 @@ export function enterCampaign(root, cid, meta) {
   ctx.layers.fog = createFogLayer(ctx.world.el, ctx.layers.tokens.charsEl);
   ctx.layers.walls = createWallLayer(ctx.world.el, ctx.layers.tokens.charsEl);
   ctx.layers.overlay = createOverlayLayer(ctx.world.el);
+  ctx.layers.fx = createFxLayer(ctx.world.el);
   ctx.world.registerHandler(e => ctx.layers.tokens.dragHandler(e));
   ctx.unsubs.push(store.sub(`campaigns/${cid}/characters`, chars => {
     ctx.characters = chars || {};
     ctx.chooseView?.(); // follow my character into another room
     ctx.layers.tokens.renderCharacters(ctx.characters);
   }));
+
+  // Attack effects: every browser plays each shot fired after it joined.
+  ctx.unsubs.push(store.subAdded(`campaigns/${cid}/fx`, (id, ev) => ctx.layers.fx.play(ev)));
 
   // Drag rulers: my own in-flight drag (via the tokenLayer hook) merged with
   // other sessions' streamed drags; each viewer's ruler toggle gates rendering.
@@ -239,6 +246,9 @@ function startUi(root, role) {
   ctx.tabBar.render();
   if (role.kind === 'dm') ensureRoomIndex(ctx.cid).catch(err => toast(err.message));
   toolCleanups.push(bindMoveHere(document.querySelector('#viewport'), rail));
+  const attackTool = createAttackTool(rail);
+  ctx.startAttack = attackTool.start; // character card, ⚔ button and monster menu
+  toolCleanups.push(attackTool.dispose, () => { if (ctx.startAttack === attackTool.start) ctx.startAttack = null; });
   if (role.kind === 'dm') {
     rail.button('☁', 'Fog of war', b => rail.setTool('fog', b)).dataset.tool = 'fog';      // handler Task 12
     rail.button('🚪', 'Doors', b => rail.setTool('door', b)).dataset.tool = 'door';         // handler Task 14
@@ -262,6 +272,7 @@ function startUi(root, role) {
   }
   if (role.kind === 'char')
     rail.button('🧝', 'Edit character', () => showCharacterPanel(rail, role.charId));
+  if (role.kind === 'char') rail.button('⚔', 'Attack', () => attackTool.showPopover());
   const rulerBtn = rail.button('📏', 'Ruler on/off', b => {             // used from Task 13
     const on = localStorage.getItem('vtt_ruler') !== 'off';
     localStorage.setItem('vtt_ruler', on ? 'off' : 'on');
@@ -269,6 +280,10 @@ function startUi(root, role) {
     ctx.layers.overlay?.drawRulers([]); // clear immediately; next event redraws if on
   });
   rulerBtn.classList.toggle('active', localStorage.getItem('vtt_ruler') !== 'off');
+  rail.button(isMuted() ? '🔇' : '🔊', 'Sound on/off', b => {
+    setMuted(!isMuted());
+    b.textContent = isMuted() ? '🔇' : '🔊';
+  });
   rail.button('⏏', 'Switch role', () => switchRole(root));
 }
 
