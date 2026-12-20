@@ -6,6 +6,7 @@ import {
 import { onChildAdded, push } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 
 let db;
+let serverOffset = 0; // server clock minus this browser's clock, ms
 
 // emulator: local test mode (see docs/local-testing.md) — a demo project on
 // the Firebase emulators, never the live database.
@@ -14,7 +15,12 @@ export function init(config, { emulator = false } = {}) {
   db = getDatabase(initializeApp(emulator
     ? { ...config, projectId: 'demo-dnd', databaseURL: 'http://127.0.0.1:9000?ns=demo-dnd-default-rtdb' }
     : config));
+  onValue(ref(db, '.info/serverTimeOffset'), snap => { serverOffset = Number(snap.val()) || 0; });
 }
+
+// The server's clock, estimated. Use it (not Date.now) for timestamps that
+// other browsers compare, so a wrong local clock cannot hide a shot.
+export const serverNow = () => Date.now() + serverOffset;
 
 // Subscribe; returns unsubscribe. cb receives plain value (null if absent).
 export function sub(path, cb) {

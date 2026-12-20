@@ -139,6 +139,12 @@ export function cellInMap(col, row, grid, mapW, mapH) {
   return cx >= 0 && cx < mapW && cy >= 0 && cy < mapH;
 }
 
+// Most squares the map can hold (an upper bound: a partly hanging square on
+// each axis counts). Size reachable's maxCells from it.
+export function mapCellCount(grid, mapW, mapH) {
+  return (Math.ceil(mapW / grid.cellPx) + 1) * (Math.ceil(mapH / grid.cellPx) + 1);
+}
+
 // Is this point on the map: the centre of the point's square lies inside the
 // picture (mapW × mapH world px).
 export function insideMap(x, y, grid, mapW, mapH) {
@@ -176,6 +182,9 @@ export function clampIntoMap(x, y, grid, mapW, mapH) {
 //   isOpen  (col, row) → boolean  optional, default all open
 //   inMap   (col, row) → boolean  optional bound of the search (use
 //           cellInMap); without it the search stops after maxCells squares
+//   maxCells  give-up size of the search, default 40000; callers with a
+//           big map pass mapCellCount(...) plus a margin, or open ground
+//           beyond the default wrongly reads as unreachable
 // The target must itself be open and in the map. Same square → true.
 export function reachable(fromCell, toCell, { walls, isOpen, inMap, maxCells = 40000 } = {}) {
   if (fromCell.col === toCell.col && fromCell.row === toCell.row) return true;
