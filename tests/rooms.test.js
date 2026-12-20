@@ -70,6 +70,16 @@ test('canMoveHere: players need an unlocked room and a revealed square; the DM a
   assert.deepEqual(canMoveHere({ isDm: true, unlocked: false, revealed, key: '2_2' }), { ok: true });
 });
 
+test('canMoveHere: off the map stops everyone, a wall in the way stops players only', () => {
+  const revealed = new Set(['1_1']);
+  assert.deepEqual(canMoveHere({ isDm: true, unlocked: true, revealed, key: '1_1', inMap: false }), { ok: false, reason: 'That spot is off the map' });
+  assert.deepEqual(canMoveHere({ isDm: false, unlocked: true, revealed, key: '1_1', inMap: false }), { ok: false, reason: 'That spot is off the map' });
+  assert.deepEqual(canMoveHere({ isDm: false, unlocked: true, revealed, key: '1_1', pathBlocked: true }), { ok: false, reason: 'A wall is in the way' });
+  assert.deepEqual(canMoveHere({ isDm: true, unlocked: true, revealed, key: '1_1', pathBlocked: true }), { ok: true });
+  // the cheaper reasons come first
+  assert.equal(canMoveHere({ isDm: false, unlocked: true, revealed, key: '2_2', pathBlocked: true }).reason, 'That square is hidden');
+});
+
 test('moveUpdate sets the room and that room position in one update', () => {
   assert.deepEqual(moveUpdate('cave', 75, 125), { room: 'cave', 'positions/cave': { x: 75, y: 125 } });
 });
