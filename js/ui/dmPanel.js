@@ -15,7 +15,7 @@ export function showDmPanel(rail) {
     for (const [id, m] of Object.entries(maps)) {
       const row = document.createElement('div');
       row.innerHTML = `<span>${esc(m.name)}</span>
-        <button data-act="activate">${ctx.activeMapId === id ? '✓ active' : 'activate'}</button>
+        <button data-act="activate">${ctx.viewMapId === id ? '✓ active' : 'activate'}</button>
         <button data-act="calibrate">grid</button>`;
       row.querySelector('[data-act=activate]').onclick =
         () => store.write(`campaigns/${ctx.cid}/activeMapId`, id);

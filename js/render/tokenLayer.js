@@ -37,7 +37,7 @@ export function createTokenLayer(worldEl) {
     const size = ctx.grid.cellPx * 0.9;
     for (const [id, ch] of Object.entries(chars || {})) {
       if (ch.hidden || id === draggingId) continue;
-      const pos = ch.positions?.[ctx.activeMapId];
+      const pos = ch.positions?.[ctx.viewMapId];
       if (!pos) { maybeSpawn(id, ch); continue; }
       const el = document.createElement('div');
       // Linked to D&D Beyond: round health bar + walk/jump in the tooltip (spec §5–6).
@@ -63,7 +63,7 @@ export function createTokenLayer(worldEl) {
     if (!(mine || dm) || !ctx.startTile || !ctx.grid) return;
     const r = cellRect(ctx.startTile.col, ctx.startTile.row, ctx.grid);
     store.write(
-      `campaigns/${ctx.cid}/characters/${id}/positions/${ctx.activeMapId}`,
+      `campaigns/${ctx.cid}/characters/${id}/positions/${ctx.viewMapId}`,
       { x: r.x + r.w / 2, y: r.y + r.h / 2 },
     );
   }
@@ -121,8 +121,8 @@ export function createTokenLayer(worldEl) {
     if (!isDm && !(charId && ctx.role?.kind === 'char' && ctx.role.charId === charId)) return false;
 
     const posPath = charId
-      ? `campaigns/${ctx.cid}/characters/${charId}/positions/${ctx.activeMapId}`
-      : `campaigns/${ctx.cid}/maps/${ctx.activeMapId}/monsters/${monsterId}`;
+      ? `campaigns/${ctx.cid}/characters/${charId}/positions/${ctx.viewMapId}`
+      : `campaigns/${ctx.cid}/maps/${ctx.viewMapId}/monsters/${monsterId}`;
     const start = { x: parseFloat(el.style.left) + el.offsetWidth / 2, y: parseFloat(el.style.top) + el.offsetHeight / 2 };
     let last = { ...start };
     let lastWrite = 0;

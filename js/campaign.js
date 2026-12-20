@@ -19,7 +19,7 @@ import { createMonsterTool } from './tools/monsterTool.js';
 // Shared per-campaign context, extended by later tasks.
 export const ctx = {
   cid: null, role: null, // {kind:'dm'} | {kind:'char', charId}
-  grid: null, revealed: new Set(), activeMapId: null, mapSize: { w: 0, h: 0 },
+  grid: null, revealed: new Set(), viewMapId: null, mapSize: { w: 0, h: 0 },
   characters: {},
 };
 
@@ -90,7 +90,7 @@ export function enterCampaign(root, cid, meta) {
   let unsubMap = null;
   ctx.unsubs.push(() => unsubMap?.());
   ctx.unsubs.push(store.sub(`campaigns/${cid}/activeMapId`, mapId => {
-    ctx.activeMapId = mapId;
+    ctx.viewMapId = mapId;
     unsubMap?.();
     ctx.grid = null; // no snapping/rendering against the old map's grid while the new map loads
     if (!mapId) { ctx.layers.map.clear(); return; }

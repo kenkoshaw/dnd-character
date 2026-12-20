@@ -15,12 +15,12 @@ export function runSetup(rail) {
         PNG or JPG, up to 8&nbsp;MB. You can add more maps later in ⚙ Settings.</p>
         <label for="suFile">Map image</label>
         <input id="suFile" type="file" accept="image/*">`;
-      if (ctx.activeMapId) { // refresh mid-setup: the earlier upload survives
+      if (ctx.viewMapId) { // refresh mid-setup: the earlier upload survives
         const btn = document.createElement('button');
         btn.textContent = 'Continue with the already-uploaded map';
         btn.onclick = async () => {
-          const m = await store.readOnce(`campaigns/${ctx.cid}/maps/${ctx.activeMapId}`);
-          if (m) openCalibration(rail, ctx.activeMapId, m, stepFog);
+          const m = await store.readOnce(`campaigns/${ctx.cid}/maps/${ctx.viewMapId}`);
+          if (m) openCalibration(rail, ctx.viewMapId, m, stepFog);
         };
         p.appendChild(btn);
       }
