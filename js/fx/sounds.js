@@ -35,16 +35,22 @@ function ctx() {
   return ac;
 }
 
-// Browsers only allow audio after a user gesture: create and resume on the
-// first pointer press.
+// Browsers only allow audio after a user gesture: create and resume on a
+// press, release, touch end or key. iOS does not count pointerdown as a
+// gesture, so listen to all of them until the context is really running.
+const UNLOCK_EVENTS = ['pointerdown', 'pointerup', 'touchend', 'keydown'];
+function stopUnlocking() {
+  for (const t of UNLOCK_EVENTS) document.removeEventListener(t, unlock, true);
+}
 function unlock() {
   try {
     const c = ctx();
-    if (c && c.state === 'suspended') c.resume().catch(() => {});
+    if (!c || c.state === 'running') { stopUnlocking(); return; }
+    c.resume().then(() => { if (c.state === 'running') stopUnlocking(); }).catch(() => {});
   } catch { /* ignore */ }
 }
 if (typeof document !== 'undefined' && document.addEventListener) {
-  document.addEventListener('pointerdown', unlock, { capture: true, once: true, passive: true });
+  for (const t of UNLOCK_EVENTS) document.addEventListener(t, unlock, { capture: true, passive: true });
 }
 
 function noise(c) {
@@ -186,8 +192,14 @@ export function playSound(id) {
     if (!make || isMuted()) return;
     const c = ctx();
     if (!c) return;
-    if (c.state === 'suspended') c.resume().catch(() => {});
-    if (c.state !== 'running') return; // no user gesture yet: stay silent, don't queue
+    if (c.state !== 'running') {
+      // Not unlocked yet (or iOS suspended it): play once the resume lands.
+      // Without a gesture the resume can stay pending for ages: a sound that
+      // lands more than 1.5 s late is dropped rather than played out of the blue.
+      const asked = Date.now();
+      c.resume().then(() => { if (c.state === 'running' && Date.now() - asked < 1500) make(c, c.currentTime + 0.005); }).catch(() => {});
+      return;
+    }
     make(c, c.currentTime + 0.005);
   } catch { /* audio must never break play */ }
 }
