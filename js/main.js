@@ -2,7 +2,10 @@ import { firebaseConfig } from './config.js';
 import * as store from './store.js';
 import { showLanding } from './ui/landing.js';
 
-store.init(firebaseConfig);
+// ?emu on localhost = local test mode against the Firebase emulators.
+const emulator = ['localhost', '127.0.0.1'].includes(location.hostname)
+  && new URLSearchParams(location.search).has('emu');
+store.init(firebaseConfig, { emulator });
 
 async function route() {
   const root = document.getElementById('app');

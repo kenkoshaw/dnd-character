@@ -1,5 +1,6 @@
 import * as store from '../store.js';
 import { ctx, toast } from '../campaign.js';
+import { charDataPath } from '../paths.js';
 import { cropCircle } from './cropper.js';
 import { esc } from './esc.js';
 import { ddbEnabled, syncCharacter, setOverride, setAttackHidden, setRingColor, unlink } from '../ddbSync.js';
@@ -35,12 +36,12 @@ export function showCharacterPanel(rail, charId) {
           updates.imageB64 = b64;
           updates.imageChoice = 'own'; // beats the D&D Beyond portrait, also after resyncs
         }
-        await store.patch(`campaigns/${ctx.cid}/characters/${charId}`, updates);
+        await store.patch(charDataPath(ctx.cid, charId), updates);
         rail.closePopover();
       } catch (e) { toast(e.message); }
     };
     p.querySelector('#cpDdbPic')?.addEventListener('click', async () => {
-      await store.patch(`campaigns/${ctx.cid}/characters/${charId}`, { imageChoice: null });
+      await store.patch(charDataPath(ctx.cid, charId), { imageChoice: null });
       showCharacterPanel(rail, charId);
     });
     if (ddbEnabled()) bindDdb(rail, p, charId, ch);
