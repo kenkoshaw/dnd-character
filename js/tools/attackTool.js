@@ -136,7 +136,7 @@ export function createAttackTool(rail) {
     const saved = attacker.kind === 'char' ? ctx.characters[attacker.id]?.attackFx?.[attack.key] : attack.effect;
     const ev = fxEvent({
       sid: sessionId, mapId, from: c.me.pos, to: c.result.end, effect: chosenEffect(saved, attack),
-      target: c.result.target, attackName: attack.name, uid: ctx.uid, at: Date.now(),
+      target: c.result.target, attackName: attack.name, uid: ctx.uid, at: store.serverNow(),
     });
     end();
     store.pushExpiring(`campaigns/${ctx.cid}/fx`, ev, FX_LIFETIME_MS).catch(err => toast(err.message));
