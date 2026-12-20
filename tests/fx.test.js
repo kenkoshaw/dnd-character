@@ -34,6 +34,18 @@ test('defaultEffect: melee -> slash, long-range weapon -> arrow, else magic miss
   assert.equal(defaultEffect(null), 'missile');
 });
 
+test('defaultEffect: the attack name picks a closer match first', () => {
+  assert.equal(defaultEffect({ name: 'Unarmed Strike', range: 5 }), 'punch');
+  assert.equal(defaultEffect({ name: 'Mantis Kick', range: 5 }), 'punch');
+  assert.equal(defaultEffect({ name: 'Claws of Fury', range: 5 }), 'claws');
+  assert.equal(defaultEffect({ name: 'Light Crossbow', range: 80, long: 320 }), 'bolt');
+  assert.equal(defaultEffect({ name: 'Dagger', range: 20, long: 60 }), 'dagger');
+  assert.equal(defaultEffect({ name: 'Fire Bolt', range: 120 }), 'firebolt');
+  assert.equal(defaultEffect({ name: 'Ray of Frost', range: 60 }), 'ice');
+  assert.equal(defaultEffect({ name: 'Longsword', range: 5 }), 'slash');
+  assert.equal(defaultEffect({ name: 'Longbow', range: 150, long: 600 }), 'arrow');
+});
+
 test('effectById: known id, unknown id falls back to the default', () => {
   assert.equal(effectById('ice').id, 'ice');
   assert.equal(effectById('no-such-effect').id, 'missile');
