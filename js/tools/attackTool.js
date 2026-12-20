@@ -112,13 +112,40 @@ export function createAttackTool(rail) {
     label.textContent = `${aim.attack.name} · ${r.ft} ft${r.longRange ? ' · long range' : ''}`;
   }
 
-  // A press fires (left button) or is swallowed: no pan, no token drag.
+  // Mouse: a press fires (left button) or is swallowed: no pan, no token drag.
+  // Touch has no hover, so a press starts the aim, moving the finger updates
+  // the line and lifting fires (see aimWithFinger).
   function onPointerDown(e) {
     if (!aim) return false;
+    if (e.pointerType !== 'mouse') { aimWithFinger(e); return true; }
     if (e.button === 0 && !e.ctrlKey) fire(e);
     // (Mac Ctrl+click is a right-click: the contextmenu event that follows cancels.)
     swallowNextClick();
     return true;
+  }
+
+  // Touch/pen aiming for the pointer that pressed. The viewport captures it, so
+  // moves (already drawn by onMove) and the release keep arriving off the map.
+  // Lifting on the attacker's own token, or the system cancelling, cancels.
+  function aimWithFinger(e) {
+    if (aim.finger != null) return; // a second finger does nothing
+    aim.finger = e.pointerId;
+    aim.last = { clientX: e.clientX, clientY: e.clientY };
+    try { viewport.setPointerCapture(e.pointerId); } catch {}
+    const mine = ev => ev.pointerId === aim?.finger;
+    const on = (type, fn) => { viewport.addEventListener(type, fn); aim.off.push(() => viewport.removeEventListener(type, fn)); };
+    on('pointerup', ev => {
+      if (!mine(ev)) return;
+      swallowNextClick();
+      const w = ctx.world.toWorld(ev);
+      const c = compute(w);
+      const onSelf = c && Math.hypot(w.x - c.me.pos.x, w.y - c.me.pos.y) < (0.45 + c.me.extra) * ctx.grid.cellPx;
+      if (onSelf) end(); else fire(ev);
+    });
+    const cancel = ev => { if (mine(ev)) end(); };
+    on('pointercancel', cancel);
+    on('lostpointercapture', cancel);
+    onMove(e);
   }
 
   // The click that follows the press must not reach the token under the pointer
@@ -136,7 +163,7 @@ export function createAttackTool(rail) {
     const saved = attacker.kind === 'char' ? ctx.characters[attacker.id]?.attackFx?.[attack.key] : attack.effect;
     const ev = fxEvent({
       sid: sessionId, mapId, from: c.me.pos, to: c.result.end, effect: chosenEffect(saved, attack),
-      target: c.result.target, attackName: attack.name, uid: ctx.uid, at: Date.now(),
+      target: c.result.target, attackName: attack.name, uid: ctx.uid, at: store.serverNow(),
     });
     end();
     store.pushExpiring(`campaigns/${ctx.cid}/fx`, ev, FX_LIFETIME_MS).catch(err => toast(err.message));
@@ -164,7 +191,7 @@ export function createAttackTool(rail) {
       p.innerHTML = `<h3>Attack</h3>
         <ul class="card-attacks">${list.map(a =>
           `<li><button class="card-attack" data-key="${esc(a.key)}">${esc(attackText(a))}</button></li>`).join('')}</ul>
-        <div class="help">Pick an attack, aim with the mouse and click to fire. Esc or right-click cancels.</div>`;
+        <div class="help">Pick an attack, aim with the mouse and click to fire. Esc or right-click cancels. On touch, press and drag to aim, lift to fire, or lift on your own token to cancel.</div>`;
       p.querySelectorAll('.card-attack').forEach(b => b.addEventListener('click', () => {
         rail.closePopover();
         start({ kind: 'char', id: charId }, list.find(a => a.key === b.dataset.key));

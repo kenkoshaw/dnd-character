@@ -91,3 +91,9 @@ export function clampToRevealed(x, y, lastValid, grid, revealedSet) {
   const c = cellOf(x, y, grid);
   return revealedSet.has(cellKey(c.col, c.row)) ? { x, y } : { x: lastValid.x, y: lastValid.y };
 }
+
+// Was a token really dragged, rather than clicked? Judged on the raw pointer
+// path (before any clamp), so a click near the map edge is still a click.
+export function dragMoved(start, end, thresholdPx = 3) {
+  return Math.hypot(end.x - start.x, end.y - start.y) > thresholdPx;
+}

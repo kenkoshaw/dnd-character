@@ -223,6 +223,19 @@ test('playableEvent: the viewed room, well formed, not older than 10 s', () => {
   assert.equal(playableEvent({ ...ev, at: 100000 + 60000 }, opts), true); // clock ahead of ours: still play
 });
 
+test('playableEvent: with `at` and `now` on the server clock, skewed local clocks do not hide a shot', () => {
+  const ev = { mapId: 'm1', from: { x: 1, y: 2 }, to: { x: 3, y: 4 } };
+  const server = 1000000;
+  const firerLocal = server - 30000;    // firer's clock runs 30 s behind the server
+  const receiverLocal = server + 30000; // receiver's clock runs 30 s ahead
+  const fixed = (local, offset) => local + offset; // serverNow(): local clock + serverTimeOffset
+  const at = fixed(firerLocal, 30000);
+  const now = fixed(receiverLocal + 2000, -30000);
+  assert.equal(playableEvent({ ...ev, at }, { now, viewMapId: 'm1' }), true);
+  // the old way, raw local clocks: 62 s apart, so the shot was dropped
+  assert.equal(playableEvent({ ...ev, at: firerLocal }, { now: receiverLocal + 2000, viewMapId: 'm1' }), false);
+});
+
 // ---- monster attacks ----
 
 test('cleanMonsterAttack: needs a name and a range of at least 5 ft; long only when longer', () => {

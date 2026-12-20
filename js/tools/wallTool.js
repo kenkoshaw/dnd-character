@@ -16,45 +16,55 @@ export function createWallTool(rail, viewport) {
   function pointerHandler(e) {
     // rail !== ctx.rail: stale closure from a released role must self-disable
     if (!active()) return false;
+    // The room and grid the press started in: the wall belongs to them, even
+    // if the view changes before release.
+    const mapId = ctx.viewMapId;
+    const grid = ctx.grid;
     const startPoint = ctx.world.toWorld(e);
-    const startCorner = snapCorner(startPoint.x, startPoint.y, ctx.grid);
+    const startCorner = snapCorner(startPoint.x, startPoint.y, grid);
     const erase = e.ctrlKey || e.metaKey;
     let axis = null;
     let keys = [];
     ctx.layers.walls.showPreview({ erase, corner: startCorner });
+    // Capture keeps the release coming even outside the window (as the pan does).
+    try { viewport.setPointerCapture(e.pointerId); } catch {}
 
-    const pull = ev => {
+    const pull = (ev, preview = true) => {
       const w = ctx.world.toWorld(ev);
-      axis = axis || pullDirection(startPoint, w, ctx.grid);
+      axis = axis || pullDirection(startPoint, w, grid);
       if (!axis) return;
-      keys = wallKeysBetween(startCorner, pullEnd(startCorner, axis, w, ctx.grid));
-      ctx.layers.walls.showPreview({ keys, erase, corner: startCorner });
+      keys = wallKeysBetween(startCorner, pullEnd(startCorner, axis, w, grid));
+      if (preview) ctx.layers.walls.showPreview({ keys, erase, corner: startCorner });
     };
     const move = ev => { if (ev.pointerId === e.pointerId) pull(ev); };
     const stop = () => {
-      removeEventListener('pointermove', move);
-      removeEventListener('pointerup', up);
-      removeEventListener('pointercancel', cancel);
+      viewport.removeEventListener('pointermove', move);
+      viewport.removeEventListener('pointerup', up);
+      viewport.removeEventListener('pointercancel', cancel);
+      viewport.removeEventListener('lostpointercapture', cancel);
+      try { viewport.releasePointerCapture(e.pointerId); } catch {}
       ctx.layers.walls.hidePreview();
     };
     const up = ev => {
       if (ev.pointerId !== e.pointerId) return;
-      pull(ev);
-      stop();
+      stop(); // first: nothing below may leave the listeners behind
+      if (ctx.viewMapId !== mapId || !ctx.grid) return; // the view changed: discard
+      pull(ev, false); // the preview is already hidden
       const updates = {};
       for (const k of keys) {
         if (erase && ctx.walls.has(k)) updates[k] = null;
         else if (!erase && !ctx.walls.has(k)) updates[k] = true;
       }
       if (Object.keys(updates).length)
-        store.patch(`campaigns/${ctx.cid}/maps/${ctx.viewMapId}/walls`, updates);
+        store.patch(`campaigns/${ctx.cid}/maps/${mapId}/walls`, updates);
     };
-    // A cancelled pointer (alt-tab, touch cancel) discards the wall: better
-    // nothing than a half-pulled wall nobody meant to place.
+    // A cancelled pointer (alt-tab, touch cancel, lost capture) discards the
+    // wall: better nothing than a half-pulled wall nobody meant to place.
     const cancel = ev => { if (ev.pointerId === e.pointerId) stop(); };
-    addEventListener('pointermove', move);
-    addEventListener('pointerup', up);
-    addEventListener('pointercancel', cancel);
+    viewport.addEventListener('pointermove', move);
+    viewport.addEventListener('pointerup', up);
+    viewport.addEventListener('pointercancel', cancel);
+    viewport.addEventListener('lostpointercapture', cancel);
     return true;
   }
 
