@@ -235,9 +235,10 @@ export function hpText(eff) {
 }
 
 const ACT_LABEL = { A: 'action', BA: 'bonus action', R: 'reaction', S: 'special' };
-// "Acupuncture Needle · 20/60 ft · action" (caller escapes it).
-export function attackText(a) {
-  return `${a.name} · ${a.long ? `${a.range}/${a.long}` : a.range} ft · ${ACT_LABEL[a.act] || ''}${a.save ? ' · save' : ''}`;
+// "Acupuncture Needle · 20/60 ft · action" (caller escapes it). withAct false
+// leaves out "· action" where a heading already says it.
+export function attackText(a, withAct = true) {
+  return `${a.name} · ${a.long ? `${a.range}/${a.long}` : a.range} ft${withAct ? ` · ${ACT_LABEL[a.act] || ''}` : ''}${a.save ? ' · save' : ''}`;
 }
 
 export function ago(then, now = Date.now()) {
