@@ -1,6 +1,7 @@
 import * as store from '../store.js';
 import { ctx, toast } from '../campaign.js';
-import { processMapImage } from '../imageUtil.js';
+import { openRoomCropper } from './rectCropper.js';
+import { createRoom } from '../roomOps.js';
 import { openCalibration } from '../tools/calibrate.js';
 
 // First-run guided setup — the campaign creator is assumed to be the DM.
@@ -12,7 +13,8 @@ export function runSetup(rail) {
     rail.showPopover(p => {
       p.innerHTML = `<h3>Set up your campaign — step 1 of 3</h3>
         <p class="help">Upload the battle map your party will play on.
-        PNG or JPG, up to 8&nbsp;MB. You can add more maps later in ⚙ Settings.</p>
+        PNG or JPG, up to 8&nbsp;MB. You'll crop it to your first room; add more
+        rooms later with <b>＋</b> on the tab bar.</p>
         <label for="suFile">Map image</label>
         <input id="suFile" type="file" accept="image/*">`;
       if (ctx.viewMapId) { // refresh mid-setup: the earlier upload survives
@@ -29,14 +31,12 @@ export function runSetup(rail) {
         e.target.value = '';
         if (!file) return;
         try {
-          const image = await processMapImage(file);
-          const mapId = crypto.randomUUID().replaceAll('-', '');
-          await store.write(`campaigns/${ctx.cid}/maps/${mapId}`, {
-            name: file.name.replace(/\.[^.]+$/, ''),
-            image,
-            grid: { cellPx: 50, offX: 0, offY: 0, color: '#000000', opacity: 0.5, visible: false },
+          let mapId = null;
+          await openRoomCropper(file, {
+            onCreate: async (canvas, name) => { mapId = await createRoom(ctx.cid, canvas, name, { unlocked: true }); },
           });
-          await store.write(`campaigns/${ctx.cid}/activeMapId`, mapId);
+          if (!mapId) return; // crop closed without creating a room
+          ctx.setView(mapId);
           const m = await store.readOnce(`campaigns/${ctx.cid}/maps/${mapId}`);
           openCalibration(rail, mapId, m, stepFog); // step 2 of 3 is calibration
         } catch (err) { toast(err.message); }
