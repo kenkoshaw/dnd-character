@@ -30,10 +30,14 @@ test('cellRect returns world-px rect', () => {
   assert.deepEqual(cellRect(1, 2, grid), { x: 60, y: 120, w: 50, h: 50 });
 });
 
-test('distanceFt: 5ft per cell, straight line, rounded to nearest 5', () => {
-  assert.equal(distanceFt({ x: 0, y: 0 }, { x: 100, y: 0 }, grid), 10);   // 2 cells
-  assert.equal(distanceFt({ x: 0, y: 0 }, { x: 150, y: 200 }, grid), 25); // 3-4-5 → 5 cells
-  assert.equal(distanceFt({ x: 0, y: 0 }, { x: 60, y: 0 }, grid), 5);     // 1.2 cells → 5
+test('distanceFt: 5 ft per square entered, diagonals count 5 ft', () => {
+  // grid cells start at x=10, y=20 and are 50 px; (35, 45) is in cell 0_0
+  const at = (col, row) => ({ x: 35 + col * 50, y: 45 + row * 50 });
+  assert.equal(distanceFt(at(0, 0), at(2, 0), grid), 10);  // 2 squares straight
+  assert.equal(distanceFt(at(0, 0), at(3, 3), grid), 15);  // 3 squares diagonal
+  assert.equal(distanceFt(at(0, 0), at(3, 4), grid), 20);  // mixed: max(3, 4)
+  assert.equal(distanceFt(at(0, 0), at(2, 1), grid), 10);  // knight move
+  assert.equal(distanceFt(at(1, 1), at(-1, 0), grid), 10); // direction doesn't matter
 });
 
 test('calibrate: X-axis only (points on one row)', () => {
@@ -77,8 +81,8 @@ test('snapDoor exact tie between lines resolves to vertical', () => {
   assert.deepEqual(snapDoor(65, 75, grid), { x: 60, y: 70, orientation: 'v' });
 });
 
-test('distanceFt returns 0 below half a cell', () => {
-  assert.equal(distanceFt({ x: 0, y: 0 }, { x: 20, y: 0 }, grid), 0); // 0.4 cells
+test('distanceFt is 0 within one square', () => {
+  assert.equal(distanceFt({ x: 11, y: 21 }, { x: 59, y: 69 }, grid), 0); // both in cell 0_0
 });
 
 test('clampToRevealed blocks moves into fogged cells', () => {
