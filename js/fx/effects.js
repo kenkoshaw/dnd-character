@@ -31,7 +31,25 @@ export const effectById = id => BY_ID.get(id) || BY_ID.get(FALLBACK);
 
 // attack: { range, long } in feet. Melee (reach 10 ft or less) -> slash;
 // a weapon with a long range -> arrow; anything else (spells) -> magic missile.
+// The attack's name picks a closer match first (a punch for an unarmed
+// strike, claws for claws), then range decides.
+const BY_NAME = [
+  [/crossbow/i, 'bolt'],
+  [/dagger|knife|dart|javelin|handaxe|throw/i, 'dagger'],
+  [/claw|talon|bite|fang|rend/i, 'claws'],
+  [/unarmed|punch|fist|kick|jab|slam|strike/i, 'punch'],
+  [/fire ?bolt/i, 'firebolt'],
+  [/fireball/i, 'fireball'],
+  [/eldritch/i, 'eldritch'],
+  [/lightning|shock|thunder/i, 'lightning'],
+  [/ray of frost|ice|frost|cold/i, 'ice'],
+  [/acid|poison/i, 'acid'],
+  [/radiant|sacred|guiding|holy|sun/i, 'radiant'],
+];
+
 export function defaultEffect(attack) {
+  const byName = BY_NAME.find(([re]) => re.test(String(attack?.name || '')));
+  if (byName) return byName[1];
   const range = Number(attack?.range);
   if (range <= 10) return 'slash';
   if (Number(attack?.long) > range) return 'arrow';
