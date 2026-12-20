@@ -15,13 +15,20 @@ import { showCharacterPanel } from './ui/characterPanel.js';
 import { createFogTool } from './tools/fogTool.js';
 import { createDoorTool } from './tools/doorTool.js';
 import { createMonsterTool } from './tools/monsterTool.js';
+import { roomList, visibleRoomIds, roomOf, fallbackRoomId, pickView } from './rooms.js';
 
 // Shared per-campaign context, extended by later tasks.
 export const ctx = {
   cid: null, role: null, // {kind:'dm'} | {kind:'char', charId}
   grid: null, revealed: new Set(), viewMapId: null, mapSize: { w: 0, h: 0 },
   characters: {},
+  rooms: [], roomIndex: null, legacyActiveId: null, // see the Rooms block in enterCampaign
 };
+
+// Room for characters with no `room` yet (new, or made before rooms).
+export function fallbackRoom() {
+  return fallbackRoomId(ctx.rooms, ctx.legacyActiveId);
+}
 
 export function enterCampaign(root, cid, meta) {
   // Tear down any previous campaign's subscriptions (landing → A → landing → B
@@ -48,6 +55,7 @@ export function enterCampaign(root, cid, meta) {
   ctx.world.registerHandler(e => ctx.layers.tokens.dragHandler(e));
   ctx.unsubs.push(store.sub(`campaigns/${cid}/characters`, chars => {
     ctx.characters = chars || {};
+    ctx.chooseView?.(); // follow my character into another room
     ctx.layers.tokens.renderCharacters(ctx.characters);
   }));
 
@@ -57,7 +65,7 @@ export function enterCampaign(root, cid, meta) {
   let myDrag = null;
   const redrawRulers = () => {
     const rulers = Object.entries(remoteDrags)
-      .filter(([sid]) => sid !== sessionId)
+      .filter(([sid, d]) => sid !== sessionId && (!d.mapId || d.mapId === ctx.viewMapId))
       .map(([, d]) => ({
         startX: d.startX, startY: d.startY, x: d.x, y: d.y,
         speed: d.charId ? ctx.characters?.[d.charId]?.speed ?? null : null,
@@ -87,12 +95,41 @@ export function enterCampaign(root, cid, meta) {
   document.body.appendChild(banner);
   ctx.unsubs.push(store.onConnectionChange(ok => banner.style.display = ok ? 'none' : 'block'));
 
+  // Rooms (tabs). campaigns/<cid>/rooms is the tab index; activeMapId is only
+  // read for campaigns made before rooms. viewMapId is local to this browser:
+  // the tab it is looking at.
+  ctx.viewMapId = null; ctx.roomIndex = null; ctx.legacyActiveId = null;
+  ctx.rooms = []; ctx.followedRoom = undefined;
+  ctx.world.el.style.visibility = 'hidden'; // until a room is chosen
   let unsubMap = null;
   ctx.unsubs.push(() => unsubMap?.());
-  ctx.unsubs.push(store.sub(`campaigns/${cid}/activeMapId`, mapId => {
+  function chooseView() {
+    ctx.rooms = roomList(ctx.roomIndex, ctx.legacyActiveId);
+    const isDm = ctx.role?.kind === 'dm';
+    const me = ctx.role?.kind === 'char' ? ctx.characters[ctx.role.charId] : null;
+    const charRoom = me ? roomOf(me, fallbackRoom()) : null;
+    const next = pickView({
+      isDm, visibleIds: visibleRoomIds(ctx.rooms, isDm), current: ctx.viewMapId,
+      charRoom, prevCharRoom: ctx.followedRoom, lastViewed: localStorage.getItem(`vtt_view_${cid}`),
+    });
+    ctx.followedRoom = charRoom;
+    if (next !== ctx.viewMapId) setView(next);
+    else ctx.tabBar?.render(); // names, locks or my token's dot may have changed
+  }
+  ctx.chooseView = chooseView;
+  ctx.setView = setView;
+  ctx.unsubs.push(store.sub(`campaigns/${cid}/rooms`, v => { ctx.roomIndex = v; chooseView(); }));
+  ctx.unsubs.push(store.sub(`campaigns/${cid}/activeMapId`, v => { ctx.legacyActiveId = v; chooseView(); }));
+
+  function setView(mapId) {
     ctx.viewMapId = mapId;
+    if (mapId && ctx.role?.kind === 'dm') localStorage.setItem(`vtt_view_${cid}`, mapId);
     unsubMap?.();
+    unsubMap = null;
     ctx.grid = null; // no snapping/rendering against the old map's grid while the new map loads
+    ctx.world.el.style.visibility = mapId ? '' : 'hidden'; // no open room: show nothing
+    redrawRulers(); // rulers belong to one room
+    ctx.tabBar?.render();
     if (!mapId) { ctx.layers.map.clear(); return; }
     unsubMap = store.sub(`campaigns/${cid}/maps/${mapId}`, map => {
       if (!map?.image) return;
@@ -112,7 +149,7 @@ export function enterCampaign(root, cid, meta) {
       ctx.layers.grid.draw(map.grid, map.image.w, map.image.h);
       ctx.layers.tokens.renderCharacters(ctx.characters);
     });
-  }));
+  }
 
   if (!meta.setupDone && localStorage.getItem(`vtt_creator_${cid}`)) {
     // Freshly created campaign, in the creator's own browser: walk the guided
@@ -129,6 +166,8 @@ export function enterCampaign(root, cid, meta) {
 // Fog wash (DM 50% vs player black) and monster culling render from ctx.role,
 // so every role change must repaint them or the previous role's view lingers.
 function refreshRoleViews() {
+  ctx.followedRoom = undefined; // a new role starts on its own character's room
+  ctx.chooseView?.(); // players never keep a locked room the DM was viewing
   ctx.layers?.fog?.draw(ctx.revealed, ctx.fogPreview || null);
   ctx.layers?.tokens?.renderMonsters(ctx.monsterData || {}, ctx.monsterLib);
   ctx.layers?.tokens?.renderCharacters(ctx.characters);
