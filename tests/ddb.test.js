@@ -1,0 +1,122 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  parseCharacterId, abilityScores, hitPoints, walkSpeed, jump, attacks, summarize, effective, ago,
+  syncUpdates, overrideUpdates,
+} from '../js/ddb.js';
+
+const fixture = name => JSON.parse(readFileSync(new URL(`./fixtures/ddb/${name}.json`, import.meta.url))).data;
+const seth = fixture('seth');        // real sheet: Lightfoot Halfling Monk 5, 2014 rules
+const cleric = fixture('cleric2024'); // hand-built: exercises rules no real test character covers
+const pick = (list, ...keys) => list.map(a => Object.fromEntries(keys.map(k => [k, a[k]])));
+
+test('parseCharacterId accepts sheet URLs and bare ids, rejects junk', () => {
+  assert.equal(parseCharacterId('https://www.dndbeyond.com/characters/103738151'), '103738151');
+  assert.equal(parseCharacterId('dndbeyond.com/characters/103738151/abc123'), '103738151');
+  assert.equal(parseCharacterId('https://www.dndbeyond.com/characters/103738151/builder'), '103738151');
+  assert.equal(parseCharacterId('https://www.dndbeyond.com/profile/someone/characters/103738151'), '103738151');
+  assert.equal(parseCharacterId(' 103738151 '), '103738151');
+  assert.equal(parseCharacterId('https://example.com/characters/1'), null);
+  assert.equal(parseCharacterId('seth'), null);
+  assert.equal(parseCharacterId(''), null);
+});
+
+test('Seth matches his D&D Beyond sheet', () => {
+  const s = summarize(seth);
+  assert.deepEqual(s.failed, []);
+  assert.equal(s.name, '"Seth"');
+  assert.deepEqual(abilityScores(seth), { strength: 8, dexterity: 18, constitution: 15, intelligence: 8, wisdom: 15, charisma: 9 });
+  assert.equal(s.walk, 35);                       // Halfling 25 + Unarmored Movement 10
+  assert.deepEqual(s.jump, { long: 8, high: 2 });
+  assert.deepEqual(s.hp, { max: 38, cur: 38, temp: 0 });
+});
+
+test('Seth keeps his custom attack names and ranges', () => {
+  const byName = Object.fromEntries(attacks(seth).map(a => [a.name, a]));
+  assert.deepEqual(pick([byName['Acupuncture Needle']], 'range', 'long', 'act'), [{ range: 20, long: 60, act: 'A' }]);
+  assert.deepEqual(pick([byName['Claws of Fury']], 'range', 'long', 'act'), [{ range: 5, long: null, act: 'A' }]);
+  assert.deepEqual(pick([byName['Mantis Kick']], 'range', 'act'), [{ range: 5, act: 'A' }]);
+  assert.deepEqual(pick([byName['Kung Fu jab']], 'range', 'act'), [{ range: 5, act: 'BA' }]);
+  assert.equal(byName['Mantis Kick'].key, 'u-1');
+});
+
+test('hand-built 2024 cleric: background scores, heavy armour, Tough', () => {
+  // STR 14: the class bonus is not from a feature the cleric has, so it is dropped.
+  // DEX 10: 2024 background grants the scores, so the race +2 is ignored.
+  assert.deepEqual(abilityScores(cleric), { strength: 14, dexterity: 10, constitution: 14, intelligence: 8, wisdom: 17, charisma: 12 });
+  // 17 base + CON +2 × 3 + Tough 2 × 3 = 29; 5 damage taken; 3 temp.
+  assert.deepEqual(summarize(cleric).hp, { max: 29, cur: 24, temp: 3 });
+  // 30 + 5; the +10 "while you aren't wearing heavy armor" and unarmored movement don't apply in chain mail.
+  assert.equal(walkSpeed(cleric), 35);
+  assert.deepEqual(jump(14), { long: 14, high: 5 });
+});
+
+test('hand-built cleric attack list: reach, thrown, spells', () => {
+  assert.deepEqual(pick(attacks(cleric), 'key', 'name', 'range', 'long', 'act', 'save'), [
+    { key: 'w-7000', name: 'Glaive', range: 10, long: null, act: 'A', save: false },        // reach
+    { key: 'w-7001', name: 'Sunhammer', range: 5, long: null, act: 'A', save: false },      // renamed Mace
+    { key: 'w-7003', name: 'Javelin', range: 30, long: 120, act: 'A', save: false },        // thrown; crossbow not equipped
+    { key: 'u-1', name: 'Unarmed Strike', range: 5, long: null, act: 'A', save: false },
+    { key: 'a-8001', name: 'Breath Weapon', range: 15, long: null, act: 'A', save: false }, // Channel Divinity is no attack
+    { key: 's-9001', name: 'Sacred Flame', range: 60, long: null, act: 'A', save: true },   // save + damage
+    { key: 's-9002', name: 'Guiding Bolt', range: 120, long: null, act: 'A', save: false }, // Command (no damage) and
+    { key: 's-9010', name: 'Shocking Grasp', range: 5, long: null, act: 'A', save: false }, // unprepared Inflict Wounds left out
+    { key: 's-9011', name: 'Toll the Dead', range: 60, long: null, act: 'A', save: true },
+  ]);
+});
+
+test('summarize keeps the other fields when one rule throws', () => {
+  const broken = { ...seth, classSpells: [{ spells: [{ definition: null }] }] };
+  const s = summarize(broken);
+  assert.deepEqual(s.failed, ['attacks']);
+  assert.equal(s.attacks, undefined);
+  assert.equal(s.walk, 35);
+});
+
+test('effective: overrides win, current HP is clamped to the overridden max', () => {
+  const ddb = { walk: 35, jump: { long: 8, high: 2 }, hp: { max: 38, cur: 30, temp: 4 } };
+  assert.deepEqual(effective(ddb), { walk: 35, jumpLong: 8, jumpHigh: 2, hpMax: 38, hpCur: 30, hpTemp: 4 });
+  assert.deepEqual(effective({ ...ddb, overrides: { walk: 40, hpMax: 20, jumpLong: 0 } }),
+    { walk: 40, jumpLong: 0, jumpHigh: 2, hpMax: 20, hpCur: 20, hpTemp: 4 });
+  assert.equal(effective(undefined).walk, null);
+});
+
+test('ago', () => {
+  const now = 1_000_000_000;
+  assert.equal(ago(now - 20_000, now), 'just now');
+  assert.equal(ago(now - 3 * 60_000, now), '3 min ago');
+  assert.equal(ago(now - 2 * 3_600_000, now), '2 h ago');
+  assert.equal(ago(now - 5 * 86_400_000, now), '5 days ago');
+});
+
+test('syncUpdates: writes the summary, keeps player choices, re-derives speed', () => {
+  const prev = { walk: 30, overrides: { jumpLong: 10 }, hiddenAttacks: { 'u-1': true, 'w-gone': true } };
+  const summary = summarize(seth);
+  const u = syncUpdates(prev, summary, '103738151', 1000);
+  assert.equal(u['ddb/id'], '103738151');
+  assert.equal(u['ddb/syncedAt'], 1000);
+  assert.equal(u['ddb/walk'], 35);
+  assert.equal(u.speed, 35);
+  assert.equal(u['ddb/attacks']['u-1'].name, 'Mantis Kick');
+  assert.equal(u['ddb/attacks']['u-1'].order, 2);
+  assert.equal(u['ddb/attacks']['u-1'].key, undefined);
+  assert.equal(u['ddb/hiddenAttacks/w-gone'], null);      // attack no longer on the sheet
+  assert.equal('ddb/hiddenAttacks/u-1' in u, false);      // still there: choice kept
+  assert.equal('ddb/overrides' in u, false);
+});
+
+test('syncUpdates: a walk override still drives speed; failed fields are not written', () => {
+  const prev = { walk: 30, overrides: { walk: 40 } };
+  const u = syncUpdates(prev, { ...summarize(seth), walk: undefined, failed: ['walk'] }, '1', 1);
+  assert.equal('ddb/walk' in u, false);
+  assert.equal(u.speed, 40);
+});
+
+test('overrideUpdates: set, clear back to synced, ignore junk', () => {
+  const ddb = { walk: 35 };
+  assert.deepEqual(overrideUpdates(ddb, 'walk', '40'), { 'ddb/overrides/walk': 40, speed: 40 });
+  assert.deepEqual(overrideUpdates(ddb, 'walk', ''), { 'ddb/overrides/walk': null, speed: 35 });
+  assert.deepEqual(overrideUpdates(ddb, 'hpMax', '27.6'), { 'ddb/overrides/hpMax': 28 });
+  assert.equal(overrideUpdates(ddb, 'walk', 'fast'), null);
+});

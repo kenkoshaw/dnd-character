@@ -1,0 +1,221 @@
+// Turns D&D Beyond character JSON into the few numbers the board uses.
+// Every rule, and the evidence for it, is in docs/ddb-calculations.md.
+// Pure: no DOM, no Firebase, so node --test covers it.
+
+const ABILITIES = ['strength', 'dexterity', 'constitution', 'intelligence', 'wisdom', 'charisma']; // DDB stat ids 1–6
+const ACTIVATION = { 1: 'A', 3: 'BA', 4: 'R' }; // anything else is 'S' (special)
+const PLAIN = ['', null];
+const HEAVY_ARMOR_RESTRICTION = 'while you aren’t wearing heavy armor'; // DDB uses a curly apostrophe
+const SHIELD = 4; // armorTypeId
+
+export function parseCharacterId(input) {
+  const text = String(input ?? '').trim();
+  if (/^\d+$/.test(text)) return text;
+  const match = text.match(/dndbeyond\.com\/(?:profile\/[^/]+\/)?characters\/(\d+)/i);
+  return match ? match[1] : null;
+}
+
+export const abilityMod = score => Math.floor((score - 10) / 2);
+
+const sum = values => values.reduce((a, b) => a + b, 0);
+const num = value => Number(value) || 0;
+
+// restrictions = null accepts any restriction text.
+function pick(list, type, subTypes, restrictions = PLAIN) {
+  return list.filter(m => m.type === type && subTypes.includes(m.subType)
+    && (!restrictions || restrictions.includes(m.restriction ?? null)));
+}
+
+function itemIsActive(item) {
+  const d = item.definition;
+  return (!d.canEquip && !d.canAttune && !d.isConsumable)
+    || (item.isAttuned && (item.equipped || !d.canEquip))
+    || (!d.canAttune && item.equipped);
+}
+
+// The modifiers that count (docs/ddb-calculations.md §1).
+export function countedModifiers(c) {
+  const featureIds = new Set(c.classes.flatMap(k => (k.classFeatures || []).map(f => f.definition.id)));
+  const optionIds = new Set((c.options?.class || []).map(o => o.componentId));
+  const cls = (c.modifiers.class || []).filter(m => featureIds.has(m.componentId) || optionIds.has(m.componentId));
+  const items = c.inventory.filter(itemIsActive).flatMap(i => i.definition.grantedModifiers || []);
+  const race = c.modifiers.race || [];
+  const background = c.modifiers.background || [];
+  const feat = c.modifiers.feat || [];
+  const backgroundGivesScores = (c.background?.definition?.grantedFeats || [])
+    .some(g => (g.name || '').includes('Ability Score'));
+  return {
+    cls,
+    race,
+    all: [...cls, ...race, ...background, ...feat, ...items],
+    forScores: [...cls, ...background, ...feat, ...items, ...(backgroundGivesScores ? [] : race)],
+  };
+}
+
+// §2. Returns { strength: 8, dexterity: 18, … }.
+export function abilityScores(c, mods = countedModifiers(c)) {
+  const scores = {};
+  ABILITIES.forEach((name, index) => {
+    const id = index + 1;
+    const stat = list => num(list?.find(s => s.id === id)?.value);
+    const bonus = sum(pick(mods.forScores, 'bonus', [`${name}-score`])
+      .filter(m => Number.isInteger(m.value)).map(m => m.value));
+    const cap = 20 + sum(pick(mods.all, 'bonus', ['ability-score-maximum'])
+      .filter(m => m.statId === id).map(m => num(m.value)));
+    const setTo = Math.max(0, ...pick(mods.forScores, 'set', [`${name}-score`], [...PLAIN, 'if not already higher'])
+      .filter(m => Number.isInteger(m.value)).map(m => m.value));
+    const score = Math.max(Math.min(cap, stat(c.stats) + bonus) + stat(c.bonusStats), setTo);
+    scores[name] = stat(c.overrideStats) || score;
+  });
+  return scores;
+}
+
+// §3. Returns { max, cur, temp }.
+export function hitPoints(c, scores, mods = countedModifiers(c)) {
+  const level = sum(c.classes.map(k => k.level));
+  const perLevel = sum(pick(mods.all, 'bonus', ['hit-points-per-level']).map(m => {
+    const owner = c.classes.find(k => (k.classFeatures || []).some(f => f.definition.id === m.componentId));
+    return num(m.value) * (owner ? owner.level : level);
+  }));
+  const max = (c.overrideHitPoints || c.baseHitPoints + abilityMod(scores.constitution) * level + perLevel)
+    + num(c.bonusHitPoints);
+  return { max, cur: Math.max(0, max - num(c.removedHitPoints)), temp: num(c.temporaryHitPoints) };
+}
+
+// §4. Walk speed in feet.
+export function walkSpeed(c, mods = countedModifiers(c)) {
+  const wearingHeavy = c.inventory.some(i => i.equipped && i.definition.type === 'Heavy Armor');
+  const allowed = [...PLAIN, 'unless your speed is already higher', ...(wearingHeavy ? [] : [HEAVY_ARMOR_RESTRICTION])];
+  let walk = num(c.race.weightSpeeds.normal.walk);
+  for (const m of pick(mods.race, 'set', ['innate-speed-walking'], null)) walk = Math.max(walk, num(m.value));
+  walk += sum(pick(mods.all, 'bonus', ['speed', 'speed-walking'], allowed).map(m => num(m.value)));
+  const armored = c.inventory.some(i => i.equipped && i.definition.armorClass && i.definition.armorTypeId !== SHIELD);
+  if (!armored) walk += sum(pick(mods.cls, 'bonus', ['unarmored-movement'], null).map(m => num(m.value)));
+  for (const m of pick(mods.all, 'set', ['innate-speed-walking'], allowed)) walk = Math.max(walk, num(m.value));
+  const custom = (c.customSpeeds || []).find(s => s.movementId === 1 && s.distance);
+  return custom ? custom.distance : walk;
+}
+
+// §5. Running-start jump distances in feet.
+export function jump(strength) {
+  return { long: strength, high: Math.max(0, 3 + abilityMod(strength)) };
+}
+
+const hasDamage = definition => (definition.modifiers || []).some(m => m.type === 'damage');
+
+// §6. Returns [{ key, name, range, long, act, save }] in sheet order.
+export function attacks(c) {
+  const renames = new Map((c.characterValues || []).filter(v => v.typeId === 8).map(v => [String(v.valueId), v.value]));
+  const nameOf = (id, fallback) => renames.get(String(id)) || fallback;
+  const list = [];
+  const add = (key, name, range, long, act, save = false) => list.push({ key, name, range, long: long || null, act, save });
+
+  for (const item of c.inventory) {
+    const d = item.definition;
+    if (!item.equipped || d.filterType !== 'Weapon') continue;
+    const range = d.range || 5;
+    const reach = (d.properties || []).some(p => p.name === 'Reach') && range === 5 ? 5 : 0;
+    const long = d.longRange && d.longRange !== d.range ? d.longRange + reach : null;
+    add(`w-${item.id}`, nameOf(item.id, d.name), range + reach, long, 'A');
+  }
+  add('u-1', nameOf(1, 'Unarmed Strike'), 5, null, 'A');
+  for (const actions of Object.values(c.actions || {})) {
+    for (const a of actions || []) {
+      if (a.attackTypeRange !== 1 && a.attackTypeRange !== 2) continue;
+      const long = a.range?.longRange && a.range.longRange !== a.range.range ? a.range.longRange : null;
+      add(`a-${a.id}`, nameOf(a.id, a.name), a.range?.range || 5, long, ACTIVATION[a.activation?.activationType] || 'S');
+    }
+  }
+  const spells = [
+    ...(c.classSpells || []).flatMap(cs => (cs.spells || []).map(s => ({ s, fromClass: true }))),
+    ...Object.values(c.spells || {}).flatMap(group => (group || []).map(s => ({ s, fromClass: false }))),
+  ];
+  for (const { s, fromClass } of spells) {
+    const d = s.definition;
+    const save = !d.requiresAttackRoll && d.requiresSavingThrow && hasDamage(d);
+    if (!d.requiresAttackRoll && !save) continue;
+    if (fromClass && !(d.level === 0 || s.prepared || s.alwaysPrepared)) continue;
+    const r = d.range || {};
+    const range = r.origin === 'Ranged' ? r.rangeValue : r.origin === 'Touch' ? 5 : r.origin === 'Self' ? r.rangeValue : null;
+    if (!range) continue;
+    const activation = s.activation?.activationType ?? d.activation?.activationType;
+    add(`s-${d.id}`, nameOf(d.id, d.name), range, null, ACTIVATION[activation] || 'S', save);
+  }
+  return list;
+}
+
+// Everything the board stores, one field at a time: a rule that throws on an
+// unexpected build loses only its own field (listed in `failed`).
+export function summarize(c) {
+  const failed = [];
+  const attempt = (field, fn) => { try { return fn(); } catch { failed.push(field); return undefined; } };
+  const mods = attempt('modifiers', () => countedModifiers(c));
+  const scores = mods && attempt('scores', () => abilityScores(c, mods));
+  return {
+    name: attempt('name', () => String(c.name).trim()),
+    walk: mods ? attempt('walk', () => walkSpeed(c, mods)) : undefined,
+    jump: scores ? attempt('jump', () => jump(scores.strength)) : undefined,
+    hp: scores ? attempt('hp', () => hitPoints(c, scores, mods)) : undefined,
+    attacks: attempt('attacks', () => attacks(c)),
+    failed,
+  };
+}
+
+// What the board shows: a player's override wins over the synced value.
+export function effective(ddb) {
+  const o = ddb?.overrides || {};
+  const pickNum = (override, synced) => (override ?? null) !== null ? override : synced ?? null;
+  const hpMax = pickNum(o.hpMax, ddb?.hp?.max);
+  return {
+    walk: pickNum(o.walk, ddb?.walk),
+    jumpLong: pickNum(o.jumpLong, ddb?.jump?.long),
+    jumpHigh: pickNum(o.jumpHigh, ddb?.jump?.high),
+    hpMax,
+    hpCur: hpMax === null ? null : Math.min(ddb?.hp?.cur ?? hpMax, hpMax),
+    hpTemp: ddb?.hp?.temp ?? 0,
+  };
+}
+
+// "just now", "3 min ago", "2 h ago", "5 days ago".
+export function ago(then, now = Date.now()) {
+  const minutes = Math.floor((now - then) / 60000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  return `${Math.floor(hours / 24)} days ago`;
+}
+
+// ---- Firebase updates (relative to campaigns/<cid>/characters/<charId>) ----
+
+// One multi-path update for a sync. Keeps the player's hidden-attack choices
+// and overrides; drops hidden flags for attacks that no longer exist; keeps
+// the previous value of any field summarize couldn't read; re-derives `speed`
+// (the ruler's single source) from the effective walk speed.
+export function syncUpdates(prev, summary, id, now = Date.now()) {
+  const updates = { 'ddb/id': id, 'ddb/syncedAt': now };
+  for (const field of ['name', 'walk', 'jump', 'hp']) {
+    if (summary[field] !== undefined) updates[`ddb/${field}`] = summary[field];
+  }
+  if (summary.attacks !== undefined) {
+    const map = {};
+    summary.attacks.forEach(({ key, ...attack }, order) => { map[key] = { ...attack, order }; });
+    updates['ddb/attacks'] = map;
+    for (const key of Object.keys(prev?.hiddenAttacks || {})) {
+      if (!map[key]) updates[`ddb/hiddenAttacks/${key}`] = null;
+    }
+  }
+  const walk = effective({ ...prev, walk: updates['ddb/walk'] ?? prev?.walk }).walk;
+  if (walk !== null) updates.speed = walk;
+  return updates;
+}
+
+// A player typed into (or cleared) an override box. Empty → back to synced.
+export function overrideUpdates(ddb, field, raw) {
+  const text = String(raw ?? '').trim();
+  const value = text === '' ? null : Math.max(0, Math.round(Number(text)));
+  if (Number.isNaN(value)) return null; // not a number: ignore the edit
+  const updates = { [`ddb/overrides/${field}`]: value };
+  if (field === 'walk') updates.speed = value ?? ddb?.walk ?? null;
+  return updates;
+}
