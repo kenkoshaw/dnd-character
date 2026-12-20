@@ -25,4 +25,10 @@
 - [ ] Delete campaign (typed name) → data gone; players sent to landing on
       their next kick; refresh shows "Campaign not found"
 - [ ] Reconnect banner on network loss; queued moves replay after
+- [ ] D&D Beyond: link by URL; panel shows walk/jump/HP/attacks; ring on the token in both windows
+- [ ] Take damage on D&D Beyond → Resync (player) or ↻ (DM roster) → ring shrinks anticlockwise
+- [ ] Walk override drives the ruler and survives Resync; clearing it restores the synced value
+- [ ] Hidden attack survives Resync; ring colour syncs to other windows
+- [ ] Private character → Public message; junk link → link message; Worker down → "Couldn't reach"
+- [ ] Unlink → ring gone, walk box back with the last speed
 - [ ] `node --test` green (Node ≥ 20)

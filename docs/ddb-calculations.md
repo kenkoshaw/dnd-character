@@ -66,7 +66,7 @@ Seth: DEX 15 + race 2 + feat 1 = 18; CHA 8 + race 1 = 9. Sheet: 8/18/15/8/15/9.
 ```
 level    = Σ classes[].level                         # multiclass-safe
 perLevel = Σ counted "bonus" "hit-points-per-level" modifiers × level
-           (if the modifier comes from a class feature, × that class's level) ⚠️
+           (if the modifier comes from a class feature, × that class's level) ✅ Tough (Niko)
 maxHP    = overrideHitPoints || baseHitPoints + CON modifier × level + perLevel
 maxHP   += bonusHitPoints ?? 0                       # "max HP modifier" box on the sheet
 current  = maxHP − removedHitPoints
@@ -185,7 +185,7 @@ modifier (±1 on the score, which affects jump distance by up to 1 ft).
 | 152579009 | Goliath Barbarian 1 | 2024 | Goliath walk 35 |
 
 Not covered by any test character (still ⚠️): magic items that set or add
-to scores, `hit-points-per-level` bonuses (Tough, Hill Dwarf), reach weapons,
+to scores, Hill Dwarf HP, reach weapons,
 heavy armour speed rules, multiclass characters, `customSpeeds` overrides.
 
 ## 8. How to check a new build

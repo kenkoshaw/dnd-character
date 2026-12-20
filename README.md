@@ -25,6 +25,11 @@ HP tracking, live token movement with distance rulers.
 - Players: drag your token (only within revealed squares — the label shows
   distance in feet, 5 ft per square including diagonals, and turns red past your walk speed). The 📏 button toggles
   rulers for yourself.
+- D&D Beyond (optional): in the 🧝 panel, paste your D&D Beyond character
+  link (the character must be **Public**). The board reads your walk speed,
+  jump, HP and attacks, and draws a health ring round your token. Take damage
+  on D&D Beyond, then press **Resync**. The DM can resync anyone with ↻ in
+  ⚙ Settings. Needs the one-off proxy setup in `docs/ddb-proxy-setup.md`.
 - Everything syncs live and persists — come back to the same URL next session.
 
 ## Notes and known behaviors
