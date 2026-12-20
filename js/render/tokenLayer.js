@@ -1,4 +1,4 @@
-import { cellRect, cellOf, cellKey, clampToRevealed, distanceFt } from '../geometry.js';
+import { cellRect, cellOf, cellKey, clampToRevealed, distanceFt, dragMoved } from '../geometry.js';
 import * as store from '../store.js';
 import { sessionId } from '../session.js';
 import { ctx, fallbackRoom } from '../campaign.js';
@@ -211,14 +211,18 @@ export function createTokenLayer(worldEl) {
       el.removeEventListener('lostpointercapture', onCancel);
       try { el.releasePointerCapture(e.pointerId); } catch {}
       el.classList.remove('dragging');
-      // A drop off the map picture (the DM can drag there) is pulled back inside it.
-      if (!cancelled && ctx.grid && ctx.mapSize.w > 0) last = clampIntoMap(last.x, last.y, ctx.grid, ctx.mapSize.w, ctx.mapSize.h);
       // moved tokens suppress the click that follows pointerup (see monster
-      // HP panel in Task 15, which opens on plain clicks)
-      const moved = !cancelled && Math.hypot(last.x - start.x, last.y - start.y) > 3;
+      // HP panel in Task 15, which opens on plain clicks). Decided on the raw
+      // pointer path, before the drop clamp below.
+      const moved = !cancelled && dragMoved(start, last);
       if (moved) el.dataset.dragged = '1';
+      // A drop off the map picture (the DM can drag there) is pulled back inside it.
+      if (moved && ctx.grid && ctx.mapSize.w > 0) last = clampIntoMap(last.x, last.y, ctx.grid, ctx.mapSize.w, ctx.mapSize.h);
       draggingId = null;
-      if (!cancelled) store.patch(posPath, { x: last.x, y: last.y });
+      // A plain click writes nothing, unless streaming already moved the stored
+      // position: then it goes back to where the press started.
+      if (moved) store.patch(posPath, { x: last.x, y: last.y });
+      else if (!cancelled && lastWrite) store.patch(posPath, { x: start.x, y: start.y });
       if (moved) recordMove(charId
         ? { kind: 'char', id: charId, label: ctx.characters[charId]?.name || 'character',
             before: { room: ctx.viewMapId, x: start.x, y: start.y } }
