@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EFFECTS, effectById, defaultEffect, isEffectId, playEffect, hitReaction } from '../js/fx/effects.js';
+import { EFFECTS, effectById, defaultEffect, isEffectId, playEffect, hitReaction, resumeHit } from '../js/fx/effects.js';
 import { SOUND_IDS, HIT_SOUND_IDS, playSound, playHitSound, setMuted, isMuted } from '../js/fx/sounds.js';
 
 const WANTED = ['arrow', 'bolt', 'dagger', 'firebolt', 'fireball', 'missile', 'lightning', 'ice', 'acid', 'eldritch', 'radiant', 'slash', 'punch', 'claws'];
@@ -65,6 +65,22 @@ test('sounds never throw without audio, mute setting round-trips', () => {
 test('Node: effects without a DOM resolve at once, hitReaction ignores bad input', async () => {
   await playEffect(null, 'arrow', { x: 0, y: 0 }, { x: 100, y: 0 }, { cellPx: 50 });
   assert.doesNotThrow(() => hitReaction(null));
+});
+
+test('resumeHit: a rebuilt token carries on a running shake, and ignores a finished one', () => {
+  const fakeEl = () => { const cl = new Set(); return { classList: { add: c => cl.add(c), remove: c => cl.delete(c), has: c => cl.has(c) }, style: {}, offsetWidth: 0 }; };
+  const first = fakeEl();
+  hitReaction(first, 'char:a');
+  const rebuilt = fakeEl();
+  resumeHit(rebuilt, 'char:a', Date.now() + 200); // 200 ms into a 600 ms shake: 400 ms left
+  assert.equal(rebuilt.classList.has('hit'), true);
+  assert.ok(parseInt(rebuilt.style.animationDelay, 10) <= -150 && parseInt(rebuilt.style.animationDelay, 10) >= -250);
+  const late = fakeEl();
+  resumeHit(late, 'char:a', Date.now() + 5000); // long over
+  assert.equal(late.classList.has('hit'), false);
+  const other = fakeEl();
+  resumeHit(other, 'monster:zzz');
+  assert.equal(other.classList.has('hit'), false);
 });
 
 // ---- every effect builds against a tiny fake DOM, and cleans up after itself
