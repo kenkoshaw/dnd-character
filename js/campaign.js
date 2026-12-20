@@ -16,6 +16,8 @@ import { createFogTool } from './tools/fogTool.js';
 import { createDoorTool } from './tools/doorTool.js';
 import { createMonsterTool } from './tools/monsterTool.js';
 import { roomList, visibleRoomIds, roomOf, fallbackRoomId, pickView } from './rooms.js';
+import { createTabBar } from './ui/tabBar.js';
+import { ensureRoomIndex } from './roomOps.js';
 
 // Shared per-campaign context, extended by later tasks.
 export const ctx = {
@@ -221,6 +223,9 @@ function startUi(root, role) {
   // guards make leftovers inert, but they'd still accumulate per re-pick.
   toolCleanups.forEach(f => f());
   toolCleanups = [];
+  ctx.tabBar = createTabBar(rail);
+  ctx.tabBar.render();
+  if (role.kind === 'dm') ensureRoomIndex(ctx.cid).catch(err => toast(err.message));
   if (role.kind === 'dm') {
     rail.button('☁', 'Fog of war', b => rail.setTool('fog', b)).dataset.tool = 'fog';      // handler Task 12
     rail.button('🚪', 'Doors', b => rail.setTool('door', b)).dataset.tool = 'door';         // handler Task 14
