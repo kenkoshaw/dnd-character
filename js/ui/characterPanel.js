@@ -2,21 +2,27 @@ import * as store from '../store.js';
 import { ctx, toast } from '../campaign.js';
 import { cropCircle } from './cropper.js';
 import { esc } from './esc.js';
+import { ddbEnabled, syncCharacter, setOverride, setAttackHidden, setRingColor, unlink } from '../ddbSync.js';
+import { effective, ago } from '../ddb.js';
+
+const ACT_LABEL = { A: 'action', BA: 'bonus action', R: 'reaction', S: 'special' };
+const OVERRIDES = [['walk', 'Walk (ft)'], ['jumpLong', 'Long jump (ft)'], ['jumpHigh', 'High jump (ft)'], ['hpMax', 'Max HP']];
 
 export function showCharacterPanel(rail, charId) {
   const ch = ctx.characters?.[charId];
   if (!ch) return;
+  const linked = ddbEnabled() && Boolean(ch.ddb?.id); // proxy off → plain walk box again
   rail.showPopover(p => {
     p.innerHTML = `<h3>Your character</h3>
       <label>Name</label><input id="cpName" value="${esc(ch.name)}">
-      <label>Walk speed (ft)</label><input id="cpSpeed" type="number" step="5" min="0" value="${ch.speed}">
+      ${linked ? '' : `<label>Walk speed (ft)</label><input id="cpSpeed" type="number" step="5" min="0" value="${ch.speed}">`}
       <label>Replace image</label><input id="cpImg" type="file" accept="image/*">
-      <button class="primary" id="cpSave">Save</button>`;
+      <button class="primary" id="cpSave">Save</button>
+      ${ddbEnabled() ? ddbSection(ch) : ''}`;
     p.querySelector('#cpSave').onclick = async () => {
-      const updates = {
-        name: p.querySelector('#cpName').value.trim() || ch.name,
-        speed: Math.max(0, Number(p.querySelector('#cpSpeed').value) || ch.speed),
-      };
+      const updates = { name: p.querySelector('#cpName').value.trim() || ch.name };
+      // Once linked, walk speed comes from D&D Beyond (or the override box below).
+      if (!linked) updates.speed = Math.max(0, Number(p.querySelector('#cpSpeed').value) || ch.speed);
       try {
         const file = p.querySelector('#cpImg').files[0];
         if (file) {
@@ -28,5 +34,63 @@ export function showCharacterPanel(rail, charId) {
         rail.closePopover();
       } catch (e) { toast(e.message); }
     };
+    if (ddbEnabled()) bindDdb(rail, p, charId, ch);
   });
+}
+
+function ddbSection(ch) {
+  if (!ch.ddb?.id) {
+    return `<h3 class="ddb-head">D&D Beyond</h3>
+      <label>Character link</label><input id="ddbLink" placeholder="dndbeyond.com/characters/…">
+      <button id="ddbLinkBtn">Link</button>
+      <div class="help">The character must be <b>Public</b> on D&D Beyond.</div>`;
+  }
+  const d = ch.ddb;
+  const eff = effective(d);
+  const o = d.overrides || {};
+  const synced = { walk: d.walk, jumpLong: d.jump?.long, jumpHigh: d.jump?.high, hpMax: d.hp?.max };
+  const overrideRows = OVERRIDES.map(([field, label]) => `
+      <label>${label}${o[field] != null ? ' (manual)' : ''}</label>
+      <input data-override="${field}" type="number" min="0" placeholder="${esc(String(synced[field] ?? ''))}" value="${esc(String(o[field] ?? ''))}">`).join('');
+  const attackRows = Object.entries(d.attacks || {})
+    .sort(([, a], [, b]) => a.order - b.order)
+    .map(([key, a]) => `
+      <label class="ddb-attack"><input type="checkbox" data-attack="${esc(key)}" ${d.hiddenAttacks?.[key] ? '' : 'checked'}>
+        ${esc(`${a.name} · ${a.long ? `${a.range}/${a.long}` : a.range} ft · ${ACT_LABEL[a.act] || ''}${a.save ? ' · save' : ''}`)}</label>`)
+    .join('');
+  return `<h3 class="ddb-head">D&D Beyond</h3>
+    <div class="help">Linked to <b>${esc(d.name || '')}</b> · synced ${esc(ago(d.syncedAt))}</div>
+    <button id="ddbResync">Resync</button><button id="ddbUnlink">Unlink</button>
+    <div class="help">HP ${esc(`${eff.hpCur}/${eff.hpMax}${eff.hpTemp ? ` (+${eff.hpTemp} temp)` : ''}`)}</div>
+    <div class="help">Leave a box empty to use the D&D Beyond value.</div>
+    ${overrideRows}
+    <label>Ring colour</label><input id="ddbRing" type="color" value="${esc(ch.ringColor || '#52c46a')}">
+    <label>Attacks shown on the board</label>
+    ${attackRows || '<div class="help">No attacks found.</div>'}`;
+}
+
+function bindDdb(rail, p, charId, ch) {
+  const reopen = () => showCharacterPanel(rail, charId); // ctx is already updated by the local write
+  const q = sel => p.querySelector(sel);
+  const runSync = async (button, linkOrId) => {
+    button.disabled = true;
+    const result = await syncCharacter(ctx.cid, charId, linkOrId);
+    if (!result.ok) { toast(result.error); button.disabled = false; return; }
+    toast(result.warning || 'Synced ✓');
+    reopen();
+  };
+  q('#ddbLinkBtn')?.addEventListener('click', e => runSync(e.target, q('#ddbLink').value));
+  q('#ddbResync')?.addEventListener('click', e => runSync(e.target, ch.ddb.id));
+  q('#ddbUnlink')?.addEventListener('click', async () => {
+    if (!confirm('Unlink from D&D Beyond? The health ring and synced numbers go away.')) return;
+    await unlink(ctx.cid, charId);
+    reopen();
+  });
+  p.querySelectorAll('[data-override]').forEach(input => input.addEventListener('change', async () => {
+    if (await setOverride(ctx.cid, charId, ch.ddb, input.dataset.override, input.value)) reopen();
+    else toast('Please enter a number, or leave the box empty.');
+  }));
+  p.querySelectorAll('[data-attack]').forEach(box => box.addEventListener('change',
+    () => setAttackHidden(ctx.cid, charId, box.dataset.attack, !box.checked)));
+  q('#ddbRing')?.addEventListener('change', e => setRingColor(ctx.cid, charId, e.target.value));
 }
