@@ -1,7 +1,7 @@
 import { cellOf, cellKey, cellRect } from '../geometry.js';
 import { ctx, toast, fallbackRoom } from '../campaign.js';
 import { canMoveHere, roomOf } from '../rooms.js';
-import { insideMap, cellInMap, reachable } from '../walls.js';
+import { insideMap, cellInMap, reachable, mapCellCount } from '../walls.js';
 import { moveCharacter } from '../moves.js';
 import { esc } from './esc.js';
 
@@ -50,6 +50,7 @@ export function bindMoveHere(viewport, rail) {
       if (isDm || !inMap || !ctx.walls.size || !from || roomOf(me, fallbackRoom()) !== room) return false;
       return !reachable(cellOf(from.x, from.y, ctx.grid), c, {
         walls: ctx.walls, inMap: (col, row) => cellInMap(col, row, ctx.grid, mapW, mapH),
+        maxCells: mapCellCount(ctx.grid, mapW, mapH) + 1000, // big maps must not hit the default give-up
       });
     };
     const check = () => canMoveHere({
