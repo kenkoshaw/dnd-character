@@ -146,7 +146,8 @@ export function insideMap(x, y, grid, mapW, mapH) {
   return cellInMap(c.col, c.row, grid, mapW, mapH);
 }
 
-// The nearest point to (x, y) that is insideMap (and inside the picture).
+// The nearest point to (x, y) that is insideMap, kept about half a token in
+// from the picture's edge so the token stays on the picture.
 // Unchanged when the map has no square at all (smaller than one cell).
 export function clampIntoMap(x, y, grid, mapW, mapH) {
   const axis = (v, off, len) => {
@@ -154,9 +155,13 @@ export function clampIntoMap(x, y, grid, mapW, mapH) {
     const first = Math.ceil(-off / s - 0.5);          // first square with its centre on the picture
     const last = Math.ceil((len - off) / s - 0.5) - 1; // last one
     if (last < first) return null;
-    const lo = Math.max(off + first * s, 0);
-    const hi = Math.min(off + (last + 1) * s, len) - 0.001; // stay inside the last square
-    return hi < lo ? null : Math.min(hi, Math.max(lo, v));
+    let lo = Math.max(off + first * s, 0);
+    let hi = Math.min(off + (last + 1) * s, len) - 0.001; // stay inside the last square
+    if (hi < lo) return null;
+    // Keep a token's body on the picture: centre at least ~half a token in.
+    const margin = Math.min(s * 0.45, (hi - lo) / 2);
+    lo += margin; hi -= margin;
+    return Math.min(hi, Math.max(lo, v));
   };
   const cx = axis(x, grid.offX, mapW), cy = axis(y, grid.offY, mapH);
   return cx === null || cy === null ? { x, y } : { x: cx, y: cy };
