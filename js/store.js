@@ -3,6 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
 import {
   getDatabase, ref, onValue, set, update, remove, get, onDisconnect,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+import { onChildAdded, push } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 
 let db;
 
@@ -20,6 +21,16 @@ export function sub(path, cb) {
   return onValue(ref(db, path), snap => cb(snap.val()));
 }
 
+// Subscribe to children added AFTER now: cb(key, value). Firebase sends the
+// existing children first and then the initial value event; both are skipped.
+export function subAdded(path, cb) {
+  const r = ref(db, path);
+  let live = false;
+  const offAdded = onChildAdded(r, snap => { if (live) cb(snap.key, snap.val()); });
+  const offReady = onValue(r, () => { live = true; });
+  return () => { offAdded(); offReady(); };
+}
+
 export const write = (path, val) => set(ref(db, path), val);
 export const patch = (path, obj) => update(ref(db, path), obj);
 export const del = (path) => remove(ref(db, path));
@@ -34,4 +45,15 @@ export function dropOnDisconnect(path) {
 // Firebase built-in connectivity flag.
 export function onConnectionChange(cb) {
   return onValue(ref(db, '.info/connected'), snap => cb(!!snap.val()));
+}
+
+// Write val under a new child of path (the promise settles when written), then
+// remove it after ttlMs, or at once if this tab disconnects first. For
+// one-shot events other browsers react to.
+export function pushExpiring(path, val, ttlMs) {
+  const r = push(ref(db, path));
+  const gone = onDisconnect(r);
+  gone.remove().catch(() => {});
+  setTimeout(() => { remove(r).catch(() => {}); gone.cancel().catch(() => {}); }, ttlMs);
+  return set(r, val);
 }
