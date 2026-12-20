@@ -3,6 +3,7 @@ import { ctx, toast } from '../campaign.js';
 import { processMapImage } from '../imageUtil.js';
 import { openCalibration } from '../tools/calibrate.js';
 import { esc } from './esc.js';
+import { ddbEnabled, syncCharacter } from '../ddbSync.js';
 
 export function showDmPanel(rail) {
   rail.closeExclusive();
@@ -47,8 +48,15 @@ export function showDmPanel(rail) {
     for (const [id, ch] of Object.entries(chars)) {
       const row = document.createElement('div');
       row.innerHTML = `<span>${esc(ch.name)}${ch.hidden ? ' (hidden)' : ''}</span>
+        ${ch.ddb?.id && ddbEnabled() ? '<button data-a="sync" title="Resync from D&D Beyond">↻</button>' : ''}
         <button data-a="hide">${ch.hidden ? 'unhide' : 'hide'}</button>
         <button data-a="del">delete</button>`;
+      row.querySelector('[data-a=sync]')?.addEventListener('click', async e => {
+        e.target.disabled = true;
+        const result = await syncCharacter(ctx.cid, id, ch.ddb.id);
+        e.target.disabled = false;
+        toast(result.ok ? (result.warning || `${ch.name} synced ✓`) : result.error);
+      });
       row.querySelector('[data-a=hide]').onclick = async () => {
         ch.hidden = !ch.hidden;
         await store.patch(`campaigns/${ctx.cid}/characters/${id}`,
