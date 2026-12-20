@@ -3,6 +3,7 @@ import * as store from '../store.js';
 import { sessionId } from '../session.js';
 import { ctx, fallbackRoom } from '../campaign.js';
 import { roomOf, moveUpdate } from '../rooms.js';
+import { recordMove } from '../moves.js';
 import { esc } from '../ui/esc.js';
 import { ringSvg } from '../hpRing.js';
 import { effective } from '../ddb.js';
@@ -161,9 +162,16 @@ export function createTokenLayer(worldEl) {
       el.classList.remove('dragging');
       // moved tokens suppress the click that follows pointerup (see monster
       // HP panel in Task 15, which opens on plain clicks)
-      if (!cancelled && Math.hypot(last.x - start.x, last.y - start.y) > 3) el.dataset.dragged = '1';
+      const moved = !cancelled && Math.hypot(last.x - start.x, last.y - start.y) > 3;
+      if (moved) el.dataset.dragged = '1';
       draggingId = null;
       if (!cancelled) store.patch(posPath, { x: last.x, y: last.y });
+      if (moved) recordMove(charId
+        ? { kind: 'char', id: charId, label: ctx.characters[charId]?.name || 'character',
+            before: { room: ctx.viewMapId, x: start.x, y: start.y } }
+        : { kind: 'monster', mapId: ctx.viewMapId, id: monsterId,
+            label: ctx.monsterLib?.[ctx.monsterData?.[monsterId]?.libRef]?.label || 'monster',
+            before: { x: start.x, y: start.y } });
       store.del(`campaigns/${ctx.cid}/drags/${sessionId}`);
       ctx.onDragUpdate?.({ active: false });
       if (cancelled) renderCharacters(ctx.characters);
