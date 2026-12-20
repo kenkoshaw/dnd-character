@@ -68,3 +68,4 @@ button { cursor: pointer; }
 .popover .ddb-attack { display: flex; align-items: center; gap: 6px; color: #ddd; font-size: 12px; margin: 4px 0; }
 .popover .ddb-attack input { width: auto; }
 .popover input[type=color] { height: 32px; padding: 2px; }
+.rect-stage canvas { cursor: crosshair; max-width: 100%; }
