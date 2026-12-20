@@ -169,7 +169,7 @@ for when a player forgets.
    - `summarize` throws on a field → keep the previous value for that field,
      sync the rest, and toast "Couldn't read <field> from D&D Beyond".
 5. Success: one `store.patch` writing `ddb.*` (except `hiddenAttacks` and
-   `overrides`) and `speed`. The button shows "Synced ✓" for two seconds.
+   `overrides`) and `speed`. A "Synced ✓" toast confirms it.
 
 Any role can sync any character. As in v1, roles only decide which controls a
 browser shows; nothing is enforced server-side.
@@ -177,15 +177,17 @@ browser shows; nothing is enforced server-side.
 ## 8. Testing
 
 - **Unit (`tests/ddb.test.js`, `node --test`):**
-  - Fixtures in `tests/fixtures/ddb/`: Seth (2014 rules, Monk, custom names)
-    and Niko (2024 rules, Cleric with attack and save spells), trimmed to
-    the fields `summarize` reads. `userId`, `username`, `readonlyUrl`,
-    `notes`, `campaign` and `decorations` are removed.
+  - Fixtures in `tests/fixtures/ddb/`: Seth (real sheet, 2014 rules, Monk,
+    custom names), trimmed to the fields `summarize` reads with no account
+    identifiers; and a hand-built 2024 Cleric (no other player's character
+    goes in the public repo) covering background ability scores, Tough,
+    heavy armour, a reach weapon, damage and non-damage save spells, and an
+    unprepared spell.
   - Seth → walk 35, jump 8/2, HP 38/38/0; attacks include "Acupuncture
     Needle" 20/60 A, "Claws of Fury" 5 A, "Mantis Kick" 5 A, "Kung Fu jab"
     5 BA (the sheet also lists Flurry of Blows and others; all are kept).
-  - Niko → walk 30, HP 11/11/0, Guiding Bolt 120, Sacred Flame 60 (save),
-    no Grease-type spells.
+  - Cleric → walk 35, HP 29/24/3, Glaive 10 ft (reach), Sacred Flame 60
+    (save), Guiding Bolt 120, no Command or unprepared Inflict Wounds.
   - `parseCharacterId` for a sheet URL, a URL with a slug, `/builder`, bare
     digits, and junk.
   - Override precedence: `overrides.walk` beats `ddb.walk`; the `speed`
