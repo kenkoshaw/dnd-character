@@ -11,4 +11,4 @@ export const firebaseConfig = {
 
 // Cloudflare Worker that reads D&D Beyond for the board (docs/ddb-proxy-setup.md).
 // Empty string = D&D Beyond linking is hidden everywhere.
-export const ddbProxyUrl = '';
+export const ddbProxyUrl = 'https://ddb-proxy.kenkoshaw.workers.dev';
