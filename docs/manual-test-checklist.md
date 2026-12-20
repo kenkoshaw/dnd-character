@@ -1,13 +1,19 @@
 # Pre-release manual checklist (two browser windows: DM + player)
 
 - [ ] Create campaign (wrong pw rejected, right pw works, no `pw` field left in DB)
-- [ ] New campaign runs guided setup: upload → calibrate → fog → share link (copy works)
+- [ ] New campaign runs guided setup: upload → crop → calibrate → fog → share link (copy works)
 - [ ] Pick DM / pick character / create character — same role selectable from two tabs
 - [ ] Role popup background = fogged player view, never the bare map
 - [ ] Map upload → calibrate (two clicks) → grid matches the map's printed grid
 - [ ] Transparent-PNG map: transparent regions render white, not black
-- [ ] Start tile: newly picked character spawns there; map switch → players follow,
-      positions restored per map
+- [ ] Start tile: a character with no room yet spawns on the first open room's start tile
+- [ ] Rooms: ＋ crops two rooms from one picture (both locked; players see no new tab);
+      unlock → players see it; a player views it without moving; Move here on a
+      revealed square moves them (party split across rooms); fogged square shows why not
+- [ ] Ctrl/⌘+Z undoes your own last move (drag or Move here) and the view follows;
+      a DM move pulls that player's view along; locking a room a player views sends them back
+- [ ] Tabs: DM rename, reorder by drag, delete (characters move to another open room)
+- [ ] Old campaign (made before rooms) opens with its map as the only open room
 - [ ] Grid visible toggle + color/opacity sync to the player window
 - [ ] Player drag: live in DM window, blocked by fog, snaps back on fog drop
 - [ ] Ruler: shows both directions, red past walk speed, per-user toggle,
