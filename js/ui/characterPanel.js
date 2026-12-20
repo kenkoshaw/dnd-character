@@ -5,6 +5,7 @@ import { cropCircle } from './cropper.js';
 import { esc } from './esc.js';
 import { ddbEnabled, syncCharacter, setOverride, setAttackHidden, setRingColor, unlink } from '../ddbSync.js';
 import { effective, ago, attackText } from '../ddb.js';
+import { attackEffectsHtml, bindAttackEffects } from './attackEffects.js';
 
 const OVERRIDES = [['walk', 'Walk (ft)'], ['jumpLong', 'Long jump (ft)'], ['jumpHigh', 'High jump (ft)'], ['hpMax', 'Max HP']];
 
@@ -23,6 +24,7 @@ export function showCharacterPanel(rail, charId) {
       ${portrait && !ownPicture ? '<div class="help">Using your D&D Beyond picture. Choose a file to use your own instead.</div>' : ''}
       ${portrait && ownPicture ? '<button id="cpDdbPic">Use D&D Beyond picture</button>' : ''}
       <button class="primary" id="cpSave">Save</button>
+      ${attackEffectsHtml(ch)}
       ${ddbEnabled() ? ddbSection(ch) : ''}`;
     p.querySelector('#cpSave').onclick = async () => {
       const updates = { name: p.querySelector('#cpName').value.trim() || ch.name };
@@ -44,6 +46,7 @@ export function showCharacterPanel(rail, charId) {
       await store.patch(charDataPath(ctx.cid, charId), { imageChoice: null });
       showCharacterPanel(rail, charId);
     });
+    bindAttackEffects(p, charId);
     if (ddbEnabled()) bindDdb(rail, p, charId, ch);
   });
 }

@@ -36,6 +36,14 @@ HP tracking, live token movement with distance rulers.
   (upload a picture in the panel to use your own instead). Take damage
   on D&D Beyond, then press **Resync**. The DM can resync anyone with ↻ in
   ⚙ Settings. Needs the one-off proxy setup in `docs/ddb-proxy-setup.md`.
+- Attacks: players press ⚔ (or an attack on their character card), aim with
+  the mouse and click to fire; the DM right-clicks a monster and picks
+  "Attack: <name>" (attacks are added per monster type in 👾 Monsters). The
+  line is solid to normal range and dashed to long range, counting 5 ft per
+  square including diagonals; walls, fog (for players) and the first target
+  stop it. Esc or right-click cancels. Everyone looking at that room sees the
+  effect and hears it, and the target shakes red. Nothing changes HP. Pick
+  each attack's effect in the 🧝 panel; 🔊/🔇 mutes sound for yourself.
 - Hover any token to see its HP; click a character's name there to see
   their stats and attacks.
 - Everything syncs live and persists — come back to the same URL next session.

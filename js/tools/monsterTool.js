@@ -3,14 +3,20 @@ import { ctx, toast } from '../campaign.js';
 import { processTokenImage } from '../imageUtil.js';
 import { screenToWorld } from '../geometry.js';
 import { esc } from '../ui/esc.js';
+import { EFFECTS } from '../fx/effects.js';
+import { cleanMonsterAttack, monsterAttackList, newAttackKey } from '../attack.js';
+
+const effectOptions = selected => EFFECTS.map(e => `<option value="${e.id}"${e.id === selected ? ' selected' : ''}>${esc(e.label)}</option>`).join('');
 
 // getLib: () => current monster library object (campaign.js owns the subscription)
 export function createMonsterTool(rail, getLib) {
   const library = () => getLib() || {};
+  let attackLibId = null; // library entry whose attacks the popover is editing
 
   function showPopover() {
     rail.showPopover(p => {
       p.innerHTML = `<h3>Monsters</h3><div class="thumb-grid" id="monGrid"></div>
+        <div id="monAttacks"></div>
         <label>Add monster PNG</label><input id="monFile" type="file" accept="image/*">
         <input id="monLabel" placeholder="Monster name">
         <input id="monHp" type="number" placeholder="Max HP" min="1">
@@ -23,6 +29,7 @@ export function createMonsterTool(rail, getLib) {
         img.onclick = () => spawn(libId, lib);
         grid.appendChild(img);
       }
+      attacksSection(p.querySelector('#monAttacks'));
       p.querySelector('#monAdd').onclick = async () => {
         const file = p.querySelector('#monFile').files[0];
         const label = p.querySelector('#monLabel').value.trim();
@@ -36,6 +43,37 @@ export function createMonsterTool(rail, getLib) {
         } catch (e) { toast(e.message); }
       };
     });
+  }
+
+  // Attacks of one library entry (attacks/<key>: {name, range, long, effect}):
+  // the DM picks the monster, then adds or removes attacks.
+  function attacksSection(box) {
+    const entries = Object.entries(library());
+    if (!entries.length) return;
+    if (!library()[attackLibId]) attackLibId = entries[0][0];
+    const libId = attackLibId;
+    const base = `campaigns/${ctx.cid}/monsterLibrary/${libId}/attacks`;
+    box.innerHTML = `<h3 style="margin-top:14px">Monster attacks</h3>
+      <select id="atkMon">${entries.map(([id, l]) => `<option value="${esc(id)}"${id === libId ? ' selected' : ''}>${esc(l.label)}</option>`).join('')}</select>
+      <ul class="card-attacks">${monsterAttackList(library()[libId]).map(a =>
+        `<li>${esc(a.name)} · ${a.long ? `${a.range}/${a.long}` : a.range} ft · ${esc(EFFECTS.find(e => e.id === a.effect)?.label || '')} <button data-rm="${esc(a.key)}" title="Remove">✕</button></li>`).join('')
+        || '<li class="help">No attacks yet.</li>'}</ul>
+      <input id="atkName" placeholder="Attack name">
+      <input id="atkRange" type="number" min="5" step="5" placeholder="Range (ft)">
+      <input id="atkLong" type="number" min="5" step="5" placeholder="Long range (ft, optional)">
+      <select id="atkFx">${effectOptions('')}</select>
+      <button id="atkAdd">Add attack</button>`;
+    box.querySelector('#atkMon').onchange = e => { attackLibId = e.target.value; showPopover(); };
+    box.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => {
+      await store.del(`${base}/${b.dataset.rm}`);
+      showPopover();
+    });
+    box.querySelector('#atkAdd').onclick = async () => {
+      const q = sel => box.querySelector(sel).value;
+      const attack = cleanMonsterAttack({ name: q('#atkName'), range: q('#atkRange'), long: q('#atkLong'), effect: q('#atkFx') });
+      if (!attack) { toast('Attack needs a name and a range of at least 5 ft.'); return; }
+      try { await store.write(`${base}/${newAttackKey()}`, attack); showPopover(); } catch (e) { toast(e.message); }
+    };
   }
 
   // Spawn at the center of the DM's current view, clamped to map bounds.
@@ -79,13 +117,18 @@ export function createMonsterTool(rail, getLib) {
     const div = document.createElement('div');
     div.className = 'ctx-menu';
     div.style.left = `${x}px`; div.style.top = `${y}px`;
-    div.innerHTML = `<div data-a="copy">Copy</div><div data-a="delete">Delete</div>
+    const attacks = monsterAttackList(library()[m.libRef]);
+    div.innerHTML = `${attacks.map(a => `<div data-atk="${esc(a.key)}">Attack: ${esc(a.name)}</div>`).join('')
+      || '<div class="disabled">No attacks<small>Add some in 👾 Monsters</small></div>'}
+      <div data-a="copy">Copy</div><div data-a="delete">Delete</div>
       <div data-a="s0.5">Size ¼ cell</div><div data-a="s1">Size 1×1</div><div data-a="s2">Size 2×2</div>`;
     document.body.appendChild(div);
     const close = () => div.remove();
     setTimeout(() => addEventListener('click', close, { once: true }));
     div.onclick = ev => {
       const a = ev.target.dataset.a;
+      const atk = attacks.find(x => x.key === ev.target.dataset.atk);
+      if (atk) ctx.startAttack?.({ kind: 'monster', id }, atk);
       if (a === 'copy') {
         const lib = library()[m.libRef];
         const maxHp = lib?.defaultMaxHp ?? m.hp.max;

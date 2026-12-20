@@ -1,0 +1,262 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  reachPx, maxRangeFt, distFt, visibleMonsterTargets, characterTargets, aimProblem, computeAim,
+  chosenEffect, fxEvent, playableEvent, cleanMonsterAttack, monsterAttackList, newAttackKey,
+  FX_MAX_AGE_MS,
+} from '../js/attack.js';
+
+// Cell (col,row) spans x 10+50·col .. 60+50·col, y 20+50·row .. 70+50·row.
+const grid = { cellPx: 50, offX: 10, offY: 20 };
+const centre = (col, row) => ({ x: 10 + (col + 0.5) * 50, y: 20 + (row + 0.5) * 50 });
+const near = (actual, expected, msg) =>
+  assert.ok(Math.abs(actual - expected) < 1e-6, `${msg || ''} expected ${expected}, got ${actual}`);
+
+// ---- reach ----
+
+test('reachPx: range/5 squares along the longer axis, diagonals count one square each', () => {
+  near(reachPx(30, 1, 0, 50), 300, 'along x');
+  near(reachPx(30, 0, -7, 50), 300, 'along y');
+  near(reachPx(30, 1, 1, 50), 300 * Math.SQRT2, 'diagonal'); // (300, 300) = 6 squares on each axis
+  near(reachPx(5, 2, 1, 50), 50 * Math.hypot(2, 1) / 2, 'between');
+  near(reachPx(30, 0, 0, 50), 300, 'no direction');
+});
+
+test('reachPx: the end point of the reach is range/5 squares away on the longer axis', () => {
+  for (const [dx, dy] of [[3, 1], [1, 4], [-2, -2], [5, -1]]) {
+    const r = reachPx(60, dx, dy, 40);
+    const len = Math.hypot(dx, dy);
+    near(Math.max(Math.abs(dx / len * r), Math.abs(dy / len * r)), 12 * 40, `${dx},${dy}`);
+  }
+});
+
+test('reachPx: extraCells widens the reach by whole squares from the edge', () => {
+  near(reachPx(5, 1, 0, 50, 0.5), 75);
+  near(reachPx(5, 1, 1, 50, 0.5), 75 * Math.SQRT2);
+});
+
+test('maxRangeFt: the long range when it is longer, else the range', () => {
+  assert.equal(maxRangeFt({ range: 80, long: 320 }), 320);
+  assert.equal(maxRangeFt({ range: 20, long: 20 }), 20);
+  assert.equal(maxRangeFt({ range: 30, long: null }), 30);
+  assert.equal(maxRangeFt({}), 5);
+  assert.equal(maxRangeFt(null), 5);
+});
+
+test('distFt: whole squares at 5 ft each, diagonals included; big attackers measure from their edge', () => {
+  assert.equal(distFt(centre(0, 0), centre(6, 0), 50), 30);
+  assert.equal(distFt(centre(0, 0), centre(6, 6), 50), 30);
+  assert.equal(distFt(centre(0, 0), centre(2, 5), 50), 25);
+  assert.equal(distFt(centre(0, 0), { x: centre(0, 0).x + 60, y: centre(0, 0).y }, 50), 5);
+  assert.equal(distFt(centre(0, 0), { x: centre(0, 0).x + 75, y: centre(0, 0).y }, 50, 0.5), 5); // 1.5 squares - half a square
+});
+
+// ---- targets ----
+
+test('visibleMonsterTargets: revealed centre square only, radius half the side, no orphans', () => {
+  const m = (col, row, size = 1, libRef = 'g') => ({ ...centre(col, row), size, libRef });
+  const monsters = { a: m(1, 0), b: m(2, 0, 2), c: m(3, 0), d: m(4, 0, 0.5, 'gone'), e: m(5, 0) };
+  const revealed = new Set(['1_0', '2_0', '4_0']); // c, e fogged
+  const out = visibleMonsterTargets(monsters, { g: {} }, grid, revealed);
+  assert.deepEqual(out.map(t => t.id), ['a', 'b']); // d has no library entry
+  assert.deepEqual(out.map(t => t.r), [25, 50]);
+  assert.equal(out[0].kind, 'monster');
+});
+
+test('characterTargets: not hidden, in this room, placed; radius 0.45 squares', () => {
+  const at = (col, row, mapId = 'm1') => ({ [mapId]: centre(col, row) });
+  const chars = {
+    a: { positions: at(1, 1), room: 'm1' },
+    hidden: { positions: at(2, 1), room: 'm1', hidden: true },
+    other: { positions: at(3, 1, 'm2'), room: 'm2' },
+    noRoom: { positions: at(4, 1) },              // no room yet -> the fallback room
+    unplaced: { room: 'm1' },
+  };
+  const out = characterTargets(chars, 'm1', 'm1', grid);
+  assert.deepEqual(out.map(t => t.id), ['a', 'noRoom']);
+  near(out[0].r, 22.5);
+  assert.equal(out[0].kind, 'char');
+  assert.deepEqual(characterTargets(chars, 'm1', 'm2', grid).map(t => t.id), ['a']);
+});
+
+// ---- may I aim this? ----
+
+test('aimProblem: players only their own character, in the viewed room; DM only monsters', () => {
+  const me = { kind: 'char', id: 'c1' };
+  const player = { kind: 'char', charId: 'c1' };
+  const ok = { role: player, attacker: me, attackerMap: 'm1', viewMapId: 'm1' };
+  assert.equal(aimProblem(ok), null);
+  assert.match(aimProblem({ ...ok, role: null }), /role/);
+  assert.match(aimProblem({ ...ok, attacker: { kind: 'char', id: 'c2' } }), /own character/);
+  assert.match(aimProblem({ ...ok, attacker: { kind: 'monster', id: 'x' } }), /own character/);
+  assert.match(aimProblem({ ...ok, attackerMap: 'm2' }), /another room/);
+  assert.match(aimProblem({ ...ok, attackerMap: null }), /not on the map/);
+  const dm = { role: { kind: 'dm' }, attacker: { kind: 'monster', id: 'x' }, attackerMap: 'm1', viewMapId: 'm1' };
+  assert.equal(aimProblem(dm), null);
+  assert.match(aimProblem({ ...dm, attacker: me }), /monsters/);
+  assert.match(aimProblem({ ...dm, attackerMap: 'm2' }), /another room/);
+});
+
+// ---- aiming ----
+
+test('computeAim: pointer inside range, nothing in the way -> the line ends at the pointer', () => {
+  const from = centre(0, 0);
+  const r = computeAim({ from, pointer: centre(3, 0), attack: { range: 30, long: null }, grid });
+  assert.deepEqual(r.end, centre(3, 0));
+  assert.equal(r.stoppedBy, 'range');
+  assert.equal(r.target, null);
+  assert.equal(r.ft, 15);
+  assert.equal(r.longRange, false);
+  assert.deepEqual(r.solidEnd, r.end);
+});
+
+test('computeAim: the pointer is held at the longest reach; dashed part starts at the normal range', () => {
+  const from = centre(0, 0);
+  const attack = { range: 20, long: 60 };
+  const far = computeAim({ from, pointer: { x: from.x + 5000, y: from.y }, attack, grid });
+  near(far.end.x - from.x, 12 * 50, 'long range 60 ft = 12 squares');
+  near(far.solidEnd.x - from.x, 4 * 50, 'normal range 20 ft = 4 squares');
+  assert.equal(far.ft, 60);
+  assert.equal(far.longRange, true);
+  const diag = computeAim({ from, pointer: { x: from.x + 5000, y: from.y + 5000 }, attack, grid });
+  near(diag.end.x - from.x, 12 * 50, 'diagonal: 12 squares on each axis');
+  near(diag.end.y - from.y, 12 * 50);
+  const inside = computeAim({ from, pointer: centre(3, 0), attack, grid });
+  assert.equal(inside.longRange, false);
+  assert.deepEqual(inside.solidEnd, inside.end);
+});
+
+test('computeAim: without a long range the line stops at the normal range and is never "long"', () => {
+  const from = centre(0, 0);
+  const r = computeAim({ from, pointer: { x: from.x + 5000, y: from.y }, attack: { range: 30, long: null }, grid });
+  near(r.end.x - from.x, 300);
+  assert.equal(r.longRange, false);
+  assert.deepEqual(r.solidEnd, r.end);
+});
+
+test('computeAim: the first target on the line is hit, at its border, and shows its centre distance', () => {
+  const from = centre(0, 0);
+  const targets = [
+    { kind: 'monster', id: 'far', ...centre(6, 0), r: 25 },
+    { kind: 'monster', id: 'near', ...centre(3, 0), r: 25 },
+  ];
+  const r = computeAim({ from, pointer: centre(8, 0), attack: { range: 60, long: null }, grid, targets });
+  assert.deepEqual(r.target, { kind: 'monster', id: 'near' });
+  assert.equal(r.stoppedBy, 'target');
+  near(r.end.x, centre(3, 0).x - 25, 'contact point on the border');
+  assert.equal(r.ft, 15);
+});
+
+test('computeAim: a wall stops the line before the target; fog stops it only when isOpen is given', () => {
+  const from = centre(0, 0);
+  const targets = [{ kind: 'monster', id: 'm', ...centre(4, 0), r: 25 }];
+  const walls = new Set(['v_2_0']); // left edge of column 2, x = 110
+  const behindWall = computeAim({ from, pointer: centre(5, 0), attack: { range: 60 }, grid, walls, targets });
+  assert.equal(behindWall.stoppedBy, 'wall');
+  assert.equal(behindWall.target, null);
+  near(behindWall.end.x, 110);
+  const revealed = new Set(['0_0', '1_0', '2_0']);
+  const player = computeAim({ from, pointer: centre(5, 0), attack: { range: 60 }, grid, targets,
+    isOpen: (c, r) => revealed.has(`${c}_${r}`) });
+  assert.equal(player.stoppedBy, 'fog');
+  assert.equal(player.target, null);
+  near(player.end.x, 160, 'border of the first hidden square');
+  const dm = computeAim({ from, pointer: centre(5, 0), attack: { range: 60 }, grid, targets });
+  assert.equal(dm.stoppedBy, 'target'); // DM: fog ignored
+});
+
+test('computeAim: a big attacker reaches an adjacent target; the distance is from its edge', () => {
+  const from = centre(2, 2);
+  const target = { kind: 'char', id: 'p', x: from.x + 75, y: from.y, r: 22.5 }; // next to a 2x2 token: 1.5 squares centre to centre
+  const small = computeAim({ from, pointer: target, attack: { range: 5 }, grid, targets: [target] });
+  assert.equal(small.target, null, 'a 1x1 token with 5 ft cannot reach 1.5 squares');
+  const big = computeAim({ from, pointer: target, attack: { range: 5 }, extraCells: 0.5, grid, targets: [target] });
+  assert.deepEqual(big.target, { kind: 'char', id: 'p' }, '2x2 monster reaches the next square');
+  assert.equal(big.ft, 5);
+});
+
+test('computeAim: pointer on the attacker itself does not throw', () => {
+  const from = centre(1, 1);
+  const r = computeAim({ from, pointer: from, attack: { range: 5 }, grid });
+  assert.deepEqual(r.end, from);
+  assert.equal(r.ft, 0);
+});
+
+// ---- effect and event ----
+
+test('chosenEffect: the saved choice, else the default for the attack', () => {
+  assert.equal(chosenEffect('fireball', { name: 'Longbow', range: 150, long: 600 }), 'fireball');
+  assert.equal(chosenEffect(undefined, { name: 'Longbow', range: 150, long: 600 }), 'arrow');
+  assert.equal(chosenEffect('not-an-effect', { name: 'Shortsword', range: 5 }), 'slash');
+  assert.equal(chosenEffect(null, { name: 'Unarmed Strike', range: 5 }), 'punch');
+});
+
+test('fxEvent: the shape written to campaigns/<cid>/fx, `by` only when signed in', () => {
+  const base = {
+    sid: 's1', mapId: 'm1', from: { x: 100.04, y: 200 }, to: { x: 300.26, y: 400 },
+    effect: 'arrow', target: { kind: 'monster', id: 'mon1' }, attackName: 'Longbow', at: 1234,
+  };
+  assert.deepEqual(fxEvent(base), {
+    sid: 's1', mapId: 'm1', from: { x: 100, y: 200 }, to: { x: 300.3, y: 400 },
+    effect: 'arrow', targetKind: 'monster', targetId: 'mon1', attackName: 'Longbow', at: 1234,
+  });
+  assert.equal('by' in fxEvent(base), false);
+  assert.equal('by' in fxEvent({ ...base, uid: '' }), false);
+  assert.equal(fxEvent({ ...base, uid: 'u9' }).by, 'u9');
+  const miss = fxEvent({ ...base, target: null });
+  assert.equal(miss.targetId, null);
+  assert.equal(miss.targetKind, null);
+});
+
+test('playableEvent: the viewed room, well formed, not older than 10 s', () => {
+  const ev = { mapId: 'm1', from: { x: 1, y: 2 }, to: { x: 3, y: 4 }, at: 100000 };
+  const opts = { now: 100000 + 2000, viewMapId: 'm1' };
+  assert.equal(playableEvent(ev, opts), true);
+  assert.equal(playableEvent(ev, { ...opts, now: 100000 + FX_MAX_AGE_MS }), true);
+  assert.equal(playableEvent(ev, { ...opts, now: 100000 + FX_MAX_AGE_MS + 1 }), false);
+  assert.equal(playableEvent(ev, { ...opts, viewMapId: 'm2' }), false);
+  assert.equal(playableEvent(ev, { ...opts, viewMapId: null }), false);
+  assert.equal(playableEvent({ ...ev, at: undefined }, opts), false);
+  assert.equal(playableEvent({ ...ev, to: { x: 'a', y: 4 } }, opts), false);
+  assert.equal(playableEvent({ ...ev, from: null }, opts), false);
+  assert.equal(playableEvent(null, opts), false);
+  assert.equal(playableEvent({ ...ev, at: 100000 + 60000 }, opts), true); // clock ahead of ours: still play
+});
+
+// ---- monster attacks ----
+
+test('cleanMonsterAttack: needs a name and a range of at least 5 ft; long only when longer', () => {
+  assert.deepEqual(cleanMonsterAttack({ name: ' Bite ', range: '5', long: '', effect: 'claws' }),
+    { name: 'Bite', range: 5, long: null, effect: 'claws' });
+  assert.deepEqual(cleanMonsterAttack({ name: 'Shortbow', range: '80', long: '320', effect: 'bolt' }),
+    { name: 'Shortbow', range: 80, long: 320, effect: 'bolt' });
+  assert.equal(cleanMonsterAttack({ name: 'Spit', range: '30', long: '20', effect: 'acid' }).long, null);
+  assert.equal(cleanMonsterAttack({ name: '', range: '5' }), null);
+  assert.equal(cleanMonsterAttack({ name: 'x', range: '' }), null);
+  assert.equal(cleanMonsterAttack({ name: 'x', range: '0' }), null);
+  assert.equal(cleanMonsterAttack({ name: 'x', range: 'abc' }), null);
+  assert.equal(cleanMonsterAttack({ name: 'Firebolt', range: '120', effect: 'nope' }).effect, 'firebolt'); // default by name
+  assert.equal(cleanMonsterAttack({ name: 'x'.repeat(80), range: '5' }).name.length, 40);
+});
+
+test('monsterAttackList: oldest key first, junk skipped', () => {
+  const lib = { attacks: {
+    ak2: { name: 'Bite', range: 5, effect: 'claws' },
+    ak1: { name: 'Bow', range: 80, long: 320, effect: 'arrow' },
+    bad: { range: 5 },
+    low: { name: 'Zero', range: 0 },
+  } };
+  assert.deepEqual(monsterAttackList(lib), [
+    { key: 'ak1', name: 'Bow', range: 80, long: 320, effect: 'arrow' },
+    { key: 'ak2', name: 'Bite', range: 5, long: null, effect: 'claws' },
+  ]);
+  assert.deepEqual(monsterAttackList({}), []);
+  assert.deepEqual(monsterAttackList(undefined), []);
+});
+
+test('newAttackKey: sorts by creation time and uses only Firebase-safe characters', () => {
+  const a = newAttackKey(1_700_000_000_000, () => 0.5);
+  const b = newAttackKey(1_700_000_005_000, () => 0.1);
+  assert.ok(a < b);
+  assert.match(a, /^[a-z0-9]+$/);
+});
