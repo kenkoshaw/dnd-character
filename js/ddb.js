@@ -144,6 +144,40 @@ export function attacks(c) {
   return list;
 }
 
+// §6. Everything the character can do in play, for the card: [{ key, name,
+// act, attack }] in sheet order (weapons, unarmed strike, `actions.*`, then
+// attack spells). `attack` is the attack's key, or null for a plain action.
+// An action that is also an attack (attackTypeRange 1/2) is listed once, as
+// that attack. Entries without a name are skipped.
+export function actionList(c) {
+  const byKey = new Map(attacks(c).map(a => [a.key, a]));
+  const renames = new Map((c.characterValues || []).filter(v => v.typeId === 8).map(v => [String(v.valueId), v.value]));
+  const list = [];
+  const add = (key, name, act, attack) => { if (name) list.push({ key, name, act, attack }); };
+  const addAttack = key => { const a = byKey.get(key); add(key, a.name, a.act, key); };
+  for (const key of byKey.keys()) if (key[0] === 'w' || key[0] === 'u') addAttack(key);
+  for (const actions of Object.values(c.actions || {})) {
+    for (const a of actions || []) {
+      const key = `a-${a.id}`;
+      if (byKey.has(key)) { addAttack(key); continue; }
+      add(key, renames.get(String(a.id)) || a.name, ACTIVATION[a.activation?.activationType] || 'S', null);
+    }
+  }
+  for (const key of byKey.keys()) if (key[0] === 's') addAttack(key);
+  return list;
+}
+
+// What the card and aiming use: the character's visible attacks, or one
+// Unarmed Strike when the character has no synced attacks.
+export function boardAttacks(ch) {
+  const synced = ch?.ddb?.attacks;
+  if (!synced) return [{ key: 'u-1', name: 'Unarmed Strike', range: 5, long: null, act: 'A', save: false }];
+  return Object.entries(synced)
+    .filter(([key]) => !ch.ddb.hiddenAttacks?.[key])
+    .sort(([, a], [, b]) => a.order - b.order)
+    .map(([key, { order, ...attack }]) => ({ key, ...attack }));
+}
+
 // The character's D&D Beyond portrait, or null. Only DDB's own avatar host is
 // accepted, because the URL goes straight into an <img src>. DDB sends a
 // 150 px crop; 300 px stays sharp on a zoomed-in token.
@@ -168,6 +202,7 @@ export function summarize(c) {
     jump: scores ? attempt('jump', () => jump(scores.strength)) : undefined,
     hp: scores ? attempt('hp', () => hitPoints(c, scores, mods)) : undefined,
     attacks: attempt('attacks', () => attacks(c)),
+    actions: attempt('actions', () => actionList(c)),
     failed,
   };
 }
@@ -200,9 +235,10 @@ export function hpText(eff) {
 }
 
 const ACT_LABEL = { A: 'action', BA: 'bonus action', R: 'reaction', S: 'special' };
-// "Acupuncture Needle · 20/60 ft · action" (caller escapes it).
-export function attackText(a) {
-  return `${a.name} · ${a.long ? `${a.range}/${a.long}` : a.range} ft · ${ACT_LABEL[a.act] || ''}${a.save ? ' · save' : ''}`;
+// "Acupuncture Needle · 20/60 ft · action" (caller escapes it). withAct false
+// leaves out "· action" where a heading already says it.
+export function attackText(a, withAct = true) {
+  return `${a.name} · ${a.long ? `${a.range}/${a.long}` : a.range} ft${withAct ? ` · ${ACT_LABEL[a.act] || ''}` : ''}${a.save ? ' · save' : ''}`;
 }
 
 export function ago(then, now = Date.now()) {
@@ -232,6 +268,11 @@ export function syncUpdates(prev, summary, id, now = Date.now()) {
     for (const key of Object.keys(prev?.hiddenAttacks || {})) {
       if (!map[key]) updates[`ddb/hiddenAttacks/${key}`] = null;
     }
+  }
+  if (summary.actions !== undefined) {
+    const map = {};
+    summary.actions.forEach(({ key, ...action }, order) => { map[key] = { ...action, order }; });
+    updates['ddb/actions'] = map;
   }
   const walk = effective({ ...prev, walk: updates['ddb/walk'] ?? prev?.walk }).walk;
   if (walk !== null) updates.speed = walk;
