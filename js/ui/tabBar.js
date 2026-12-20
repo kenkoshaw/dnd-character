@@ -1,0 +1,125 @@
+import * as store from '../store.js';
+import { ctx, toast, fallbackRoom } from '../campaign.js';
+import { visibleRoomIds, roomOf, reorderIds } from '../rooms.js';
+import { createRoom, setRoomUnlocked, renameRoom, reorderRooms, deleteRoom } from '../roomOps.js';
+import { openRoomCropper } from './rectCropper.js';
+import { openCalibration } from '../tools/calibrate.js';
+import { esc } from './esc.js';
+
+// Tabs along the top, one per room this role can see. Players: unlocked
+// rooms only, with a dot on their character's room. DM: every room (🔒 =
+// hidden from players), right-click menu, drag to reorder, ＋ to add.
+export function createTabBar(rail) {
+  document.querySelector('#tabs')?.remove();
+  const bar = document.createElement('div');
+  bar.id = 'tabs';
+  document.querySelector('#app').appendChild(bar); // cleared with the page on leaving
+  const isDm = rail.isDm;
+  const fileIn = document.createElement('input');
+  fileIn.type = 'file';
+  fileIn.accept = 'image/*';
+  fileIn.onchange = () => {
+    const file = fileIn.files[0];
+    fileIn.value = '';
+    if (file) addRooms(file);
+  };
+  let dragId = null;
+  let shown = null; // what the bar last drew; redraw only on change
+
+  // Called on every character update (many per second while tokens move):
+  // rebuilding the tabs each time would cancel a DM's tab drag mid-reorder.
+  function render() {
+    if (rail !== ctx.rail) return; // a newer role owns the tabs
+    const visible = visibleRoomIds(ctx.rooms, isDm);
+    const me = ctx.role?.kind === 'char' ? ctx.characters[ctx.role.charId] : null;
+    const myRoom = me ? roomOf(me, fallbackRoom()) : null;
+    const state = JSON.stringify([ctx.rooms, ctx.viewMapId, myRoom]);
+    if (state === shown) return;
+    shown = state;
+    bar.innerHTML = '';
+    for (const r of ctx.rooms) {
+      if (!visible.includes(r.id)) continue;
+      const tab = document.createElement('button');
+      tab.className = `tab${r.id === ctx.viewMapId ? ' active' : ''}${r.unlocked ? '' : ' locked'}`;
+      tab.innerHTML = `${r.unlocked ? '' : '🔒 '}${esc(r.name)}`
+        + (r.id === myRoom ? '<span class="tab-dot" title="Your character is here">●</span>' : '');
+      tab.onclick = () => ctx.setView(r.id);
+      if (isDm) {
+        tab.title = 'Right-click for options; drag to reorder';
+        tab.oncontextmenu = e => { e.preventDefault(); menu(e, r); };
+        tab.draggable = true;
+        tab.ondragstart = () => { dragId = r.id; };
+        tab.ondragover = e => e.preventDefault();
+        tab.ondrop = e => {
+          e.preventDefault();
+          if (dragId && dragId !== r.id)
+            reorderRooms(ctx.cid, reorderIds(ctx.rooms.map(x => x.id), dragId, r.id)).catch(err => toast(err.message));
+          dragId = null;
+        };
+      }
+      bar.appendChild(tab);
+    }
+    if (isDm) {
+      const add = document.createElement('button');
+      add.className = 'tab add';
+      add.textContent = '＋';
+      add.title = 'Add a room from a picture';
+      add.onclick = () => fileIn.click();
+      bar.appendChild(add);
+    } else if (!visible.length) {
+      bar.innerHTML = '<span class="tabs-empty">Waiting for the DM to open a room</span>';
+    }
+  }
+
+  async function addRooms(file) {
+    const made = [];
+    try {
+      await openRoomCropper(file, {
+        allowMany: true,
+        onCreate: async (canvas, name) => { made.push(await createRoom(ctx.cid, canvas, name, { unlocked: false })); },
+      });
+    } catch (err) { toast(err.message); }
+    if (!made.length) return;
+    await calibrate(made[made.length - 1]);
+    toast(made.length > 1
+      ? `${made.length} rooms added, all locked. Set each one's grid: right-click its tab → Grid and start tile.`
+      : 'Room added, locked. Unlock it from its tab when the party gets there.');
+  }
+
+  async function calibrate(mapId) {
+    ctx.setView(mapId);
+    const m = await store.readOnce(`campaigns/${ctx.cid}/maps/${mapId}`);
+    if (m) openCalibration(rail, mapId, m);
+  }
+
+  function menu(e, r) {
+    document.querySelector('.ctx-menu')?.remove();
+    const div = document.createElement('div');
+    div.className = 'ctx-menu';
+    div.style.left = `${e.clientX}px`; div.style.top = `${e.clientY}px`;
+    div.innerHTML = `<div data-a="lock">${r.unlocked ? 'Lock (hide from players)' : 'Unlock (show to players)'}</div>
+      <div data-a="rename">Rename</div>
+      <div data-a="grid">Grid and start tile</div>
+      <div data-a="delete">Delete room</div>`;
+    document.body.appendChild(div);
+    setTimeout(() => addEventListener('click', () => div.remove(), { once: true }));
+    div.onclick = async ev => {
+      const a = ev.target.dataset.a;
+      div.remove();
+      try {
+        if (a === 'lock') await setRoomUnlocked(ctx.cid, r.id, !r.unlocked);
+        if (a === 'rename') {
+          const name = prompt('Room name', r.name)?.trim();
+          if (name) await renameRoom(ctx.cid, r.id, name);
+        }
+        if (a === 'grid') await calibrate(r.id);
+        if (a === 'delete') {
+          const typed = prompt(`Delete "${r.name}" with its fog, doors and monsters? Type the room name to confirm.`);
+          if (typed === r.name) toast(await deleteRoom(ctx.cid, r.id));
+        }
+      } catch (err) { toast(err.message); }
+    };
+  }
+
+  return { render };
+}
