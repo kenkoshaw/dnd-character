@@ -7,7 +7,7 @@ export function createRail(role) {
   rail.id = 'rail';
   document.body.appendChild(rail);
 
-  let activeTool = null;           // 'fog' | 'door' | null
+  let activeTool = null;           // 'fog' | 'door' | 'wall' | null
   let openPopover = null;
   const toolListeners = [];
 

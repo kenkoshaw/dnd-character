@@ -49,6 +49,11 @@ button { cursor: pointer; }
 .token.linked img { position: absolute; inset: 4%; width: 92%; height: 92%; border-radius: 50%; }
 .door { position: absolute; background: #b07a45; border: 1px solid #7a5230; border-radius: 3px; }
 #overlay { pointer-events: none; overflow: visible; z-index: 10; }
+#walls { pointer-events: none; overflow: visible; }
+#walls path { fill: none; stroke: #e03030; stroke-width: 1.5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+#walls .wall-preview { stroke: #ff5a5a; stroke-width: 3; opacity: .85; }
+#walls .wall-preview.erase { stroke-dasharray: 6 5; }
+#walls .wall-dot { fill: #ff5a5a; }
 .tooltip { position: fixed; background: rgba(10,10,14,.9); padding: 4px 8px; border-radius: 4px; font-size: 12px; white-space: nowrap; z-index: 20; }
 .tooltip .tip-name { background: none; border: 0; padding: 0; color: #8ab4ff; font: inherit; text-decoration: underline; cursor: pointer; }
 .hpbar { height: 5px; background: #444; border-radius: 3px; margin-top: 3px; }

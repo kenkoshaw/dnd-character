@@ -4,6 +4,7 @@ import { sessionId } from '../session.js';
 import { ctx, fallbackRoom } from '../campaign.js';
 import { roomOf, moveUpdate } from '../rooms.js';
 import { recordMove } from '../moves.js';
+import { insideMap, clampIntoMap, segmentBlocked } from '../walls.js';
 import { esc } from '../ui/esc.js';
 import { ringSvg } from '../hpRing.js';
 import { effective, tokenImage, hpText } from '../ddb.js';
@@ -182,7 +183,15 @@ export function createTokenLayer(worldEl) {
     const move = ev => {
       if (ev.pointerId !== e.pointerId) return;
       let w = ctx.world.toWorld(ev);
-      if (!isDm) w = clampToRevealed(w.x, w.y, last, ctx.grid, ctx.revealed);
+      if (!isDm) {
+        // Past the map edge: slide along the edge (a fast drag would otherwise
+        // stop a square or more short of it).
+        if (!insideMap(w.x, w.y, ctx.grid, ctx.mapSize.w, ctx.mapSize.h))
+          w = clampIntoMap(w.x, w.y, ctx.grid, ctx.mapSize.w, ctx.mapSize.h);
+        w = clampToRevealed(w.x, w.y, last, ctx.grid, ctx.revealed);
+        // Walls refuse a step like fog does: stay at the last allowed point.
+        if (segmentBlocked(last, w, ctx.walls, ctx.grid)) w = { x: last.x, y: last.y };
+      }
       last = w;
       el.style.left = `${w.x - el.offsetWidth / 2}px`;
       el.style.top = `${w.y - el.offsetHeight / 2}px`;
@@ -202,6 +211,8 @@ export function createTokenLayer(worldEl) {
       el.removeEventListener('lostpointercapture', onCancel);
       try { el.releasePointerCapture(e.pointerId); } catch {}
       el.classList.remove('dragging');
+      // A drop off the map picture (the DM can drag there) is pulled back inside it.
+      if (!cancelled && ctx.grid && ctx.mapSize.w > 0) last = clampIntoMap(last.x, last.y, ctx.grid, ctx.mapSize.w, ctx.mapSize.h);
       // moved tokens suppress the click that follows pointerup (see monster
       // HP panel in Task 15, which opens on plain clicks)
       const moved = !cancelled && Math.hypot(last.x - start.x, last.y - start.y) > 3;
