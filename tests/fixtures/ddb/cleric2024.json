@@ -1,0 +1,68 @@
+{
+ "success": true,
+ "data": {
+  "name": "Test Cleric",
+  "stats": [{"id": 1, "value": 14}, {"id": 2, "value": 10}, {"id": 3, "value": 13}, {"id": 4, "value": 8}, {"id": 5, "value": 15}, {"id": 6, "value": 12}],
+  "bonusStats": [{"id": 1, "value": null}, {"id": 2, "value": null}, {"id": 3, "value": null}, {"id": 4, "value": null}, {"id": 5, "value": null}, {"id": 6, "value": null}],
+  "overrideStats": [{"id": 1, "value": null}, {"id": 2, "value": null}, {"id": 3, "value": null}, {"id": 4, "value": null}, {"id": 5, "value": null}, {"id": 6, "value": null}],
+  "baseHitPoints": 17,
+  "bonusHitPoints": null,
+  "overrideHitPoints": null,
+  "removedHitPoints": 5,
+  "temporaryHitPoints": 3,
+  "race": {"fullName": "Human", "weightSpeeds": {"normal": {"walk": 30, "fly": 0, "burrow": 0, "swim": 0, "climb": 0}}},
+  "classes": [{"level": 3, "definition": {"name": "Cleric"}, "classFeatures": [{"definition": {"id": 100}}, {"definition": {"id": 101}}]}],
+  "options": {"class": []},
+  "background": {"definition": {"grantedFeats": [{"id": 1, "name": "Ability Scores", "featIds": [900]}]}},
+  "modifiers": {
+   "race": [
+    {"type": "bonus", "subType": "dexterity-score", "value": 2, "restriction": "", "componentId": 300, "statId": null}
+   ],
+   "class": [
+    {"type": "bonus", "subType": "strength-score", "value": 1, "restriction": "", "componentId": 555, "statId": null},
+    {"type": "bonus", "subType": "unarmored-movement", "value": 10, "restriction": "", "componentId": 100, "statId": null}
+   ],
+   "background": [],
+   "feat": [
+    {"type": "bonus", "subType": "wisdom-score", "value": 2, "restriction": "", "componentId": 900, "statId": null},
+    {"type": "bonus", "subType": "constitution-score", "value": 1, "restriction": "", "componentId": 900, "statId": null},
+    {"type": "bonus", "subType": "hit-points-per-level", "value": 2, "restriction": "", "componentId": 901, "statId": null},
+    {"type": "bonus", "subType": "speed", "value": 10, "restriction": "while you aren’t wearing heavy armor", "componentId": 902, "statId": null},
+    {"type": "bonus", "subType": "speed", "value": 5, "restriction": "", "componentId": 903, "statId": null}
+   ],
+   "item": [],
+   "condition": []
+  },
+  "inventory": [
+   {"id": 6000, "equipped": true, "isAttuned": false, "definition": {"name": "Chain Mail", "filterType": "Armor", "type": "Heavy Armor", "range": null, "longRange": null, "armorClass": 16, "armorTypeId": 3, "canEquip": true, "canAttune": false, "isConsumable": false, "properties": [], "grantedModifiers": []}},
+   {"id": 7000, "equipped": true, "isAttuned": false, "definition": {"name": "Glaive", "filterType": "Weapon", "type": "Glaive", "range": 5, "longRange": 5, "armorClass": null, "armorTypeId": null, "canEquip": true, "canAttune": false, "isConsumable": false, "properties": [{"name": "Heavy"}, {"name": "Reach"}, {"name": "Two-Handed"}], "grantedModifiers": []}},
+   {"id": 7001, "equipped": true, "isAttuned": false, "definition": {"name": "Mace", "filterType": "Weapon", "type": "Mace", "range": 5, "longRange": 5, "armorClass": null, "armorTypeId": null, "canEquip": true, "canAttune": false, "isConsumable": false, "properties": [], "grantedModifiers": []}},
+   {"id": 7002, "equipped": false, "isAttuned": false, "definition": {"name": "Crossbow, Light", "filterType": "Weapon", "type": "Crossbow, Light", "range": 80, "longRange": 320, "armorClass": null, "armorTypeId": null, "canEquip": true, "canAttune": false, "isConsumable": false, "properties": [{"name": "Ammunition"}], "grantedModifiers": []}},
+   {"id": 7003, "equipped": true, "isAttuned": false, "definition": {"name": "Javelin", "filterType": "Weapon", "type": "Javelin", "range": 30, "longRange": 120, "armorClass": null, "armorTypeId": null, "canEquip": true, "canAttune": false, "isConsumable": false, "properties": [{"name": "Thrown"}], "grantedModifiers": []}}
+  ],
+  "customSpeeds": [],
+  "characterValues": [
+   {"typeId": 8, "value": "Sunhammer", "valueId": "7001", "valueTypeId": "1439493548"}
+  ],
+  "actions": {
+   "race": [{"id": 8001, "name": "Breath Weapon", "attackTypeRange": 2, "range": {"range": 15, "longRange": null}, "activation": {"activationType": 1}}],
+   "class": [{"id": 8002, "name": "Channel Divinity", "attackTypeRange": null, "range": {"range": null, "longRange": null}, "activation": {"activationType": 1}}],
+   "feat": []
+  },
+  "classSpells": [
+   {"spells": [
+    {"id": 1, "prepared": false, "alwaysPrepared": false, "activation": {"activationType": 1}, "definition": {"id": 9001, "name": "Sacred Flame", "level": 0, "requiresAttackRoll": false, "requiresSavingThrow": true, "modifiers": [{"type": "damage", "subType": "radiant"}], "range": {"origin": "Ranged", "rangeValue": 60}}},
+    {"id": 2, "prepared": true, "alwaysPrepared": false, "activation": {"activationType": 1}, "definition": {"id": 9002, "name": "Guiding Bolt", "level": 1, "requiresAttackRoll": true, "requiresSavingThrow": false, "modifiers": [{"type": "damage", "subType": "radiant"}], "range": {"origin": "Ranged", "rangeValue": 120}}},
+    {"id": 3, "prepared": true, "alwaysPrepared": false, "activation": {"activationType": 1}, "definition": {"id": 9003, "name": "Command", "level": 1, "requiresAttackRoll": false, "requiresSavingThrow": true, "modifiers": [], "range": {"origin": "Ranged", "rangeValue": 60}}},
+    {"id": 4, "prepared": false, "alwaysPrepared": false, "activation": {"activationType": 1}, "definition": {"id": 9004, "name": "Inflict Wounds", "level": 1, "requiresAttackRoll": true, "requiresSavingThrow": false, "modifiers": [{"type": "damage", "subType": "necrotic"}], "range": {"origin": "Touch", "rangeValue": 0}}},
+    {"id": 5, "prepared": false, "alwaysPrepared": false, "activation": {"activationType": 1}, "definition": {"id": 9005, "name": "Spare the Dying", "level": 0, "requiresAttackRoll": false, "requiresSavingThrow": false, "modifiers": [], "range": {"origin": "Touch", "rangeValue": 0}}}
+   ]}
+  ],
+  "spells": {
+   "race": [{"id": 10, "prepared": false, "alwaysPrepared": false, "activation": {"activationType": 1}, "definition": {"id": 9010, "name": "Shocking Grasp", "level": 0, "requiresAttackRoll": true, "requiresSavingThrow": false, "modifiers": [{"type": "damage", "subType": "lightning"}], "range": {"origin": "Touch", "rangeValue": 0}}}],
+   "class": [],
+   "feat": [{"id": 11, "prepared": false, "alwaysPrepared": false, "activation": {"activationType": 1}, "definition": {"id": 9011, "name": "Toll the Dead", "level": 0, "requiresAttackRoll": false, "requiresSavingThrow": true, "modifiers": [{"type": "damage", "subType": "necrotic"}], "range": {"origin": "Ranged", "rangeValue": 60}}}],
+   "item": []
+  }
+ }
+}

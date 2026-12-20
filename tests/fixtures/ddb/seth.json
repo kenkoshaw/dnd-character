@@ -1,0 +1,845 @@
+{
+ "success": true,
+ "data": {
+  "name": "\"Seth\"",
+  "stats": [
+   {
+    "id": 1,
+    "name": null,
+    "value": 8
+   },
+   {
+    "id": 2,
+    "name": null,
+    "value": 15
+   },
+   {
+    "id": 3,
+    "name": null,
+    "value": 15
+   },
+   {
+    "id": 4,
+    "name": null,
+    "value": 8
+   },
+   {
+    "id": 5,
+    "name": null,
+    "value": 15
+   },
+   {
+    "id": 6,
+    "name": null,
+    "value": 8
+   }
+  ],
+  "bonusStats": [
+   {
+    "id": 1,
+    "name": null,
+    "value": null
+   },
+   {
+    "id": 2,
+    "name": null,
+    "value": null
+   },
+   {
+    "id": 3,
+    "name": null,
+    "value": null
+   },
+   {
+    "id": 4,
+    "name": null,
+    "value": null
+   },
+   {
+    "id": 5,
+    "name": null,
+    "value": null
+   },
+   {
+    "id": 6,
+    "name": null,
+    "value": null
+   }
+  ],
+  "overrideStats": [
+   {
+    "id": 1,
+    "name": null,
+    "value": null
+   },
+   {
+    "id": 2,
+    "name": null,
+    "value": null
+   },
+   {
+    "id": 3,
+    "name": null,
+    "value": null
+   },
+   {
+    "id": 4,
+    "name": null,
+    "value": null
+   },
+   {
+    "id": 5,
+    "name": null,
+    "value": null
+   },
+   {
+    "id": 6,
+    "name": null,
+    "value": null
+   }
+  ],
+  "baseHitPoints": 28,
+  "bonusHitPoints": null,
+  "overrideHitPoints": null,
+  "removedHitPoints": 0,
+  "temporaryHitPoints": 0,
+  "race": {
+   "fullName": "Lightfoot Halfling",
+   "weightSpeeds": {
+    "normal": {
+     "walk": 25,
+     "fly": 0,
+     "burrow": 0,
+     "swim": 0,
+     "climb": 0
+    }
+   }
+  },
+  "classes": [
+   {
+    "level": 5,
+    "definition": {
+     "name": "Monk"
+    },
+    "classFeatures": [
+     {
+      "definition": {
+       "id": 256
+      }
+     },
+     {
+      "definition": {
+       "id": 257
+      }
+     },
+     {
+      "definition": {
+       "id": 258
+      }
+     },
+     {
+      "definition": {
+       "id": 259
+      }
+     },
+     {
+      "definition": {
+       "id": 226
+      }
+     },
+     {
+      "definition": {
+       "id": 227
+      }
+     },
+     {
+      "definition": {
+       "id": 228
+      }
+     },
+     {
+      "definition": {
+       "id": 229
+      }
+     },
+     {
+      "definition": {
+       "id": 230
+      }
+     },
+     {
+      "definition": {
+       "id": 231
+      }
+     },
+     {
+      "definition": {
+       "id": 232
+      }
+     },
+     {
+      "definition": {
+       "id": 233
+      }
+     },
+     {
+      "definition": {
+       "id": 234
+      }
+     },
+     {
+      "definition": {
+       "id": 235
+      }
+     },
+     {
+      "definition": {
+       "id": 236
+      }
+     },
+     {
+      "definition": {
+       "id": 237
+      }
+     },
+     {
+      "definition": {
+       "id": 238
+      }
+     },
+     {
+      "definition": {
+       "id": 239
+      }
+     },
+     {
+      "definition": {
+       "id": 240
+      }
+     },
+     {
+      "definition": {
+       "id": 241
+      }
+     },
+     {
+      "definition": {
+       "id": 242
+      }
+     },
+     {
+      "definition": {
+       "id": 243
+      }
+     },
+     {
+      "definition": {
+       "id": 244
+      }
+     },
+     {
+      "definition": {
+       "id": 245
+      }
+     },
+     {
+      "definition": {
+       "id": 246
+      }
+     },
+     {
+      "definition": {
+       "id": 247
+      }
+     },
+     {
+      "definition": {
+       "id": 248
+      }
+     },
+     {
+      "definition": {
+       "id": 249
+      }
+     },
+     {
+      "definition": {
+       "id": 455
+      }
+     },
+     {
+      "definition": {
+       "id": 456
+      }
+     },
+     {
+      "definition": {
+       "id": 457
+      }
+     },
+     {
+      "definition": {
+       "id": 458
+      }
+     },
+     {
+      "definition": {
+       "id": 464
+      }
+     },
+     {
+      "definition": {
+       "id": 536
+      }
+     },
+     {
+      "definition": {
+       "id": 9961404
+      }
+     }
+    ]
+   }
+  ],
+  "options": {
+   "class": []
+  },
+  "background": {
+   "definition": {
+    "grantedFeats": []
+   }
+  },
+  "modifiers": {
+   "race": [
+    {
+     "type": "advantage",
+     "subType": "saving-throws",
+     "value": null,
+     "restriction": "against being frightened",
+     "componentId": 52,
+     "statId": null
+    },
+    {
+     "type": "bonus",
+     "subType": "dexterity-score",
+     "value": 2,
+     "restriction": "",
+     "componentId": 95,
+     "statId": null
+    },
+    {
+     "type": "language",
+     "subType": "common",
+     "value": null,
+     "restriction": "",
+     "componentId": 96,
+     "statId": null
+    },
+    {
+     "type": "language",
+     "subType": "halfling",
+     "value": null,
+     "restriction": "",
+     "componentId": 96,
+     "statId": null
+    },
+    {
+     "type": "bonus",
+     "subType": "charisma-score",
+     "value": 1,
+     "restriction": "",
+     "componentId": 97,
+     "statId": null
+    }
+   ],
+   "class": [
+    {
+     "type": "set",
+     "subType": "unarmored-armor-class",
+     "value": null,
+     "restriction": "",
+     "componentId": 226,
+     "statId": 5
+    },
+    {
+     "type": "bonus",
+     "subType": "unarmored-movement",
+     "value": 10,
+     "restriction": "",
+     "componentId": 229,
+     "statId": null
+    },
+    {
+     "type": "set",
+     "subType": "subclass",
+     "value": null,
+     "restriction": "",
+     "componentId": 230,
+     "statId": null
+    },
+    {
+     "type": "bonus",
+     "subType": "choose-an-ability-score",
+     "value": 1,
+     "restriction": null,
+     "componentId": 232,
+     "statId": null
+    },
+    {
+     "type": "bonus",
+     "subType": "choose-an-ability-score",
+     "value": 1,
+     "restriction": null,
+     "componentId": 232,
+     "statId": null
+    },
+    {
+     "type": "set",
+     "subType": "extra-attacks",
+     "value": 1,
+     "restriction": "",
+     "componentId": 234,
+     "statId": null
+    },
+    {
+     "type": "proficiency",
+     "subType": "simple-weapons",
+     "value": null,
+     "restriction": "",
+     "componentId": 464,
+     "statId": null
+    },
+    {
+     "type": "proficiency",
+     "subType": "shortsword",
+     "value": null,
+     "restriction": "",
+     "componentId": 464,
+     "statId": null
+    },
+    {
+     "type": "proficiency",
+     "subType": "alchemists-supplies",
+     "value": null,
+     "restriction": "",
+     "componentId": 464,
+     "statId": null
+    },
+    {
+     "type": "proficiency",
+     "subType": "strength-saving-throws",
+     "value": null,
+     "restriction": "",
+     "componentId": 464,
+     "statId": null
+    },
+    {
+     "type": "proficiency",
+     "subType": "dexterity-saving-throws",
+     "value": null,
+     "restriction": "",
+     "componentId": 464,
+     "statId": null
+    },
+    {
+     "type": "proficiency",
+     "subType": "acrobatics",
+     "value": null,
+     "restriction": "",
+     "componentId": 464,
+     "statId": null
+    },
+    {
+     "type": "proficiency",
+     "subType": "stealth",
+     "value": null,
+     "restriction": "",
+     "componentId": 464,
+     "statId": null
+    }
+   ],
+   "background": [
+    {
+     "type": "proficiency",
+     "subType": "athletics",
+     "value": null,
+     "restriction": null,
+     "componentId": 103738151,
+     "statId": null
+    },
+    {
+     "type": "proficiency",
+     "subType": "deception",
+     "value": null,
+     "restriction": null,
+     "componentId": 103738151,
+     "statId": null
+    },
+    {
+     "type": "proficiency",
+     "subType": "herbalism-kit",
+     "value": null,
+     "restriction": null,
+     "componentId": 103738151,
+     "statId": null
+    },
+    {
+     "type": "language",
+     "subType": "thri-kreen",
+     "value": null,
+     "restriction": null,
+     "componentId": 103738151,
+     "statId": null
+    }
+   ],
+   "item": [],
+   "feat": [
+    {
+     "type": "bonus",
+     "subType": "dexterity-score",
+     "value": 1,
+     "restriction": "",
+     "componentId": 1789147,
+     "statId": null
+    }
+   ],
+   "condition": []
+  },
+  "inventory": [
+   {
+    "id": 503684853,
+    "equipped": true,
+    "isAttuned": false,
+    "definition": {
+     "name": "Sickle",
+     "filterType": "Weapon",
+     "type": "Sickle",
+     "range": 5,
+     "longRange": 5,
+     "armorClass": null,
+     "armorTypeId": null,
+     "canEquip": true,
+     "canAttune": false,
+     "isConsumable": false,
+     "properties": [
+      {
+       "name": "Light"
+      },
+      {
+       "name": "Nick"
+      }
+     ],
+     "grantedModifiers": []
+    }
+   },
+   {
+    "id": 503684854,
+    "equipped": true,
+    "isAttuned": false,
+    "definition": {
+     "name": "Dart",
+     "filterType": "Weapon",
+     "type": "Dart",
+     "range": 20,
+     "longRange": 60,
+     "armorClass": null,
+     "armorTypeId": null,
+     "canEquip": true,
+     "canAttune": false,
+     "isConsumable": false,
+     "properties": [
+      {
+       "name": "Finesse"
+      },
+      {
+       "name": "Thrown"
+      },
+      {
+       "name": "Vex"
+      }
+     ],
+     "grantedModifiers": []
+    }
+   },
+   {
+    "id": 503773503,
+    "equipped": false,
+    "isAttuned": false,
+    "definition": {
+     "name": "Potion of Healing",
+     "filterType": "Other Gear",
+     "type": "Gear",
+     "range": null,
+     "longRange": null,
+     "armorClass": null,
+     "armorTypeId": null,
+     "canEquip": false,
+     "canAttune": false,
+     "isConsumable": true,
+     "properties": [],
+     "grantedModifiers": []
+    }
+   }
+  ],
+  "customSpeeds": [],
+  "characterValues": [
+   {
+    "typeId": 8,
+    "value": "Mantis Kick",
+    "valueId": "1",
+    "valueTypeId": "1120657896"
+   },
+   {
+    "typeId": 8,
+    "value": "Claws of Fury",
+    "valueId": "503684853",
+    "valueTypeId": "1439493548"
+   },
+   {
+    "typeId": 8,
+    "value": "Acupuncture Needle",
+    "valueId": "503684854",
+    "valueTypeId": "1439493548"
+   },
+   {
+    "typeId": 8,
+    "value": "Kung Fu jab",
+    "valueId": "55399",
+    "valueTypeId": "222216831"
+   }
+  ],
+  "actions": {
+   "race": [],
+   "class": [
+    {
+     "id": "55399",
+     "name": "Unarmed Strike",
+     "attackTypeRange": 1,
+     "range": {
+      "range": null,
+      "longRange": null,
+      "aoeType": null,
+      "aoeSize": null,
+      "hasAoeSpecialDescription": false,
+      "minimumRange": null
+     },
+     "activation": {
+      "activationType": 3
+     }
+    },
+    {
+     "id": "12886678",
+     "name": "Unarmed Strike (Dex.)",
+     "attackTypeRange": 1,
+     "range": {
+      "range": null,
+      "longRange": null,
+      "aoeType": null,
+      "aoeSize": null,
+      "hasAoeSpecialDescription": false,
+      "minimumRange": null
+     },
+     "activation": {
+      "activationType": 3
+     }
+    },
+    {
+     "id": "1024",
+     "name": "Ki Points",
+     "attackTypeRange": null,
+     "range": {
+      "range": null,
+      "longRange": null,
+      "aoeType": null,
+      "aoeSize": null,
+      "hasAoeSpecialDescription": false,
+      "minimumRange": null
+     },
+     "activation": {
+      "activationType": 8
+     }
+    },
+    {
+     "id": "74185",
+     "name": "Flurry of Blows",
+     "attackTypeRange": 1,
+     "range": {
+      "range": null,
+      "longRange": null,
+      "aoeType": null,
+      "aoeSize": null,
+      "hasAoeSpecialDescription": false,
+      "minimumRange": null
+     },
+     "activation": {
+      "activationType": 3
+     }
+    },
+    {
+     "id": "74188",
+     "name": "Patient Defense",
+     "attackTypeRange": null,
+     "range": {
+      "range": null,
+      "longRange": null,
+      "aoeType": null,
+      "aoeSize": null,
+      "hasAoeSpecialDescription": false,
+      "minimumRange": null
+     },
+     "activation": {
+      "activationType": 3
+     }
+    },
+    {
+     "id": "74189",
+     "name": "Step of the Wind",
+     "attackTypeRange": null,
+     "range": {
+      "range": null,
+      "longRange": null,
+      "aoeType": null,
+      "aoeSize": null,
+      "hasAoeSpecialDescription": false,
+      "minimumRange": null
+     },
+     "activation": {
+      "activationType": 3
+     }
+    },
+    {
+     "id": "53365",
+     "name": "Deflect Missiles",
+     "attackTypeRange": null,
+     "range": {
+      "range": null,
+      "longRange": null,
+      "aoeType": null,
+      "aoeSize": null,
+      "hasAoeSpecialDescription": false,
+      "minimumRange": null
+     },
+     "activation": {
+      "activationType": 4
+     }
+    },
+    {
+     "id": "53609",
+     "name": "Deflect Missiles Attack",
+     "attackTypeRange": 2,
+     "range": {
+      "range": 20,
+      "longRange": 60,
+      "aoeType": null,
+      "aoeSize": null,
+      "hasAoeSpecialDescription": false,
+      "minimumRange": null
+     },
+     "activation": {
+      "activationType": 4
+     }
+    },
+    {
+     "id": "53366",
+     "name": "Slow Fall",
+     "attackTypeRange": null,
+     "range": {
+      "range": null,
+      "longRange": null,
+      "aoeType": null,
+      "aoeSize": null,
+      "hasAoeSpecialDescription": false,
+      "minimumRange": null
+     },
+     "activation": {
+      "activationType": 4
+     }
+    },
+    {
+     "id": "53367",
+     "name": "Stunning Strike",
+     "attackTypeRange": null,
+     "range": {
+      "range": null,
+      "longRange": null,
+      "aoeType": null,
+      "aoeSize": null,
+      "hasAoeSpecialDescription": false,
+      "minimumRange": null
+     },
+     "activation": {
+      "activationType": 8
+     }
+    },
+    {
+     "id": "53375",
+     "name": "Open Hand Technique",
+     "attackTypeRange": null,
+     "range": {
+      "range": null,
+      "longRange": null,
+      "aoeType": null,
+      "aoeSize": null,
+      "hasAoeSpecialDescription": false,
+      "minimumRange": null
+     },
+     "activation": {
+      "activationType": 8
+     }
+    },
+    {
+     "id": "2437974",
+     "name": "Ki-Fueled Attack",
+     "attackTypeRange": null,
+     "range": {
+      "range": null,
+      "longRange": null,
+      "aoeType": null,
+      "aoeSize": null,
+      "hasAoeSpecialDescription": false,
+      "minimumRange": null
+     },
+     "activation": {
+      "activationType": 8
+     }
+    },
+    {
+     "id": "2438001",
+     "name": "Quickened Healing",
+     "attackTypeRange": null,
+     "range": {
+      "range": null,
+      "longRange": null,
+      "aoeType": null,
+      "aoeSize": null,
+      "hasAoeSpecialDescription": false,
+      "minimumRange": null
+     },
+     "activation": {
+      "activationType": 1
+     }
+    },
+    {
+     "id": "2438003",
+     "name": "Focused Aim",
+     "attackTypeRange": null,
+     "range": {
+      "range": null,
+      "longRange": null,
+      "aoeType": null,
+      "aoeSize": null,
+      "hasAoeSpecialDescription": false,
+      "minimumRange": null
+     },
+     "activation": {
+      "activationType": 8
+     }
+    }
+   ],
+   "background": [],
+   "item": [],
+   "feat": []
+  },
+  "classSpells": [],
+  "spells": {}
+ }
+}
