@@ -2,13 +2,14 @@
 // All maths is in ddb.js; this file only does network and Firebase calls.
 import * as store from './store.js';
 import { ddbProxyUrl } from './config.js';
+import { charDataPath } from './paths.js';
 import { parseCharacterId, summarize, syncUpdates, overrideUpdates } from './ddb.js';
 
 export const ddbEnabled = () => Boolean(ddbProxyUrl);
 
 const PRIVATE = "Can't read this character. On D&D Beyond, set the character's privacy to Public in its Character Settings.";
 const UNREACHABLE = "Couldn't reach D&D Beyond. Try again in a minute.";
-const charPath = (cid, charId) => `campaigns/${cid}/characters/${charId}`;
+const charPath = charDataPath;
 
 // Returns { ok: true, warning? } or { ok: false, error }.
 export async function syncCharacter(cid, charId, linkOrId) {
