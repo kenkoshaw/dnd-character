@@ -50,11 +50,15 @@ export function fallbackRoomId(list, legacyActiveId) {
   return list.find(r => r.unlocked)?.id ?? null;
 }
 
-// Can this role put a character on this square? Players: open room, revealed square.
-export function canMoveHere({ isDm, unlocked, revealed, key }) {
+// Can this role put a character on this square? Everyone: on the map
+// (inMap). Players: open room, revealed square, and no wall in the way
+// (pathBlocked: the character is in this room and can't walk there).
+export function canMoveHere({ isDm, unlocked, revealed, key, inMap = true, pathBlocked = false }) {
+  if (!inMap) return { ok: false, reason: 'That spot is off the map' };
   if (isDm) return { ok: true };
   if (!unlocked) return { ok: false, reason: 'That room was just locked' };
   if (!revealed.has(key)) return { ok: false, reason: 'That square is hidden' };
+  if (pathBlocked) return { ok: false, reason: 'A wall is in the way' };
   return { ok: true };
 }
 

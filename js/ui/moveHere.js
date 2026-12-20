@@ -1,6 +1,7 @@
 import { cellOf, cellKey, cellRect } from '../geometry.js';
-import { ctx, toast } from '../campaign.js';
-import { canMoveHere } from '../rooms.js';
+import { ctx, toast, fallbackRoom } from '../campaign.js';
+import { canMoveHere, roomOf } from '../rooms.js';
+import { insideMap, cellInMap, reachable } from '../walls.js';
 import { moveCharacter } from '../moves.js';
 import { esc } from './esc.js';
 
@@ -39,9 +40,21 @@ export function bindMoveHere(viewport, rail) {
     const r = cellRect(c.col, c.row, ctx.grid);
     const spot = { x: r.x + r.w / 2, y: r.y + r.h / 2 }; // centre of the clicked square
     const room = ctx.viewMapId;
+    const { w: mapW, h: mapH } = ctx.mapSize;
+    const inMap = insideMap(spot.x, spot.y, ctx.grid, mapW, mapH);
+    // Players already in this room can't be moved through a wall (squares
+    // count as open here: only walls and the map edge matter, whatever the fog).
+    const wallInWay = () => {
+      const me = ctx.characters[ctx.role.charId];
+      const from = me?.positions?.[room];
+      if (isDm || !inMap || !ctx.walls.size || !from || roomOf(me, fallbackRoom()) !== room) return false;
+      return !reachable(cellOf(from.x, from.y, ctx.grid), c, {
+        walls: ctx.walls, inMap: (col, row) => cellInMap(col, row, ctx.grid, mapW, mapH),
+      });
+    };
     const check = () => canMoveHere({
       isDm, unlocked: Boolean(ctx.rooms.find(x => x.id === room)?.unlocked),
-      revealed: ctx.revealed, key: cellKey(c.col, c.row),
+      revealed: ctx.revealed, key: cellKey(c.col, c.row), inMap, pathBlocked: wallInWay(),
     });
     const first = check();
 
