@@ -58,6 +58,7 @@ button { cursor: pointer; }
 .popover .help b, .modal .help b { color: #ddd; }
 
 .fog-brush { position: absolute; background: rgba(255, 214, 60, .25); border: 2px solid rgba(255, 214, 60, .7); border-radius: 2px; pointer-events: none; z-index: 12; }
+.fog-brush.reveal { background: rgba(80, 200, 120, .25); border-color: rgba(80, 200, 120, .75); }
 
 .crop-stage { display: flex; justify-content: center; margin: 8px 0; }
 .crop-stage canvas { touch-action: none; cursor: grab; border-radius: 6px; }
