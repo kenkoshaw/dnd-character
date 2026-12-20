@@ -89,3 +89,4 @@ button { cursor: pointer; }
 .card-stats { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 13px; }
 .card-stats dt { color: #aaa; }
 .card-attacks { margin: 2px 0 6px; padding-left: 16px; font-size: 12px; }
+.popover .card-attacks button { padding: 1px 6px; margin: 1px 0; font-size: 12px; text-align: left; }
