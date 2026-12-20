@@ -1,0 +1,197 @@
+// Placeholder sounds, synthesised with the Web Audio API (no sound files).
+// Safe to import anywhere: nothing here touches the DOM or audio until a
+// sound is played, and every entry point swallows audio errors.
+
+const KEY = 'vtt_sound'; // localStorage: 'off' = muted, anything else = on
+
+let ac = null;          // the one shared AudioContext
+let master = null;
+let noiseBuf = null;
+let unavailable = false;
+let memMuted = false;   // fallback when localStorage is missing
+
+export function isMuted() {
+  try { return localStorage.getItem(KEY) === 'off'; } catch { return memMuted; }
+}
+
+export function setMuted(muted) {
+  memMuted = Boolean(muted);
+  try { localStorage.setItem(KEY, muted ? 'off' : 'on'); } catch { /* no storage: memory only */ }
+}
+
+function ctx() {
+  if (ac || unavailable) return ac;
+  try {
+    const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
+    if (!AC) { unavailable = true; return null; }
+    ac = new AC();
+    master = ac.createGain();
+    master.gain.value = 0.5;
+    master.connect(ac.destination);
+  } catch {
+    unavailable = true;
+    ac = null;
+  }
+  return ac;
+}
+
+// Browsers only allow audio after a user gesture: create and resume on the
+// first pointer press.
+function unlock() {
+  try {
+    const c = ctx();
+    if (c && c.state === 'suspended') c.resume().catch(() => {});
+  } catch { /* ignore */ }
+}
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('pointerdown', unlock, { capture: true, once: true, passive: true });
+}
+
+function noise(c) {
+  if (!noiseBuf) {
+    noiseBuf = c.createBuffer(1, Math.floor(c.sampleRate * 1.6), c.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  return noiseBuf;
+}
+
+// Gain envelope: silent -> peak over `att`, then exponential fade to silence
+// at `dur`. Returns the gain node (already wired to master).
+function env(c, t, dur, vol, att) {
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(Math.max(vol, 0.0002), t + Math.min(att, dur * 0.8));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  g.connect(master);
+  return g;
+}
+
+// Oscillator with a pitch sweep f0 -> f1 and an optional low-pass.
+function tone(c, t, { type = 'sine', f0, f1 = f0, dur = 0.2, vol = 0.3, att = 0.004, lp = 0, at = 0 }) {
+  const s = t + at;
+  const o = c.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(f0, s);
+  if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, s + dur);
+  const g = env(c, s, dur, vol, att);
+  if (lp) {
+    const f = c.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = lp;
+    o.connect(f); f.connect(g);
+  } else o.connect(g);
+  o.start(s);
+  o.stop(s + dur + 0.03);
+}
+
+// Filtered noise burst with a cutoff sweep f0 -> f1.
+function hiss(c, t, { kind = 'bandpass', f0, f1 = f0, q = 1, dur = 0.2, vol = 0.3, att = 0.004, at = 0 }) {
+  const s = t + at;
+  const src = c.createBufferSource();
+  src.buffer = noise(c);
+  src.loop = true;
+  const f = c.createBiquadFilter();
+  f.type = kind;
+  f.Q.value = q;
+  f.frequency.setValueAtTime(f0, s);
+  if (f1 !== f0) f.frequency.exponentialRampToValueAtTime(f1, s + dur);
+  const g = env(c, s, dur, vol, att);
+  src.connect(f); f.connect(g);
+  src.start(s, Math.random() * 0.5);
+  src.stop(s + dur + 0.03);
+}
+
+const SOUNDS = {
+  // bowstring: a quick falling pluck plus a tiny click
+  twang: (c, t) => {
+    tone(c, t, { type: 'triangle', f0: 520, f1: 330, dur: 0.4, vol: 0.45, att: 0.003 });
+    tone(c, t, { type: 'sawtooth', f0: 260, f1: 165, dur: 0.3, vol: 0.12, lp: 900 });
+    hiss(c, t, { f0: 2800, q: 3, dur: 0.04, vol: 0.25 });
+  },
+  // crossbow release: low thump
+  thunk: (c, t) => {
+    tone(c, t, { f0: 150, f1: 45, dur: 0.18, vol: 0.7 });
+    hiss(c, t, { kind: 'lowpass', f0: 500, dur: 0.07, vol: 0.35 });
+  },
+  // something big passing: noise swell that sweeps up then settles
+  whoosh: (c, t) => hiss(c, t, { f0: 250, f1: 1800, q: 0.8, dur: 0.55, vol: 0.5, att: 0.2 }),
+  // roaring flame with a few crackles
+  fire: (c, t) => {
+    hiss(c, t, { kind: 'lowpass', f0: 3000, f1: 500, dur: 0.75, vol: 0.45, att: 0.04 });
+    tone(c, t, { type: 'sawtooth', f0: 80, f1: 55, dur: 0.6, vol: 0.25, lp: 300 });
+    for (const at of [0.1, 0.25, 0.4]) hiss(c, t, { kind: 'highpass', f0: 4000, dur: 0.03, vol: 0.25, at });
+  },
+  // electric zap: fast falling buzz
+  zap: (c, t) => {
+    tone(c, t, { type: 'sawtooth', f0: 2400, f1: 90, dur: 0.22, vol: 0.35 });
+    tone(c, t, { type: 'square', f0: 1200, f1: 60, dur: 0.15, vol: 0.12 });
+    hiss(c, t, { kind: 'highpass', f0: 3000, dur: 0.12, vol: 0.3 });
+  },
+  // crack then long low rumble
+  thunder: (c, t) => {
+    hiss(c, t, { f0: 1500, dur: 0.08, vol: 0.5 });
+    hiss(c, t, { kind: 'lowpass', f0: 400, f1: 90, dur: 1.5, vol: 0.9, att: 0.05 });
+    tone(c, t, { f0: 55, f1: 35, dur: 1.1, vol: 0.5 });
+  },
+  // glassy pings and a hiss of frost
+  ice: (c, t) => {
+    [2600, 3400, 4200].forEach((f0, i) => tone(c, t, { f0, dur: 0.35, vol: 0.16, at: i * 0.05 }));
+    hiss(c, t, { kind: 'highpass', f0: 7000, dur: 0.12, vol: 0.15 });
+  },
+  // wet slap with two bubbles
+  splash: (c, t) => {
+    hiss(c, t, { f0: 1400, f1: 500, q: 0.7, dur: 0.45, vol: 0.5, att: 0.02 });
+    tone(c, t, { f0: 500, f1: 1100, dur: 0.08, vol: 0.18, at: 0.08 });
+    tone(c, t, { f0: 380, f1: 900, dur: 0.08, vol: 0.18, at: 0.17 });
+  },
+  // rising sparkle arpeggio
+  magic: (c, t) => {
+    [660, 880, 1320, 1760].forEach((f0, i) => tone(c, t, { f0, dur: 0.3, vol: 0.18, at: i * 0.07 }));
+    tone(c, t, { type: 'triangle', f0: 1760, f1: 2200, dur: 0.5, vol: 0.08 });
+  },
+  // blade through air: short sharp high sweep
+  swish: (c, t) => hiss(c, t, { f0: 2200, f1: 6500, q: 2.5, dur: 0.16, vol: 0.5, att: 0.02 }),
+  // fist: deep thud plus a smack
+  punch: (c, t) => {
+    tone(c, t, { f0: 170, f1: 45, dur: 0.16, vol: 0.8 });
+    hiss(c, t, { kind: 'lowpass', f0: 1000, dur: 0.09, vol: 0.5 });
+  },
+  // three fast scrapes
+  claw: (c, t) => {
+    for (let i = 0; i < 3; i++) hiss(c, t, { kind: 'highpass', f0: 5000, f1: 3000, dur: 0.07, vol: 0.35, at: i * 0.075 });
+  },
+  // three different "ouch" thuds
+  hit1: (c, t) => {
+    hiss(c, t, { kind: 'lowpass', f0: 1800, f1: 600, dur: 0.12, vol: 0.6 });
+    tone(c, t, { f0: 220, f1: 90, dur: 0.12, vol: 0.5 });
+  },
+  hit2: (c, t) => {
+    tone(c, t, { type: 'square', f0: 130, f1: 55, dur: 0.12, vol: 0.25, lp: 700 });
+    hiss(c, t, { f0: 900, q: 1.5, dur: 0.09, vol: 0.45 });
+  },
+  hit3: (c, t) => {
+    tone(c, t, { type: 'sawtooth', f0: 300, f1: 80, dur: 0.16, vol: 0.22, lp: 1500 });
+    hiss(c, t, { kind: 'highpass', f0: 2500, dur: 0.06, vol: 0.35 });
+    tone(c, t, { f0: 90, f1: 40, dur: 0.2, vol: 0.5 });
+  },
+};
+
+export const SOUND_IDS = Object.freeze(Object.keys(SOUNDS));
+export const HIT_SOUND_IDS = Object.freeze(['hit1', 'hit2', 'hit3']);
+
+export function playSound(id) {
+  try {
+    const make = SOUNDS[id];
+    if (!make || isMuted()) return;
+    const c = ctx();
+    if (!c) return;
+    if (c.state === 'suspended') c.resume().catch(() => {});
+    if (c.state !== 'running') return; // no user gesture yet: stay silent, don't queue
+    make(c, c.currentTime + 0.005);
+  } catch { /* audio must never break play */ }
+}
+
+export function playHitSound() {
+  playSound(HIT_SOUND_IDS[Math.floor(Math.random() * HIT_SOUND_IDS.length)]);
+}
