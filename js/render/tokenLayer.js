@@ -3,6 +3,8 @@ import * as store from '../store.js';
 import { sessionId } from '../session.js';
 import { ctx } from '../campaign.js';
 import { esc } from '../ui/esc.js';
+import { ringSvg } from '../hpRing.js';
+import { effective } from '../ddb.js';
 
 const THROTTLE_MS = 100;
 
@@ -38,11 +40,14 @@ export function createTokenLayer(worldEl) {
       const pos = ch.positions?.[ctx.activeMapId];
       if (!pos) { maybeSpawn(id, ch); continue; }
       const el = document.createElement('div');
-      el.className = 'token';
+      // Linked to D&D Beyond: round health bar + walk/jump in the tooltip (spec §5–6).
+      const linked = Boolean(ch.ddb?.hp);
+      const eff = linked ? effective(ch.ddb) : null;
+      el.className = linked ? 'token linked' : 'token';
       el.dataset.charId = id;
       el.style.cssText = `width:${size}px;height:${size}px;left:${pos.x - size / 2}px;top:${pos.y - size / 2}px`;
-      el.innerHTML = `<img src="${ch.imageB64}" draggable="false">`;
-      el.addEventListener('mouseenter', e => showTip(e, esc(ch.name)));
+      el.innerHTML = `<img src="${ch.imageB64}" draggable="false">${linked ? ringSvg(eff.hpCur, eff.hpMax, ch.ringColor) : ''}`;
+      el.addEventListener('mouseenter', e => showTip(e, linked ? esc(characterTip(ch.name, eff)) : esc(ch.name)));
       el.addEventListener('mouseleave', hideTip);
       charsEl.appendChild(el);
     }
@@ -180,4 +185,10 @@ export function createTokenLayer(worldEl) {
   }
 
   return { renderCharacters, renderMonsters, dragHandler, monstersEl, charsEl, showTip, hideTip };
+}
+
+// "Seth · 38/38 HP (+5 temp) · walk 35 ft · jump 8 ft / 2 ft" (caller escapes it).
+function characterTip(name, eff) {
+  const temp = eff.hpTemp ? ` (+${eff.hpTemp} temp)` : '';
+  return `${name} · ${eff.hpCur}/${eff.hpMax} HP${temp} · walk ${eff.walk} ft · jump ${eff.jumpLong} ft / ${eff.jumpHigh} ft`;
 }
