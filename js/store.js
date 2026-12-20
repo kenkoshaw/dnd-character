@@ -6,7 +6,14 @@ import {
 
 let db;
 
-export function init(config) { if (!db) db = getDatabase(initializeApp(config)); }
+// emulator: local test mode (see docs/local-testing.md) — a demo project on
+// the Firebase emulators, never the live database.
+export function init(config, { emulator = false } = {}) {
+  if (db) return;
+  db = getDatabase(initializeApp(emulator
+    ? { ...config, projectId: 'demo-dnd', databaseURL: 'http://127.0.0.1:9000?ns=demo-dnd-default-rtdb' }
+    : config));
+}
 
 // Subscribe; returns unsubscribe. cb receives plain value (null if absent).
 export function sub(path, cb) {
