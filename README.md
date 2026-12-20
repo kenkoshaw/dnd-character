@@ -22,6 +22,11 @@ HP tracking, live token movement with distance rulers.
   a third click adjusts) → OK → fine-tune → set start tile. New maps start
   fully revealed with the grid hidden — press to paint fog on, Ctrl+press
   (⌘ on Mac) to reveal, and toggle the grid as you like. Doors, monsters, and HP tracking live in the left rail.
+- Rooms: each map is a room, shown as a tab along the top. The DM adds rooms
+  with **＋** (one picture can be cropped into several), and unlocks a tab when
+  the party gets there; players only see unlocked tabs. Right-click or
+  Ctrl+click (⌘ on Mac) a revealed square → **Move here** moves your character,
+  even into another room. Ctrl/⌘+Z undoes your own last move.
 - Players: drag your token (only within revealed squares — the label shows
   distance in feet, 5 ft per square including diagonals, and turns red past your walk speed). The 📏 button toggles
   rulers for yourself.
@@ -35,7 +40,7 @@ HP tracking, live token movement with distance rulers.
 ## Notes and known behaviors
 
 - **Honest security note:** role enforcement is client-side. Anyone with the
-  link and dev-tools knowledge could peek under the fog. Play with people you
+  link and dev-tools knowledge could peek under the fog or into locked rooms. Play with people you
   trust; don't reuse the site password anywhere else. The password is only
   enforced server-side for campaign creation.
 - **Shared roles:** roles aren't locked — coordinate over voice so two people
