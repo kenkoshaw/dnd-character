@@ -1,20 +1,28 @@
 // All Firebase access lives here. Everything else imports store, never firebase.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {
-  getDatabase, ref, onValue, set, update, remove, get, onDisconnect,
+  getDatabase, ref, onValue, set, update, remove, get, onDisconnect, query, orderByChild, equalTo,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 import { onChildAdded, push } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+import {
+  getAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword,
+  createUserWithEmailAndPassword, sendPasswordResetEmail, signOut as fbSignOut, updateProfile,
+} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 
 let db;
+let auth;
 let serverOffset = 0; // server clock minus this browser's clock, ms
 
 // emulator: local test mode (see docs/local-testing.md) — a demo project on
 // the Firebase emulators, never the live database.
 export function init(config, { emulator = false } = {}) {
   if (db) return;
-  db = getDatabase(initializeApp(emulator
+  const app = initializeApp(emulator
     ? { ...config, projectId: 'demo-dnd', databaseURL: 'http://127.0.0.1:9000?ns=demo-dnd-default-rtdb' }
-    : config));
+    : config);
+  db = getDatabase(app);
+  auth = getAuth(app);
+  if (emulator) connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
   onValue(ref(db, '.info/serverTimeOffset'), snap => { serverOffset = Number(snap.val()) || 0; });
 }
 
@@ -41,6 +49,14 @@ export const write = (path, val) => set(ref(db, path), val);
 export const patch = (path, obj) => update(ref(db, path), obj);
 export const del = (path) => remove(ref(db, path));
 export const readOnce = async (path) => (await get(ref(db, path))).val();
+// One atomic update of several paths, relative to the database root.
+export const multi = (updates) => update(ref(db), updates);
+
+// Subscribe to the children of `path` whose `child` equals `value`
+// (needs ".indexOn" in the rules). Returns unsubscribe.
+export function subWhere(path, child, value, cb) {
+  return onValue(query(ref(db, path), orderByChild(child), equalTo(value)), snap => cb(snap.val()));
+}
 
 // Arm presence cleanup for an arbitrary path (e.g. in-flight drag streams):
 // if this tab dies, the server deletes the node.
@@ -63,3 +79,24 @@ export function pushExpiring(path, val, ttlMs) {
   setTimeout(() => { remove(r).catch(() => {}); gone.cancel().catch(() => {}); }, ttlMs);
   return set(r, val);
 }
+
+// ---- accounts (Firebase Auth, email and password) ----
+
+// cb(user | null) now and on every sign-in or sign-out. user: {uid, name, email}.
+export function onAuth(cb) {
+  return onAuthStateChanged(auth, u => cb(u ? { uid: u.uid, name: u.displayName || '', email: u.email || '' } : null));
+}
+
+export const uid = () => auth.currentUser?.uid ?? null;
+
+export const signIn = (email, password) => signInWithEmailAndPassword(auth, email, password);
+
+// New account with a display name, plus its profile at users/<uid>.
+export async function signUp(name, email, password) {
+  const { user } = await createUserWithEmailAndPassword(auth, email, password);
+  await updateProfile(user, { displayName: name }).catch(() => {}); // the profile below also has it
+  await write(`users/${user.uid}`, { name, createdAt: Date.now() });
+}
+
+export const resetPassword = email => sendPasswordResetEmail(auth, email);
+export const signOut = () => fbSignOut(auth);
