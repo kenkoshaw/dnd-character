@@ -65,8 +65,9 @@ export function runSetup(rail) {
   function share() {
     rail.showPopover(p => {
       p.innerHTML = `<h3>Invite your players</h3>
-        <p class="help">Anyone with this link can join as a character or the DM.
-        It's the same link every session — everything is saved automatically.</p>
+        <p class="help">Players sign in, open this link (or paste it into <b>Join a
+        campaign</b> in their lobby) and bring one of their characters. It's the
+        same link every session — everything is saved automatically.</p>
         <input id="suLink" readonly>
         <button class="primary" id="suCopy">Copy link</button>
         <button id="suClose">Start playing</button>`;
