@@ -1,55 +1,136 @@
 import * as store from '../store.js';
-import { cropCircle } from './cropper.js';
 import { esc } from './esc.js';
 import { ctx } from '../campaign.js';
 import { tokenImage } from '../ddb.js';
+import { roleChoices, joinOptions, unownedIds } from '../accounts.js';
+import { createCampaignResolver, joinCampaign, claimCharacter } from '../accountOps.js';
 
 // onRole({ kind: 'dm' }) or onRole({ kind: 'char', charId })
-// Roles are freely selectable — no claims or locks. A role only scopes what
-// actions this browser can take; two tabs picking the same character is fine.
+// The campaign's owner may be the Dungeon Master; everyone plays their own
+// characters on this board. Without one, the Join part lists the user's
+// characters (free ones can join) and, for campaigns made before accounts,
+// "This is mine" on characters nobody has claimed yet.
 export function showRolePopup(root, cid, onRole) {
   root.querySelector('.modal-backdrop')?.remove(); // never stack two popups
   const wrap = document.createElement('div');
   wrap.className = 'modal-backdrop';
-  wrap.innerHTML = `<div class="modal">
-    <h2>Choose your role</h2>
-    <div id="roleList"></div>
-    <h2 style="margin-top:16px">New character</h2>
-    <label for="ncName">Character name</label>
-    <input id="ncName">
-    <label for="ncSpeed">Walk speed (ft)</label>
-    <input id="ncSpeed" type="number" min="0" step="5" placeholder="30">
-    <label for="ncImg">Token image</label>
-    <input id="ncImg" type="file" accept="image/*">
-    <button class="primary" id="ncCreate">Create &amp; play</button>
-    <p class="err" id="roleErr"></p>
-  </div>`;
+  wrap.innerHTML = `<div class="modal"><div id="roleBody"><p class="help">Loading…</p></div>
+    <p class="err" id="roleErr"></p></div>`;
   root.appendChild(wrap);
   const err = wrap.querySelector('#roleErr');
 
-  let chars = {};
+  let mine = null; // all my characters, wherever they are
+  let names = null; // campaign id → name, for my characters held by another campaign
+  const resolve = createCampaignResolver();
   const unsubs = [
-    store.sub(`campaigns/${cid}/characters`, v => { chars = v || {}; renderList(); }),
+    store.subWhere('characters', 'owner', ctx.uid, v => { mine = v || {}; resolveAll(); }),
   ];
   ctx.unsubs?.push(...unsubs); // popup subs die with the campaign if never closed
+  ctx.refreshRolePopup = render; // characters or meta changed (campaign.js)
 
-  function renderList() {
-    const list = wrap.querySelector('#roleList');
-    list.innerHTML = '';
-    list.appendChild(row('👑', 'Dungeon Master', () => choose({ kind: 'dm' })));
-    for (const [id, ch] of Object.entries(chars)) {
-      if (ch.hidden) continue; // DM re-activates hidden characters via Settings
-      const label = esc(ch.name) + (ch.speed ? ` · ${ch.speed} ft` : '');
-      list.appendChild(row(tokenImage(ch), label, () => choose({ kind: 'char', charId: id })));
+  // Which of my characters another campaign still holds (dangling ones are
+  // cleared by the resolver and count as free).
+  async function resolveAll() {
+    const away = Object.entries(mine).filter(([id, ch]) => ch.campaign && !ctx.board?.[id]);
+    const found = await Promise.all(away.map(async ([id, ch]) => [ch.campaign, await resolve(id, ch)]));
+    names = Object.fromEntries(found.filter(([, name]) => name !== null));
+    render();
+  }
+
+  let shown = null;
+  function render() {
+    if (!wrap.isConnected || names === null || !ctx.board) return; // not all known yet
+    const isOwner = ctx.meta?.owner === ctx.uid;
+    const { roles, hidden } = roleChoices({ uid: ctx.uid, isOwner, characters: ctx.characters });
+    const options = joinOptions(mine, cid, Object.keys(ctx.board), names);
+    const unowned = unownedIds(ctx.characters).filter(id => !ctx.characters[id].hidden);
+    // Redraw only when something shown changed (tokens move many times a second).
+    const state = JSON.stringify([isOwner, roles.map(r => r.charId), hidden.map(r => r.charId),
+      options.map(o => [o.id, o.free, o.campaignName, o.ch.name]), unowned,
+      unowned.map(id => ctx.characters[id].name), roles.map(r => r.ch?.name)]);
+    if (state === shown) return;
+    shown = state;
+
+    const body = wrap.querySelector('#roleBody');
+    body.innerHTML = '';
+    if (roles.length || hidden.length) {
+      body.appendChild(heading('Choose your role'));
+      for (const r of roles) {
+        body.appendChild(r.kind === 'dm'
+          ? row('👑', 'Dungeon Master', () => choose({ kind: 'dm' }))
+          : row(tokenImage(r.ch), charLabel(r.ch), () => choose({ kind: 'char', charId: r.charId })));
+      }
+      for (const r of hidden) body.appendChild(row(tokenImage(r.ch), charLabel(r.ch), null, 'Hidden by the Dungeon Master'));
+    }
+
+    body.appendChild(heading(roles.length ? 'Bring another character' : 'Join this campaign'));
+    if (!options.length) body.appendChild(help('You have no other characters yet.'));
+    for (const o of options) {
+      body.appendChild(o.free
+        ? row(tokenImage(o.ch), charLabel(o.ch), () => join(o.id))
+        : row(tokenImage(o.ch), charLabel(o.ch), null, `In ${o.campaignName}: leave it first`));
+    }
+    const buttons = document.createElement('div');
+    buttons.innerHTML = '<button id="rpCreate">Create a character</button> <button id="rpLobby">⌂ Lobby</button>';
+    buttons.querySelector('#rpCreate').onclick = () => { location.hash = '#/'; };
+    buttons.querySelector('#rpLobby').onclick = () => { location.hash = '#/'; };
+    body.appendChild(buttons);
+
+    if (unowned.length) {
+      body.appendChild(heading('Characters from before accounts'));
+      body.appendChild(help('Is one of these yours? Claim it with <b>This is mine</b> to keep it in your account.'));
+      for (const id of unowned) {
+        const ch = ctx.characters[id];
+        const div = row(tokenImage(ch), charLabel(ch), null);
+        div.className = 'role-row';
+        const claim = document.createElement('button');
+        claim.textContent = 'This is mine';
+        claim.onclick = async () => {
+          claim.disabled = true;
+          try {
+            await claimCharacter(cid, id);
+            choose({ kind: 'char', charId: id });
+          } catch (e) { err.textContent = e.message; claim.disabled = false; }
+        };
+        div.appendChild(claim);
+        body.appendChild(div);
+      }
     }
   }
 
-  function row(img, label, onClick) {
+  async function join(charId) {
+    err.textContent = '';
+    try {
+      await joinCampaign(charId, cid);
+      choose({ kind: 'char', charId });
+    } catch (e) {
+      err.textContent = /permission/i.test(e.message)
+        ? "Couldn't join: that character is in another campaign. Leave it there first."
+        : e.message;
+    }
+  }
+
+  const charLabel = ch => esc(ch.name) + (ch.speed ? ` · ${ch.speed} ft` : '');
+  function heading(text) {
+    const h = document.createElement('h2');
+    h.textContent = text;
+    h.style.marginTop = '12px';
+    return h;
+  }
+  function help(html) {
+    const p = document.createElement('p');
+    p.className = 'help';
+    p.innerHTML = html;
+    return p;
+  }
+
+  // onClick null = a disabled row; why says why.
+  function row(img, label, onClick, why = '') {
     const div = document.createElement('div');
-    div.className = 'role-row free';
-    div.innerHTML = (img && /^(data:|https:)/.test(img) ? `<img src="${esc(img)}">` : `<span>${img}</span>`)
-      + `<span>${label}</span>`;
-    div.onclick = onClick;
+    div.className = `role-row ${onClick ? 'free' : 'taken'}`;
+    div.innerHTML = (img && /^(data:|https:)/.test(img) ? `<img src="${esc(img)}">` : `<span>${img || ''}</span>`)
+      + `<span>${label}${why ? `<small>${esc(why)}</small>` : ''}</span>`;
+    if (onClick) div.onclick = onClick;
     return div;
   }
 
@@ -58,21 +139,9 @@ export function showRolePopup(root, cid, onRole) {
     onRole(role);
   }
 
-  wrap.querySelector('#ncCreate').onclick = async () => {
-    err.textContent = '';
-    const name = wrap.querySelector('#ncName').value.trim();
-    const speedRaw = Number(wrap.querySelector('#ncSpeed').value);
-    const speed = Number.isFinite(speedRaw) && speedRaw > 0 ? speedRaw : 30; // blank → 5e default
-    const file = wrap.querySelector('#ncImg').files[0];
-    if (!name || !file) { err.textContent = 'Name and image required.'; return; }
-    try {
-      const b64 = await cropCircle(file);
-      if (!b64) return; // crop cancelled
-      const charId = crypto.randomUUID().replaceAll('-', '');
-      await store.write(`campaigns/${cid}/characters/${charId}`, { name, speed, imageB64: b64 });
-      choose({ kind: 'char', charId });
-    } catch (e) { err.textContent = e.message; }
-  };
-
-  function close() { unsubs.forEach(u => u()); wrap.remove(); }
+  function close() {
+    unsubs.forEach(u => u());
+    if (ctx.refreshRolePopup === render) ctx.refreshRolePopup = null;
+    wrap.remove();
+  }
 }

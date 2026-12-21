@@ -1,8 +1,29 @@
 # Pre-release manual checklist (two browser windows: DM + player)
 
-- [ ] Create campaign (wrong pw rejected, right pw works, no `pw` field left in DB)
+- [ ] Sign-in screen: create account (display name, email, password); wrong password,
+      email in use and short password show friendly messages; Forgot password sends the email
+- [ ] Email/Password sign-in switched off in Firebase → "Accounts aren't switched on yet"
+- [ ] Lobby: "Signed in as <name>", Sign out returns to the sign-in screen
+- [ ] New character: name + picture + speed; name + D&D Beyond link only (name and
+      portrait come from D&D Beyond); name only → letter placeholder picture
+- [ ] Edit (name, speed, picture, D&D Beyond link/resync/unlink) and Delete (confirm) in the lobby
+- [ ] Create campaign in the lobby → opens it and runs the guided setup (owner only)
 - [ ] New campaign runs guided setup: upload → crop → calibrate → fog → share link (copy works)
-- [ ] Pick DM / pick character / create character — same role selectable from two tabs
+- [ ] Invite link opened while signed out → sign in → lands in that campaign
+- [ ] Join by pasting the link or the bare code in the lobby
+- [ ] Join dialog: free characters join (token spawns on the start tile); a character in
+      another campaign is greyed with "In <name>: leave it first"
+- [ ] Lobby shows "In <campaign>" with Open and Leave; Leave frees it; it can join another
+- [ ] Only the owner sees "Dungeon Master" in the role picker; ⏏ shows for the owner, or a player with two characters here
+- [ ] DM ⚙ roster: Remove from campaign → player back to the Join dialog, character still in
+      their lobby as Free; hide/unhide and ↻ still work
+- [ ] DM edits to a member (↻ resync) land; a second player can't move someone else's token
+- [ ] ⌂ Lobby leaves the board (no rail, tooltips or banner left behind)
+- [ ] Delete campaign from the lobby (type the name) → gone from the lobby; its
+      members' characters show Free
+- [ ] Old campaign (made before accounts): banner "Claim as Dungeon Master" → you become DM;
+      "This is mine" on an old character moves it into your account, same token
+- [ ] Pick DM / pick your character — same role selectable from two tabs
 - [ ] Role popup background = fogged player view, never the bare map
 - [ ] Map upload → calibrate (two clicks) → grid matches the map's printed grid
 - [ ] Transparent-PNG map: transparent regions render white, not black
@@ -27,9 +48,9 @@
 - [ ] Monsters: add PNG with HP, spawn at view center, copy (stays in bounds),
       delete, resize ¼/1×1/2×2, fog culling for players, HP edit, "HP visible
       to players" toggle, library default max updates for future copies
-- [ ] DM hide/delete character → player bounced to role popup; roster labels
-- [ ] Delete campaign (typed name) → data gone; players sent to landing on
-      their next kick; refresh shows "Campaign not found"
+- [ ] DM hide/remove character → player bounced to role popup; roster labels
+- [ ] Delete campaign (typed name) → data gone; players sent to the lobby;
+      refresh shows "Campaign not found"
 - [ ] Reconnect banner on network loss; queued moves replay after
 - [ ] D&D Beyond: link by URL; panel shows walk/jump/HP/attacks; ring on the token in both windows
 - [ ] Take damage on D&D Beyond → Resync (player) or ↻ (DM roster) → ring shrinks anticlockwise

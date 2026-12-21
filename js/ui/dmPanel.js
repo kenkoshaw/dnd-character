@@ -2,6 +2,7 @@ import * as store from '../store.js';
 import { ctx, toast } from '../campaign.js';
 import { esc } from './esc.js';
 import { ddbEnabled, syncCharacter } from '../ddbSync.js';
+import { deleteCampaign } from '../accountOps.js';
 
 export function showDmPanel(rail) {
   rail.closeExclusive();
@@ -14,12 +15,14 @@ export function showDmPanel(rail) {
     const chars = (await store.readOnce(`campaigns/${ctx.cid}/characters`)) || {};
     const roster = document.createElement('div');
     roster.innerHTML = '<h3 style="margin-top:14px">Characters</h3>';
-    for (const [id, ch] of Object.entries(chars)) {
+    for (const [id, rec] of Object.entries(chars)) {
+      // Name and D&D Beyond data live on the character (merged into ctx).
+      const ch = { name: 'Unknown character', ...rec, ...ctx.characters[id] };
       const row = document.createElement('div');
       row.innerHTML = `<span>${esc(ch.name)}${ch.hidden ? ' (hidden)' : ''}</span>
         ${ch.ddb?.id && ddbEnabled() ? '<button data-a="sync" title="Resync from D&D Beyond">↻</button>' : ''}
         <button data-a="hide">${ch.hidden ? 'unhide' : 'hide'}</button>
-        <button data-a="del">delete</button>`;
+        <button data-a="del">Remove from campaign</button>`;
       row.querySelector('[data-a=sync]')?.addEventListener('click', async e => {
         e.target.disabled = true;
         const result = await syncCharacter(ctx.cid, id, ch.ddb.id);
@@ -34,9 +37,14 @@ export function showDmPanel(rail) {
         row.querySelector('span').innerHTML = `${esc(ch.name)}${ch.hidden ? ' (hidden)' : ''}`;
         row.querySelector('[data-a=hide]').textContent = ch.hidden ? 'unhide' : 'hide';
       };
+      // Removes the token; the character stays in its owner's account (a
+      // character made before accounts has nowhere else, so it is deleted).
       row.querySelector('[data-a=del]').onclick = () => {
-        if (confirm(`Permanently delete ${ch.name}?`))
+        if (confirm(ch.owner ? `Remove ${ch.name} from this campaign? The character stays with its player.`
+          : `Remove ${ch.name}? Nobody has claimed this character, so it is deleted.`)) {
           store.del(`campaigns/${ctx.cid}/characters/${id}`);
+          row.remove();
+        }
       };
       roster.appendChild(row);
     }
@@ -50,8 +58,8 @@ export function showDmPanel(rail) {
       const meta = await store.readOnce(`campaigns/${ctx.cid}/meta`);
       const typed = prompt(`This permanently deletes ALL campaign data from Firebase.\nType the campaign name to confirm: ${meta.name}`);
       if (typed === meta.name) {
-        await store.del(`campaigns/${ctx.cid}`);
-        location.hash = '';
+        await deleteCampaign(ctx.cid); // also its entry in my lobby
+        location.hash = '#/';
       }
     };
     p.appendChild(danger);

@@ -1,0 +1,12 @@
+{
+  "name": "dnd-vtt-rules-test",
+  "private": true,
+  "type": "module",
+  "description": "Security rules suite for database.rules.json, run against the Firebase emulators (docs/local-testing.md).",
+  "scripts": {
+    "test": "firebase emulators:exec --config ../../firebase.rules-test.json --project demo-rules \"node --test --test-force-exit rules.test.js\""
+  },
+  "devDependencies": {
+    "firebase": "10.12.2"
+  }
+}
