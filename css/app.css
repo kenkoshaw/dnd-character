@@ -117,3 +117,32 @@ button { cursor: pointer; }
 .card-stats dt { color: #aaa; }
 .card-attacks { margin: 2px 0 6px; padding-left: 16px; font-size: 12px; }
 .popover .card-attacks button { padding: 1px 6px; margin: 1px 0; font-size: 12px; text-align: left; }
+
+/* accounts: sign-in, lobby, claim banner */
+.auth form { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.auth-links a { color: #8ab4ff; font-size: 13px; }
+.lobby { height: 100%; overflow-y: auto; padding: 24px; max-width: 720px; margin: 0 auto; }
+.lobby-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.lobby-head h1 { font-size: 22px; flex: 1; }
+.lobby section { background: #1c1c24; border: 1px solid #3a3a44; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+.lobby h2 { font-size: 16px; margin-bottom: 10px; }
+.lobby button { padding: 6px 12px; border-radius: 6px; border: 0; background: #3a3a44; color: #ddd; }
+.lobby button.primary, .lobby-form button { background: #4a72b0; color: #fff; }
+.lobby input { padding: 8px; border-radius: 6px; border: 1px solid #444; background: #22222a; color: #eee; }
+.lobby label { display: block; font-size: 12px; margin: 10px 0 3px; color: #9aa; }
+.lobby details input { width: 100%; }
+.lobby details button { margin-top: 10px; }
+.lobby summary { cursor: pointer; color: #8ab4ff; margin-top: 8px; }
+.lobby-item { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 6px; border: 1px solid #3a3a44; margin-bottom: 6px; }
+.lobby-item img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+.lobby-main { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.lobby-where { font-size: 12px; color: #9aa; }
+.lobby-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.lobby-form { display: flex; gap: 8px; }
+.lobby-form input { flex: 1; }
+.lobby .modal button { margin: 4px 4px 0 0; }
+.role-row small { display: block; font-size: 11px; color: #d08a8a; }
+.role-row button { margin-left: auto; padding: 6px 10px; border-radius: 6px; border: 0; background: #4a72b0; color: #fff; }
+.modal button:not(.primary) { padding: 8px 12px; border-radius: 6px; border: 0; background: #3a3a44; color: #ddd; margin-top: 6px; }
+.claim-banner { position: fixed; top: 0; left: 0; right: 0; background: #4a72b0; color: #fff; text-align: center; padding: 6px; z-index: 150; font-size: 13px; }
+.claim-banner button { margin-left: 10px; padding: 4px 10px; border-radius: 6px; border: 0; background: #fff; color: #23406e; }
