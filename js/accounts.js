@@ -12,14 +12,15 @@
 export const BOARD_FIELDS = ['owner', 'room', 'positions', 'hidden', 'joinedAt'];
 
 // ctx.characters: one object per character on the board, board record plus
-// character doc, so every reader keeps working. A member whose doc hasn't
+// character doc, so every reader keeps working. Board fields win, so a doc
+// can't unhide or move a token. A member whose doc hasn't
 // loaded yet (or was deleted) is left out until it arrives.
 export function mergeCharacters(board, docs) {
   const out = {};
   for (const [id, rec] of Object.entries(board || {})) {
     if (!rec) continue;
     if (!rec.owner) { out[id] = rec; continue; }
-    if (docs[id]) out[id] = { ...rec, ...docs[id] };
+    if (docs[id]) out[id] = { ...docs[id], ...rec }; // the board's room, positions and hidden win
   }
   return out;
 }

@@ -63,6 +63,9 @@ export async function claimCharacter(cid, charId) {
 // "Claim as Dungeon Master" on a campaign made before accounts.
 export async function claimCampaign(cid, campaignName) {
   await store.multi(claimCampaignUpdate(store.uid(), await myName(), cid, campaignName));
+  // Made before the setup wizard existed: if it has rooms it is set up. A
+  // separate write, since the rules check ownership as it was before the claim.
+  if (await store.readOnce(`campaigns/${cid}/rooms`)) await store.write(`campaigns/${cid}/meta/setupDone`, true);
 }
 
 export async function createCampaign(name) {

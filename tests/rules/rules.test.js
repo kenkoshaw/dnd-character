@@ -119,11 +119,23 @@ describe('database.rules.json', { skip }, () => {
     await denied(anon.set('campaigns/c1/drags/s1', { by: null, x: 1 }));
   });
 
-  test('profiles: everyone signed in reads them, only you write yours', async () => {
+  test('profiles: only you read and write yours', async () => {
     await allowed(alice.set(`users/${A}`, { name: 'Alice', createdAt: NOW }));
-    assert.equal((await bob.get(`users/${A}`)).name, 'Alice');
+    assert.equal((await alice.get(`users/${A}`)).name, 'Alice');
+    await denied(bob.get(`users/${A}`), "another user's campaign list stays private");
     await denied(alice.set(`users/${B}/name`, 'Mallory'));
     await denied(alice.set(`users/${D}/campaigns/c9`, { name: 'Fake' }));
+  });
+
+  test('the character list: only your own, by the owner query', async () => {
+    await denied(alice.get('characters'), 'no listing everyone\'s characters (and their campaigns)');
+    assert.deepEqual(Object.keys(await alice.mine()), ['a1']);
+    assert.equal((await alice.get('characters/b1')).name, 'Bram', 'one character by id is fine');
+  });
+
+  test("can't delete your character while it is on a board, so it can't be on two boards", async () => {
+    await denied(bob.del('characters/b1'));
+    await allowed(bob.multi(deleteCharacterUpdate('b1', 'c1', { boardExists: true })));
   });
 
   test('create, read and delete your own character', async () => {
@@ -292,6 +304,7 @@ describe('database.rules.json', { skip }, () => {
       await denied(alice.del(`campaigns/c1/${node}/s1`));
       await allowed(bob.del(`campaigns/c1/${node}/s1`));
       await allowed(alice.del(`campaigns/c1/${node}/never-written`), 'onDisconnect cleanup of a missing node');
+      await denied(bob.set(`campaigns/nope/${node}/s1`, { by: B, x: 1, y: 1 }), 'no campaign, no stream');
     }
   });
 

@@ -19,6 +19,8 @@ test('mergeCharacters: board record plus character doc, one object per character
   });
   assert.deepEqual(mergeCharacters(null, {}), {});
   assert.deepEqual(mergeCharacters({ gone: { owner: 'u1' } }, { gone: null }), {}, 'deleted doc');
+  assert.deepEqual(mergeCharacters({ h: { owner: 'u1', hidden: true, room: 'm1' } }, { h: { owner: 'u1', name: 'H', hidden: false, room: 'm9' } }),
+    { h: { owner: 'u1', name: 'H', hidden: true, room: 'm1' } }, 'the board wins over the doc');
 });
 
 // Fake store.sub: remembers live subscriptions, lets the test push values.
