@@ -1,23 +1,29 @@
 # D&D Campaign Map
 
-Free shared battle map for remote D&D: one link per campaign, freely chosen DM
-and character roles, 5 ft grid with calibration, fog of war, doors, monsters with
-HP tracking, live token movement with distance rulers.
+Free shared battle map for remote D&D: accounts that keep your characters,
+one link per campaign, 5 ft grid with calibration, fog of war, doors, monsters
+with HP tracking, live token movement with distance rulers.
 
 ## Setup (once)
 
-1. Follow `docs/firebase-setup.md` (Firebase project + rules + `js/config.js`).
+1. Follow `docs/firebase-setup.md` (Firebase project, Email/Password sign-in,
+   rules, `js/config.js`).
 2. Push this repo to GitHub → repo Settings → Pages → deploy from `main`, root.
-3. Open the published URL, enter the site password (the one you put in the
-   Firebase rules), create a campaign, share the link with your table.
+3. Open the published URL, create an account, create a campaign in the lobby,
+   share its link with your table.
 
 ## How it works
 
-- Creating a campaign walks the DM through setup: upload a map, calibrate its
-  grid, paint fog of war, then share the invite link it shows at the end.
-- Everyone uses that same link. Pick DM or a character freely — roles only
-  decide what your browser can do, nothing is locked. (Two people picking the
-  same character just means two hands on one token.)
+- Everyone signs in with an email and password. The lobby lists your
+  characters (each in at most one campaign: Open, Leave, Edit, Delete), the
+  campaigns you run as Dungeon Master, and a box to paste an invite link or code.
+- Creating a campaign makes you its Dungeon Master and walks you through setup:
+  upload a map, calibrate its grid, paint fog of war, then share the invite
+  link it shows at the end.
+- Players open that link and join with one of their free characters (or make
+  one in the lobby first). The DM picks between Dungeon Master and their own
+  characters there; ⌂ in the rail goes back to the lobby. In ⚙ Settings the DM
+  can hide a character or remove it from the campaign (it stays with its player).
 - DM: upload map → place two points on grid intersections (pan/zoom freely,
   a third click adjusts) → OK → fine-tune → set start tile. New maps start
   fully revealed with the grid hidden — press to paint fog on, Ctrl+press
@@ -50,12 +56,15 @@ HP tracking, live token movement with distance rulers.
 
 ## Notes and known behaviors
 
-- **Honest security note:** role enforcement is client-side. Anyone with the
-  link and dev-tools knowledge could peek under the fog or into locked rooms. Play with people you
-  trust; don't reuse the site password anywhere else. The password is only
-  enforced server-side for campaign creation.
-- **Shared roles:** roles aren't locked — coordinate over voice so two people
-  don't drive the same token. Worst case, both move it.
+- **Security:** the database rules (`database.rules.json`) let only a
+  campaign's DM change its maps, fog, rooms and monsters, and only a
+  character's owner move or edit it (the DM may edit members and move every
+  token). Anyone signed in can still *read* every campaign, so someone with
+  the link and dev-tools knowledge could peek under the fog or into locked
+  rooms. Play with people you trust.
+- **Campaigns and characters from before accounts:** the first person to press
+  **Claim as Dungeon Master** owns the campaign; players claim their old
+  characters with **This is mine** (`docs/firebase-setup.md`).
 - **Token under fog:** if the DM re-fogs the square a character stands on,
   that player can't move until the DM reveals it or drags them out — intended.
 - **Cancelled drags** (alt-tab mid-drag) snap the token to its last streamed
@@ -65,4 +74,6 @@ HP tracking, live token movement with distance rulers.
 ## Development
 
 No build step. `python3 -m http.server 8080` from the repo root and open
-`http://localhost:8080`. Tests: `node --test` (Node ≥ 20).
+`http://localhost:8080`. Tests: `node --test` (Node ≥ 20). Against local
+emulators instead of the live database, and for the rules suite, see
+`docs/local-testing.md`.

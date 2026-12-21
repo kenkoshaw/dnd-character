@@ -2,9 +2,24 @@
 
 1. Go to https://console.firebase.google.com → **Add project** (any name, Analytics off).
 2. Build → **Realtime Database** → Create database → choose region → **locked mode**.
-3. Rules tab → paste the contents of `database.rules.json`, replacing
-   `CHANGE_ME_SITE_PASSWORD` with your group's site password → **Publish**.
-4. Project settings (gear) → **Your apps** → Web app (`</>`) → register (no hosting).
-5. Copy the `firebaseConfig` object it shows into `js/config.js`.
-6. Do NOT commit a real password into `database.rules.json` if the repo is public —
-   the file in git keeps the placeholder; the real value lives only in the console.
+3. Build → **Authentication** → Get started → **Sign-in method** → **Email/Password**
+   → Enable (leave "Email link" off) → Save. Until this is on, creating an
+   account says "Accounts aren't switched on yet".
+4. Authentication → **Settings** → **Authorized domains**: check your GitHub
+   Pages domain (for example `yourname.github.io`) is listed; add it if not.
+5. Realtime Database → **Rules** tab → paste the whole of `database.rules.json`
+   → **Publish**. There is nothing to fill in: the rules check accounts, not a
+   password.
+6. Project settings (gear) → **Your apps** → Web app (`</>`) → register (no hosting).
+7. Copy the `firebaseConfig` object it shows into `js/config.js`.
+
+Password reset emails use Firebase's default template (Authentication →
+Templates to change the wording).
+
+## Upgrading a database made before accounts
+
+Publishing the new rules keeps all data. Afterwards everyone needs an account
+to see anything. Old campaigns have no Dungeon Master: the first person to
+press **Claim as Dungeon Master** in the banner becomes it. Old characters
+belong to nobody: each player opens the campaign and presses **This is mine**
+on their character to move it into their account.

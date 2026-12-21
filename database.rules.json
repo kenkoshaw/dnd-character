@@ -2,10 +2,44 @@
   "rules": {
     ".read": false,
     ".write": false,
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "characters": {
+      ".read": "auth != null && query.orderByChild === 'owner' && query.equalTo === auth.uid",
+      ".indexOn": ["owner"],
+      "$charId": {
+        ".read": "auth != null",
+        ".write": "auth != null && ((!data.exists() && newData.child('owner').val() === auth.uid) || (data.exists() && data.child('owner').val() === auth.uid && (newData.exists() || !data.child('campaign').isString() || !newData.parent().parent().child('campaigns/' + data.child('campaign').val() + '/characters/' + $charId).exists())) || (data.exists() && newData.exists() && data.child('campaign').isString() && root.child('campaigns/' + data.child('campaign').val() + '/meta/owner').val() === auth.uid && root.child('campaigns/' + data.child('campaign').val() + '/characters/' + $charId).exists()))",
+        ".validate": "newData.hasChild('owner') && (newData.hasChild('campaign') || !data.hasChild('campaign') || !newData.parent().parent().child('campaigns/' + data.child('campaign').val() + '/characters/' + $charId).exists())",
+        "owner": { ".validate": "newData.isString() && (data.exists() ? newData.val() === data.val() : newData.val() === auth.uid)" },
+        "campaign": { ".validate": "newData.val() === data.val() || (newData.isString() && newData.parent().child('owner').val() === auth.uid && (!data.exists() || !newData.parent().parent().parent().child('campaigns/' + data.val() + '/characters/' + $charId).exists()))" }
+      }
+    },
     "campaigns": {
       "$cid": {
-        ".read": true,
-        ".write": "data.exists() || newData.child('meta/pw').val() === 'CHANGE_ME_SITE_PASSWORD'"
+        ".read": "auth != null",
+        ".write": "auth != null && ((!data.exists() && newData.child('meta/owner').val() === auth.uid) || data.child('meta/owner').val() === auth.uid)",
+        "meta": {
+          "owner": {
+            ".write": "auth != null && !data.exists() && newData.val() === auth.uid && root.child('campaigns/' + $cid + '/meta').exists()",
+            ".validate": "newData.isString() && (!data.exists() || newData.val() === data.val())"
+          },
+          "ownerName": {
+            ".write": "auth != null && newData.parent().child('owner').val() === auth.uid"
+          }
+        },
+        "characters": {
+          "$charId": {
+            ".write": "auth != null && ((!data.exists() && newData.child('owner').val() === auth.uid) || data.child('owner').val() === auth.uid || (data.exists() && !data.child('owner').exists() && newData.child('owner').val() === auth.uid))",
+            ".validate": "newData.parent().parent().child('meta').exists() && (newData.child('hidden').val() === data.child('hidden').val() || root.child('campaigns/' + $cid + '/meta/owner').val() === auth.uid) && (newData.hasChild('owner') ? (newData.child('owner').val() === newData.parent().parent().parent().parent().child('characters/' + $charId + '/owner').val() && newData.parent().parent().parent().parent().child('characters/' + $charId + '/campaign').val() === $cid && (!data.child('owner').exists() || data.child('owner').val() === newData.child('owner').val())) : (data.exists() && !data.child('owner').exists()))"
+          }
+        },
+        "drags": { "$sid": { ".write": "auth != null && (!data.exists() || data.child('by').val() === auth.uid) && (!newData.exists() || (newData.child('by').val() === auth.uid && root.child('campaigns/' + $cid + '/meta').exists()))" } },
+        "fx": { "$id": { ".write": "auth != null && (!data.exists() || data.child('by').val() === auth.uid) && (!newData.exists() || (newData.child('by').val() === auth.uid && root.child('campaigns/' + $cid + '/meta').exists()))" } }
       }
     }
   }
