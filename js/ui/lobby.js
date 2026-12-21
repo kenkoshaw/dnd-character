@@ -247,7 +247,8 @@ export function showLobby(root, user) {
     const typed = prompt(`This permanently deletes the campaign and everything in it.\nType the campaign name to confirm: ${name}`);
     if (typed !== name) return;
     button.disabled = true;
-    try { await deleteCampaign(cid); } catch (err) { button.disabled = false; note(err.message); }
+    const mine = Object.keys(chars).filter(id => chars[id].campaign === cid);
+    try { await deleteCampaign(cid, mine); } catch (err) { button.disabled = false; note(err.message); }
   });
 
   q('#lbCampForm').onsubmit = async e => {

@@ -117,6 +117,8 @@ test('campaign updates: create, claim, delete', () => {
   assert.deepEqual(deleteCampaignUpdate('u1', 'c1', { exists: true }),
     { 'users/u1/campaigns/c1': null, 'campaigns/c1': null });
   assert.deepEqual(deleteCampaignUpdate('u1', 'c1', { exists: false }), { 'users/u1/campaigns/c1': null });
+  assert.deepEqual(deleteCampaignUpdate('u1', 'c1', { exists: true, myCharIds: ['z'] }),
+    { 'users/u1/campaigns/c1': null, 'campaigns/c1': null, 'characters/z/campaign': null });
 });
 
 test('roleChoices: DM for the owner, then my own characters; hidden ones apart', () => {

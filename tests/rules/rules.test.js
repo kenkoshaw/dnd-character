@@ -229,6 +229,14 @@ describe('database.rules.json', { skip }, () => {
     await allowed(alice.multi(joinUpdate(A, 'a1', 'c2', NOW)));
   });
 
+  test('deleting a campaign frees the DM\'s own character in it, in the same update', async () => {
+    await allowed(dm.multi({ 'characters/d1': { owner: D, name: 'Zed', speed: 30, createdAt: NOW } }));
+    await allowed(dm.multi(joinUpdate(D, 'd1', 'c1', NOW)));
+    await allowed(dm.multi(deleteCampaignUpdate(D, 'c1', { exists: true, myCharIds: ['d1'] })));
+    assert.equal(await dm.get('characters/d1/campaign'), null);
+    assert.equal(await dm.get('campaigns/c1'), null);
+  });
+
   test('delete a character that is on a board', async () => {
     await allowed(bob.multi(deleteCharacterUpdate('b1', 'c1', { boardExists: true })));
     assert.equal(await bob.get('characters/b1'), null);
