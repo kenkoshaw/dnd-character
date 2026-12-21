@@ -248,6 +248,7 @@ export function createTokenLayer(worldEl) {
   function streamPosition(posPath, start, w) {
     store.patch(posPath, { x: w.x, y: w.y });
     store.write(`campaigns/${ctx.cid}/drags/${sessionId}`, {
+      by: ctx.uid, // the rules only accept your own uid here
       startX: start.x, startY: start.y, x: w.x, y: w.y,
       charId: draggingId,
       mapId: ctx.viewMapId, // rulers only show in their own room

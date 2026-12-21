@@ -25,14 +25,21 @@ import { createTabBar } from './ui/tabBar.js';
 import { ensureRoomIndex } from './roomOps.js';
 import { bindMoveHere } from './ui/moveHere.js';
 import { bindUndoKey, resetMoves } from './moves.js';
+import { createMemberWatcher, roleChoices } from './accounts.js';
+import { claimCampaign } from './accountOps.js';
+import { setLegacyCheck } from './paths.js';
 
 // Shared per-campaign context, extended by later tasks.
 export const ctx = {
   cid: null, role: null, // {kind:'dm'} | {kind:'char', charId}
+  uid: null, meta: null, // signed-in user; campaigns/<cid>/meta (DM = meta.owner)
   grid: null, revealed: new Set(), walls: new Set(), viewMapId: null, mapSize: { w: 0, h: 0 },
   characters: {},
   rooms: [], roomIndex: null, legacyActiveId: null, // see the Rooms block in enterCampaign
 };
+
+// Characters made before accounts keep their data on the board record.
+setLegacyCheck((cid, id) => cid === ctx.cid && Boolean(ctx.characters[id]) && !ctx.characters[id].owner);
 
 // Room for characters with no `room` yet (new, or made before rooms).
 export function fallbackRoom() {
@@ -46,6 +53,8 @@ export function enterCampaign(root, cid, meta) {
   ctx.unsubs?.forEach(u => u());
   ctx.unsubs = [];
   ctx.cid = cid;
+  ctx.uid = store.uid();
+  ctx.meta = meta;
   document.title = meta.name;
   const viewport = document.createElement('div');
   viewport.id = 'viewport';
@@ -64,10 +73,19 @@ export function enterCampaign(root, cid, meta) {
   ctx.layers.overlay = createOverlayLayer(ctx.world.el);
   ctx.layers.fx = createFxLayer(ctx.world.el);
   ctx.world.registerHandler(e => ctx.layers.tokens.dragHandler(e));
-  ctx.unsubs.push(store.sub(`campaigns/${cid}/characters`, chars => {
-    ctx.characters = chars || {};
+  // Board records merged with each member's character doc (accounts.js).
+  ctx.characters = {};
+  ctx.unsubs.push(createMemberWatcher(store.sub, cid, chars => {
+    ctx.characters = chars;
     ctx.chooseView?.(); // follow my character into another room
     ctx.layers.tokens.renderCharacters(ctx.characters);
+    ctx.refreshRolePopup?.();
+  }));
+  ctx.unsubs.push(store.sub(`campaigns/${cid}/meta`, m => {
+    if (!m) { toast('This campaign was deleted.'); location.hash = '#/'; return; }
+    ctx.meta = m;
+    renderClaimBanner();
+    ctx.refreshRolePopup?.();
   }));
 
   // Attack effects: every browser plays each shot fired after it joined.
@@ -170,16 +188,53 @@ export function enterCampaign(root, cid, meta) {
     });
   }
 
-  if (!meta.setupDone && localStorage.getItem(`vtt_creator_${cid}`)) {
-    // Freshly created campaign, in the creator's own browser: walk the guided
-    // setup as DM (upload → calibrate → fog → share link). Anyone else who
-    // opens the link early gets the normal role popup like always.
+  if (!meta.setupDone && meta.owner === ctx.uid) {
+    // Freshly created campaign, opened by its owner: walk the guided setup
+    // as DM (upload → calibrate → fog → share link). Anyone else who opens
+    // the link early gets the normal role popup like always.
     ctx.role = { kind: 'dm' };
     startUi(root, ctx.role);
     runSetup(ctx.rail);
   } else {
     pickRole(root);
   }
+}
+
+// Leaving the board (lobby, sign-out): drop every subscription, tool and
+// floating element, so nothing keeps running or writing into ctx.
+export function closeCampaign() {
+  ctx.unsubs?.forEach(u => u());
+  ctx.unsubs = [];
+  kickUnsub = null;
+  ctx.rail?.closeExclusive?.();
+  toolCleanups.forEach(f => f());
+  toolCleanups = [];
+  document.querySelectorAll('#rail, .popover, .tooltip, .banner, .claim-banner, .ctx-menu')
+    .forEach(el => el.remove());
+  Object.assign(ctx, { cid: null, role: null, meta: null, rail: null, tabBar: null, characters: {},
+    chooseView: null, setView: null, onDragUpdate: null, refreshRolePopup: null });
+}
+
+// Campaigns made before accounts have no owner: any signed-in user may
+// claim them and become their Dungeon Master.
+function renderClaimBanner() {
+  document.querySelector('.claim-banner')?.remove();
+  if (!ctx.meta || ctx.meta.owner) return;
+  const b = document.createElement('div');
+  b.className = 'claim-banner';
+  b.innerHTML = 'This campaign was made before accounts and has no Dungeon Master yet. <button>Claim as Dungeon Master</button>';
+  b.querySelector('button').onclick = async e => {
+    e.target.disabled = true;
+    try {
+      await claimCampaign(ctx.cid, ctx.meta.name);
+      toast('You are now the Dungeon Master of this campaign.');
+      if (ctx.role) switchRole(document.getElementById('app')); // offer the DM role
+    } catch (err) {
+      toast(err.message);
+      e.target.disabled = false;
+    }
+  };
+  document.body.appendChild(b);
 }
 
 // Fog wash (DM 50% vs player black) and monster culling render from ctx.role,
@@ -284,7 +339,10 @@ function startUi(root, role) {
     setMuted(!isMuted());
     b.textContent = isMuted() ? '🔇' : '🔊';
   });
-  rail.button('⏏', 'Switch role', () => switchRole(root));
+  const isOwner = ctx.meta?.owner === ctx.uid;
+  if (isOwner || roleChoices({ uid: ctx.uid, isOwner, characters: ctx.characters }).roles.length > 1)
+    rail.button('⏏', 'Switch role', () => switchRole(root));
+  rail.button('⌂', 'Lobby', () => { location.hash = '#/'; });
 }
 
 export function toast(msg) {
