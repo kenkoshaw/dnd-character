@@ -74,9 +74,12 @@ export function enterCampaign(root, cid, meta) {
   ctx.layers.fx = createFxLayer(ctx.world.el);
   ctx.world.registerHandler(e => ctx.layers.tokens.dragHandler(e));
   // Board records merged with each member's character doc (accounts.js).
+  // ctx.board: the raw board records (null until loaded) — who is a member.
   ctx.characters = {};
-  ctx.unsubs.push(createMemberWatcher(store.sub, cid, chars => {
+  ctx.board = null;
+  ctx.unsubs.push(createMemberWatcher(store.sub, cid, (chars, board) => {
     ctx.characters = chars;
+    ctx.board = board;
     ctx.chooseView?.(); // follow my character into another room
     ctx.layers.tokens.renderCharacters(ctx.characters);
     ctx.refreshRolePopup?.();
@@ -211,7 +214,7 @@ export function closeCampaign() {
   toolCleanups = [];
   document.querySelectorAll('#rail, .popover, .tooltip, .banner, .claim-banner, .ctx-menu')
     .forEach(el => el.remove());
-  Object.assign(ctx, { cid: null, role: null, meta: null, rail: null, tabBar: null, characters: {},
+  Object.assign(ctx, { cid: null, role: null, meta: null, rail: null, tabBar: null, characters: {}, board: null,
     chooseView: null, setView: null, onDragUpdate: null, refreshRolePopup: null });
 }
 

@@ -26,13 +26,14 @@ export function mergeCharacters(board, docs) {
 
 // Keeps one subscription per owned member's character doc, following the
 // board: subscribes when a member joins, unsubscribes when they leave.
-// sub(path, cb) → unsubscribe (store.sub). onChange gets the merged object.
-// Returns a function that tears every subscription down.
+// sub(path, cb) → unsubscribe (store.sub). onChange(merged, board) gets the
+// merged object and the raw board records. Returns a function that tears
+// every subscription down.
 export function createMemberWatcher(sub, cid, onChange) {
   let board = {};
   const docs = {};
   const docSubs = new Map();
-  const emit = () => onChange(mergeCharacters(board, docs));
+  const emit = () => onChange(mergeCharacters(board, docs), board);
   const unBoard = sub(`campaigns/${cid}/characters`, v => {
     board = v || {};
     const want = new Set(Object.keys(board).filter(id => board[id]?.owner));

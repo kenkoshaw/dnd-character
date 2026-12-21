@@ -20,7 +20,7 @@ export function showRolePopup(root, cid, onRole) {
   const err = wrap.querySelector('#roleErr');
 
   let mine = null; // all my characters, wherever they are
-  let names = {}; // campaign id → name, for my characters held by another campaign
+  let names = null; // campaign id → name, for my characters held by another campaign
   const resolve = createCampaignResolver();
   const unsubs = [
     store.subWhere('characters', 'owner', ctx.uid, v => { mine = v || {}; resolveAll(); }),
@@ -31,7 +31,7 @@ export function showRolePopup(root, cid, onRole) {
   // Which of my characters another campaign still holds (dangling ones are
   // cleared by the resolver and count as free).
   async function resolveAll() {
-    const away = Object.entries(mine).filter(([id, ch]) => ch.campaign && !ctx.characters[id]);
+    const away = Object.entries(mine).filter(([id, ch]) => ch.campaign && !ctx.board?.[id]);
     const found = await Promise.all(away.map(async ([id, ch]) => [ch.campaign, await resolve(id, ch)]));
     names = Object.fromEntries(found.filter(([, name]) => name !== null));
     render();
@@ -39,10 +39,10 @@ export function showRolePopup(root, cid, onRole) {
 
   let shown = null;
   function render() {
-    if (!wrap.isConnected || mine === null) return;
+    if (!wrap.isConnected || names === null || !ctx.board) return; // not all known yet
     const isOwner = ctx.meta?.owner === ctx.uid;
     const { roles, hidden } = roleChoices({ uid: ctx.uid, isOwner, characters: ctx.characters });
-    const options = joinOptions(mine, cid, Object.keys(ctx.characters), names);
+    const options = joinOptions(mine, cid, Object.keys(ctx.board), names);
     const unowned = unownedIds(ctx.characters).filter(id => !ctx.characters[id].hidden);
     // Redraw only when something shown changed (tokens move many times a second).
     const state = JSON.stringify([isOwner, roles.map(r => r.charId), hidden.map(r => r.charId),

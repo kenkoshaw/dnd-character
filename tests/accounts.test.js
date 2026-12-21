@@ -34,12 +34,14 @@ function fakeStore() {
 test('createMemberWatcher follows members: subscribes on join, unsubscribes on leave and teardown', () => {
   const s = fakeStore();
   const seen = [];
-  const stop = createMemberWatcher(s.sub, 'c1', chars => seen.push(chars));
+  let lastBoard = null;
+  const stop = createMemberWatcher(s.sub, 'c1', (chars, board) => { seen.push(chars); lastBoard = board; });
   assert.deepEqual([...s.live.keys()], ['campaigns/c1/characters']);
 
   s.push('campaigns/c1/characters', { a: { owner: 'u1', room: 'm1' }, old: { name: 'Seth' } });
   assert.deepEqual([...s.live.keys()].sort(), ['campaigns/c1/characters', 'characters/a'], 'no sub for legacy');
   assert.deepEqual(Object.keys(seen.at(-1)), ['old'], 'a member shows once its doc arrives');
+  assert.deepEqual(Object.keys(lastBoard), ['a', 'old'], 'raw board records come along');
 
   s.push('characters/a', { owner: 'u1', name: 'Ayla' });
   assert.equal(seen.at(-1).a.name, 'Ayla');
