@@ -71,9 +71,9 @@ export async function createCampaign(name) {
   return cid;
 }
 
-// Deletes the campaign and its entry in my lobby. An entry whose campaign is
-// already gone is just removed.
-export async function deleteCampaign(cid) {
+// Deletes the campaign and its entry in my lobby, and frees my own characters
+// in it (myCharIds). An entry whose campaign is already gone is just removed.
+export async function deleteCampaign(cid, myCharIds = []) {
   const exists = Boolean(await store.readOnce(`campaigns/${cid}/meta`));
-  await store.multi(deleteCampaignUpdate(store.uid(), cid, { exists }));
+  await store.multi(deleteCampaignUpdate(store.uid(), cid, { exists, myCharIds }));
 }

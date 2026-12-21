@@ -121,9 +121,11 @@ export function createCampaignUpdate(uid, ownerName, cid, name, now = Date.now()
 
 // exists: false when the campaign is already gone and only the lobby's index
 // entry is left (deleting a missing campaign would be refused).
-export function deleteCampaignUpdate(uid, cid, { exists }) {
+// myCharIds: the DM's own characters in it, freed in the same update.
+export function deleteCampaignUpdate(uid, cid, { exists, myCharIds = [] }) {
   const updates = { [`users/${uid}/campaigns/${cid}`]: null };
   if (exists) updates[`campaigns/${cid}`] = null;
+  for (const id of myCharIds) updates[`characters/${id}/campaign`] = null;
   return updates;
 }
 
