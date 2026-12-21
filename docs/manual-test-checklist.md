@@ -40,6 +40,9 @@
 - [ ] Linked token shows the D&D Beyond portrait; uploading a picture replaces it, "Use D&D Beyond picture" brings it back
 - [ ] Hover shows name · HP only; clicking the name opens the read-only card (any character; "Edit" only on your own)
 - [ ] Drag a token, keep the mouse still, Ctrl+Z → the hover label closes
+- [ ] Walls (DM 🧱): press on a grid line, hold, pull along it → a thin red line snaps to the grid corners and is saved on release; Esc or letting go outside the window saves nothing
+- [ ] Walls are visible only to the DM; a player's drag stops before a wall, and Move here never routes through one
+- [ ] Tokens stay on the map picture: dragging past the edge slides along it instead of leaving the map
 - [ ] Attacks, aiming: own card attack button, ⚔ rail popover and a DM monster's "Attack: <name>" all start aim mode (crosshair cursor, line from the token to the pointer)
 - [ ] Aim line: solid to normal range, dashed to long range, label shows attack name · feet (· long range); 5 ft per square, diagonals included (a diagonal line reaches as many squares as a straight one)
 - [ ] Aim stops: at a wall, at the first hidden square (player), at the first monster the player can see; DM monster attacks ignore fog, stop at walls and at the first character; allies and the shooter never get a ring; the target gets a yellow ring
