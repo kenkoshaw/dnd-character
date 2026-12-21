@@ -52,6 +52,7 @@ export function enterCampaign(root, cid, meta) {
   // Every store.sub this module or later layers create must register here.
   ctx.unsubs?.forEach(u => u());
   ctx.unsubs = [];
+  ctx.fittedMap = null; // fit the map again, even when reopening the same campaign
   ctx.cid = cid;
   ctx.uid = store.uid();
   ctx.meta = meta;
