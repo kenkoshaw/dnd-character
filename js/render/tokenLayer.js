@@ -1,9 +1,11 @@
 import { cellRect, cellOf, cellKey, clampToRevealed, distanceFt, dragMoved } from '../geometry.js';
 import * as store from '../store.js';
 import { sessionId } from '../session.js';
-import { ctx, fallbackRoom } from '../campaign.js';
+import { ctx, fallbackRoom, toast } from '../campaign.js';
 import { roomOf, moveUpdate } from '../rooms.js';
 import { recordMove } from '../moves.js';
+import { myMove, spendMove } from '../battleOps.js';
+import { charKey, monsterKey } from '../battle.js';
 import { insideMap, clampIntoMap, segmentBlocked } from '../walls.js';
 import { esc } from '../ui/esc.js';
 import { ringSvg } from '../hpRing.js';
@@ -68,6 +70,7 @@ export function createTokenLayer(worldEl) {
       const linked = Boolean(ch.ddb?.hp);
       const eff = linked ? effective(ch.ddb) : null;
       el.className = linked ? 'token linked' : 'token';
+      if (ctx.battle?.turn?.key === charKey(id)) el.classList.add('turn');
       el.dataset.charId = id;
       el.style.cssText = `width:${size}px;height:${size}px;left:${pos.x - size / 2}px;top:${pos.y - size / 2}px`;
       el.innerHTML = `<img src="${esc(tokenImage(ch))}" draggable="false">${linked ? ringSvg(eff.hpCur, eff.hpMax, ch.ringColor) : ''}`;
@@ -116,6 +119,7 @@ export function createTokenLayer(worldEl) {
       const side = ctx.grid.cellPx * m.size; // size: 0.5 | 1 | 2 (cells)
       const el = document.createElement('div');
       el.className = 'token monster';
+      if (ctx.battle?.turn?.key === monsterKey(m.libRef)) el.classList.add('turn');
       el.dataset.monsterId = id;
       el.style.cssText = `width:${side}px;height:${side}px;left:${m.x - side / 2}px;top:${m.y - side / 2}px`;
       el.innerHTML = `<img src="${lib.imageB64}" draggable="false">`;
@@ -167,6 +171,12 @@ export function createTokenLayer(worldEl) {
     const charId = el.dataset.charId;
     const monsterId = el.dataset.monsterId; // Task 15 tokens
     if (!isDm && !(charId && ctx.role?.kind === 'char' && ctx.role.charId === charId)) return false;
+    // In a battle a player moves only on their own turn, and only as far as
+    // the movement they have left (battle.js). The DM is never limited.
+    const battle = isDm ? { free: true } : myMove(charId);
+    if (battle.locked) { toast(battle.reason); return true; }
+    const feetLeft = battle.free ? null : battle.left;
+    if (feetLeft === 0) { toast('You have no movement left this turn.'); return true; }
 
     const posPath = charId
       ? `campaigns/${ctx.cid}/characters/${charId}/positions/${ctx.viewMapId}`
@@ -180,7 +190,7 @@ export function createTokenLayer(worldEl) {
     el.classList.add('dragging');
     try { el.setPointerCapture(e.pointerId); } catch {} // inactive pointer: listeners still drive the drag
 
-    const speed = charId ? ctx.characters?.[charId]?.speed : null;
+    const speed = feetLeft ?? (charId ? ctx.characters?.[charId]?.speed : null);
     ctx.onDragUpdate?.({ start, current: start, speed, active: true }); // ruler hook (Task 13)
 
     const move = ev => {
@@ -194,6 +204,8 @@ export function createTokenLayer(worldEl) {
         w = clampToRevealed(w.x, w.y, last, ctx.grid, ctx.revealed);
         // Walls refuse a step like fog does: stay at the last allowed point.
         if (segmentBlocked(last, w, ctx.walls, ctx.grid)) w = { x: last.x, y: last.y };
+        // Out of movement: stay at the last point within it.
+        if (feetLeft !== null && distanceFt(start, w, ctx.grid) > feetLeft) w = { x: last.x, y: last.y };
       }
       last = w;
       el.style.left = `${w.x - el.offsetWidth / 2}px`;
@@ -226,9 +238,12 @@ export function createTokenLayer(worldEl) {
       // position: then it goes back to where the press started.
       if (moved) store.patch(posPath, { x: last.x, y: last.y });
       else if (!cancelled && lastWrite) store.patch(posPath, { x: start.x, y: start.y });
+      // A battle move costs its distance, and undoing it gives that back.
+      const cost = moved && feetLeft !== null ? distanceFt(start, last, ctx.grid) : 0;
+      if (cost) spendMove(cost).catch(err => toast(err.message));
       if (moved) recordMove(charId
         ? { kind: 'char', id: charId, label: ctx.characters[charId]?.name || 'character',
-            before: { room: ctx.viewMapId, x: start.x, y: start.y } }
+            before: { room: ctx.viewMapId, x: start.x, y: start.y }, cost }
         : { kind: 'monster', mapId: ctx.viewMapId, id: monsterId,
             label: ctx.monsterLib?.[ctx.monsterData?.[monsterId]?.libRef]?.label || 'monster',
             before: { x: start.x, y: start.y } });
