@@ -106,6 +106,7 @@ button { cursor: pointer; }
 .start-tile { position: absolute; background: rgba(80, 200, 120, .3); border: 3px solid #50c878; border-radius: 2px; pointer-events: none; z-index: 12; }
 .fog-brush { position: absolute; background: rgba(255, 214, 60, .25); border: 2px solid rgba(255, 214, 60, .7); border-radius: 2px; pointer-events: none; z-index: 12; }
 .fog-brush.reveal { background: rgba(80, 200, 120, .25); border-color: rgba(80, 200, 120, .75); }
+#viewport.measuring, #viewport.measuring .token { cursor: crosshair; }
 
 .crop-stage { display: flex; justify-content: center; margin: 8px 0; }
 .crop-stage canvas { touch-action: none; cursor: grab; border-radius: 6px; }
