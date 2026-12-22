@@ -4,6 +4,7 @@ import {
   mergeCharacters, createMemberWatcher, isDangling, newCharacterDoc, joinUpdate, leaveUpdate,
   deleteCharacterUpdate, claimCharacterUpdate, claimCampaignUpdate, createCampaignUpdate,
   deleteCampaignUpdate, roleChoices, joinOptions, unownedIds, parseInvite, authMessage, placeholderImage,
+  renameUpdate, cleanDisplayName,
 } from '../js/accounts.js';
 
 test('mergeCharacters: board record plus character doc, one object per character', () => {
@@ -185,4 +186,20 @@ test('placeholderImage is an SVG data URL with the first letter, stable per name
   assert.notEqual(placeholderImage('bram'), img);
   assert.match(decodeURIComponent(placeholderImage('<b>')), />\?<\/text>/, 'markup characters never reach the SVG');
   assert.match(decodeURIComponent(placeholderImage('')), />\?<\/text>/);
+});
+
+test('cleanDisplayName trims and caps at 40 characters', () => {
+  assert.equal(cleanDisplayName('  Dana  '), 'Dana');
+  assert.equal(cleanDisplayName('   '), '');
+  assert.equal(cleanDisplayName(undefined), '');
+  assert.equal(cleanDisplayName('x'.repeat(60)).length, 40);
+});
+
+test('renameUpdate: my profile, and the owner name on each campaign I run', () => {
+  assert.deepEqual(renameUpdate('u1', 'Dana'), { 'users/u1/name': 'Dana' });
+  assert.deepEqual(renameUpdate('u1', 'Dana', ['c1', 'c2']), {
+    'users/u1/name': 'Dana',
+    'campaigns/c1/meta/ownerName': 'Dana',
+    'campaigns/c2/meta/ownerName': 'Dana',
+  });
 });

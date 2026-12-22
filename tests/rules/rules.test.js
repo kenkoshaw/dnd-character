@@ -8,7 +8,7 @@ import { describe, test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   joinUpdate, leaveUpdate, deleteCharacterUpdate, claimCharacterUpdate,
-  claimCampaignUpdate, createCampaignUpdate, deleteCampaignUpdate,
+  claimCampaignUpdate, createCampaignUpdate, deleteCampaignUpdate, renameUpdate,
 } from '../../js/accounts.js';
 
 const DB_HOST = process.env.FIREBASE_DATABASE_EMULATOR_HOST;
@@ -306,6 +306,30 @@ describe('database.rules.json', { skip }, () => {
       await allowed(alice.del(`campaigns/c1/${node}/never-written`), 'onDisconnect cleanup of a missing node');
       await denied(bob.set(`campaigns/nope/${node}/s1`, { by: B, x: 1, y: 1 }), 'no campaign, no stream');
     }
+  });
+
+  test('change my display name: my profile and the campaigns I run, nobody else\'s', async () => {
+    await allowed(dm.multi(renameUpdate(D, 'Dee the Second', ['c1'])));
+    assert.equal(await dm.get(`users/${D}/name`), 'Dee the Second');
+    assert.equal(await dm.get('campaigns/c1/meta/ownerName'), 'Dee the Second');
+    await allowed(alice.multi(renameUpdate(A, 'Ally')), 'no campaigns: the profile alone');
+    await denied(alice.multi(renameUpdate(A, 'Ally', ['c1'])), "another DM's campaign");
+    await denied(alice.multi(renameUpdate(D, 'Ally')), "another user's profile");
+    await denied(bob.multi(renameUpdate(B, 'Bobby', ['gone'])), 'a campaign that no longer exists');
+  });
+
+  test('delete my account\'s data: my characters, the campaigns I run, my profile', async () => {
+    // bob: b1 sits on c1's board (dm's campaign), and he runs c2.
+    await allowed(bob.multi(deleteCharacterUpdate('b1', 'c1', { boardExists: true })));
+    await allowed(bob.del('campaigns/c2'));
+    await allowed(bob.del(`users/${B}`));
+    assert.equal(await bob.mine(), null);
+    assert.equal(await bob.get('campaigns/c2/meta'), null);
+    assert.equal(await dm.get('campaigns/c1/characters/b1'), null);
+    assert.equal((await dm.get('campaigns/c1/meta')).owner, D, "the other DM's campaign is untouched");
+    await denied(bob.del('campaigns/c1'), "not another DM's campaign");
+    await denied(bob.del(`users/${D}`), "not another user's profile");
+    await denied(bob.del('characters/a1'), "not another player's character");
   });
 
   test('claim a legacy campaign as its Dungeon Master', async () => {
