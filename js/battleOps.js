@@ -49,9 +49,11 @@ export function monsterSeen(libRef) {
 // ---- the Dungeon Master ----
 
 export const startBattle = () =>
-  store.write(path(), { mapId: ctx.viewMapId, phase: 'initiative', startedAt: store.serverNow() });
+  store.write(path(), { mapId: ctx.viewMapId, phase: 'initiative' });
 
-export const endBattle = () => store.del(path());
+// Ends the battle once the Dungeon Master confirms.
+export const askEndBattle = () =>
+  (confirm('End the battle? Everyone can move freely again.') ? store.del(path()) : Promise.resolve());
 
 // From initiative to turns: fixes the order and starts round 1.
 export function beginTurns() {
