@@ -3,13 +3,17 @@ import { ctx, toast } from '../campaign.js';
 import { esc } from './esc.js';
 import { ddbEnabled, syncCharacter } from '../ddbSync.js';
 import { deleteCampaign } from '../accountOps.js';
+import { addInviteLink } from './inviteLink.js';
 
 export function showDmPanel(rail) {
   rail.closeExclusive();
   rail.showPopover(async p => {
     p.innerHTML = `<h3>Rooms</h3><p class="help">Rooms are the tabs along the top.
       <b>＋</b> adds one; right-click a tab to lock or unlock it, rename it, set
-      its grid or delete it. Drag tabs to reorder them.</p>`;
+      its grid or delete it. Drag tabs to reorder them.</p>
+      <h3 style="margin-top:14px">Invite link</h3>
+      <p class="help">Players sign in, open this link and bring one of their characters.</p>`;
+    addInviteLink(p);
 
     // --- roster ---
     const chars = (await store.readOnce(`campaigns/${ctx.cid}/characters`)) || {};

@@ -3,6 +3,7 @@ import { ctx, toast } from '../campaign.js';
 import { openRoomCropper } from './rectCropper.js';
 import { createRoom } from '../roomOps.js';
 import { openCalibration } from '../tools/calibrate.js';
+import { addInviteLink } from './inviteLink.js';
 
 // First-run guided setup — the campaign creator is assumed to be the DM.
 // Upload map → calibration flow (step 2) → paint fog → share link.
@@ -67,20 +68,12 @@ export function runSetup(rail) {
       p.innerHTML = `<h3>Invite your players</h3>
         <p class="help">Players sign in, open this link (or paste it into <b>Join a
         campaign</b> in their lobby) and bring one of their characters. It's the
-        same link every session — everything is saved automatically.</p>
-        <input id="suLink" readonly>
-        <button class="primary" id="suCopy">Copy link</button>
-        <button id="suClose">Start playing</button>`;
-      p.querySelector('#suLink').value = location.href;
-      p.querySelector('#suCopy').onclick = async () => {
-        try {
-          await navigator.clipboard.writeText(location.href);
-          p.querySelector('#suCopy').textContent = 'Copied ✓';
-        } catch {
-          p.querySelector('#suLink').select(); // clipboard blocked: leave it selected
-        }
-      };
-      p.querySelector('#suClose').onclick = () => rail.closePopover();
+        same link every session — everything is saved automatically. The link
+        stays in <b>⚙ Settings</b>.</p>`;
+      const close = document.createElement('button');
+      close.textContent = 'Start playing';
+      close.onclick = () => rail.closePopover();
+      addInviteLink(p).appendChild(close);
     });
   }
 }
