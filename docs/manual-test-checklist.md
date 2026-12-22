@@ -28,6 +28,8 @@
 - [ ] Map upload → calibrate (two clicks) → grid matches the map's printed grid
 - [ ] Transparent-PNG map: transparent regions render white, not black
 - [ ] Start tile: a character with no room yet spawns on the first open room's start tile
+- [ ] Map setup, start-tile step: the chosen square is highlighted in green and follows a
+  new click; reopening Calibrate shows the saved tile; the highlight goes on save or cancel
 - [ ] Rooms: ＋ crops two rooms from one picture (both locked; players see no new tab);
       unlock → players see it; a player views it without moving; Move here on a
       revealed square moves them (party split across rooms); fogged square shows why not
