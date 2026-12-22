@@ -17,6 +17,8 @@ with HP tracking, live token movement with distance rulers.
 - Everyone signs in with an email and password. The lobby lists your
   characters (each in at most one campaign: Open, Leave, Edit, Delete), the
   campaigns you run as Dungeon Master, and a box to paste an invite link or code.
+  **Account** (top right) changes your display name, or deletes your account
+  with your characters and the campaigns you run, after you enter your password.
 - Creating a campaign makes you its Dungeon Master and walks you through setup:
   upload a map, calibrate its grid, paint fog of war, then share the invite
   link it shows at the end.

@@ -4,7 +4,7 @@
 import * as store from './store.js';
 import {
   newId, newCharacterDoc, isDangling, joinUpdate, leaveUpdate, deleteCharacterUpdate,
-  claimCharacterUpdate, claimCampaignUpdate, createCampaignUpdate, deleteCampaignUpdate,
+  claimCharacterUpdate, claimCampaignUpdate, createCampaignUpdate, deleteCampaignUpdate, renameUpdate,
 } from './accounts.js';
 
 // The signed-in user's display name, for meta.ownerName.
@@ -79,4 +79,32 @@ export async function createCampaign(name) {
 export async function deleteCampaign(cid, myCharIds = []) {
   const exists = Boolean(await store.readOnce(`campaigns/${cid}/meta`));
   await store.multi(deleteCampaignUpdate(store.uid(), cid, { exists, myCharIds }));
+}
+
+// The campaigns in my lobby that still exist and are mine.
+async function ownedCampaignIds(uid) {
+  const cids = Object.keys((await store.readOnce(`users/${uid}/campaigns`)) || {});
+  const owners = await Promise.all(cids.map(cid => store.readOnce(`campaigns/${cid}/meta/owner`)));
+  return cids.filter((cid, i) => owners[i] === uid);
+}
+
+// My display name, everywhere it is kept.
+export async function renameAccount(name) {
+  const uid = store.uid();
+  await store.multi(renameUpdate(uid, name, await ownedCampaignIds(uid)));
+  await store.setDisplayName(name).catch(() => {}); // the profile above is what the app reads
+}
+
+// Deletes my characters, the campaigns I run, my profile and then the sign-in
+// itself. The password is checked first: a wrong one throws before anything
+// is deleted. Other players' characters in my campaigns are freed the next
+// time their owners open the lobby (createCampaignResolver).
+export async function deleteAccount(password) {
+  await store.confirmPassword(password);
+  const uid = store.uid();
+  const chars = (await store.readWhere('characters', 'owner', uid)) || {};
+  for (const [id, ch] of Object.entries(chars)) await deleteCharacter(id, ch.campaign || null);
+  for (const cid of await ownedCampaignIds(uid)) await store.del(`campaigns/${cid}`);
+  await store.del(`users/${uid}`);
+  await store.deleteSignIn();
 }

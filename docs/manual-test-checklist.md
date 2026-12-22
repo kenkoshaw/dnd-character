@@ -4,6 +4,12 @@
       email in use and short password show friendly messages; Forgot password sends the email
 - [ ] Email/Password sign-in switched off in Firebase → "Accounts aren't switched on yet"
 - [ ] Lobby: "Signed in as <name>", Sign out returns to the sign-in screen
+- [ ] Lobby → Account: a new display name shows in the lobby at once and after reload, and on your
+      campaigns as their Dungeon Master's name; a blank name is refused
+- [ ] Lobby → Account → Delete my account: a wrong password shows "Wrong email or password." and
+      deletes nothing; the right one deletes your characters, your campaigns and your profile, returns
+      to the sign-in screen, and the old email and password no longer sign in; another player's
+      character that was in one of those campaigns shows as Free in their lobby
 - [ ] New character: name + picture + speed; name + D&D Beyond link only (name and
       portrait come from D&D Beyond); name only → letter placeholder picture
 - [ ] Edit (name, speed, picture, D&D Beyond link/resync/unlink) and Delete (confirm) in the lobby
