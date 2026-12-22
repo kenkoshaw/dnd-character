@@ -19,7 +19,15 @@ Templates to change the wording).
 ## When the rules file changes
 
 A change that edits `database.rules.json` only takes effect once you publish
-it: repeat step 5 (paste the whole file → **Publish**). Data is kept. Battle
+it. Data is kept. Either repeat step 5 (paste the whole file → **Publish**),
+or run this from the repo root after `firebase login` (`.firebaserc` names the
+project, so a fork must put its own project id there):
+
+```bash
+firebase deploy --only database
+```
+
+Battle
 mode is one such change: until its rules are published, players cannot type
 their initiative or end their turn.
 
