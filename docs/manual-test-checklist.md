@@ -9,6 +9,7 @@
 - [ ] Edit (name, speed, picture, D&D Beyond link/resync/unlink) and Delete (confirm) in the lobby
 - [ ] Create campaign in the lobby → opens it and runs the guided setup (owner only)
 - [ ] New campaign runs guided setup: upload → crop → calibrate → fog → share link (copy works)
+- [ ] Reload after the crop, before finishing setup → step 1 offers "Continue with the already-uploaded map", which opens grid calibration; a brand-new campaign shows no such button
 - [ ] Invite link opened while signed out → sign in → lands in that campaign
 - [ ] Join by pasting the link or the bare code in the lobby
 - [ ] Join dialog: free characters join (token spawns on the start tile); a character in
