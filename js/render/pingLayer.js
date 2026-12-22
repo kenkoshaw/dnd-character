@@ -1,6 +1,6 @@
 import { ctx } from '../campaign.js';
 import * as store from '../store.js';
-import { pingTimeLeft, pingColor } from '../ping.js';
+import { pingTimeLeft, pingColor, PING_NAME_MAX } from '../ping.js';
 
 const MIN_SCREEN_PX = 44; // a pin never looks smaller than this, however far out the zoom
 const FADE_MS = 400;
@@ -41,7 +41,7 @@ export function createPingLayer(worldEl) {
     node.style.setProperty('--ping-color', pingColor(ev.color));
     node.style.setProperty('--ping-fade-delay', `${Math.max(0, left - FADE_MS)}ms`);
     node.innerHTML = `<i></i>${PIN}<span></span>`;
-    node.querySelector('span').textContent = typeof ev.name === 'string' ? ev.name.slice(0, 40) : '';
+    node.querySelector('span').textContent = typeof ev.name === 'string' ? ev.name.slice(0, PING_NAME_MAX) : '';
     el.appendChild(node);
     live.set(ev.by, { node, timer: setTimeout(() => drop(ev.by), left) });
   }

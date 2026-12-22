@@ -5,6 +5,7 @@
 export const PING_LIFETIME_MS = 3000; // how long a pin shows; the sender deletes its event after this
 export const PING_COOLDOWN_MS = 1000; // one browser may not ping more often than this
 export const DM_PING_COLOR = '#ffd23c';
+export const PING_NAME_MAX = 40;
 const DEFAULT_COLOR = '#52c46a';      // the health ring's default green
 
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
@@ -17,7 +18,7 @@ export const pingColor = c => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c
 export function pingEvent({ sid, mapId, x, y, color, name, uid, at }) {
   return {
     kind: 'ping', sid, mapId, x, y, color: pingColor(color),
-    name: String(name ?? '').trim().slice(0, 40), by: uid, at,
+    name: String(name ?? '').trim().slice(0, PING_NAME_MAX), by: uid, at,
   };
 }
 
