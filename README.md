@@ -50,6 +50,10 @@ with HP tracking, live token movement with distance rulers.
   stop it. Esc or right-click cancels. Everyone looking at that room sees the
   effect and hears it, and the target shakes red. Nothing changes HP. Pick
   each attack's effect in the 🧝 panel; 🔊/🔇 mutes sound for yourself.
+- Ping: press and hold on the map for half a second (or press 📍, then the
+  map) to drop a pin there for 3 seconds. Everyone looking at that room sees
+  it, in your health ring's colour with your character's name (yellow for the
+  DM). Each player has one pin at a time: a new ping replaces the last.
 - Hover any token to see its HP; click a character's name there to see
   their stats and attacks.
 - Everything syncs live and persists — come back to the same URL next session.
