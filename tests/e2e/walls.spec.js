@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { signUp, createCharacter, createCampaign, joinCampaign, mapPoint, clickMap, MAP, dbRead } from './helpers.js';
+import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, mapPoint, clickMap, dbRead } from './helpers.js';
 
 // The wall edges saved for the campaign's one room, sorted.
 const walls = async link => {
@@ -8,10 +8,7 @@ const walls = async link => {
 };
 
 test('walls: click toggles, a pull can turn, players see nothing, no doors', async ({ browser }) => {
-  const dmCtx = await browser.newContext(), plCtx = await browser.newContext();
-  const dm = await dmCtx.newPage(), player = await plCtx.newPage();
-  const errors = [];
-  for (const page of [dm, player]) page.on('pageerror', e => errors.push(e.message));
+  const { dm, player, errors } = await openTwo(browser);
   await signUp(dm, 'Dana DM');
   const link = await createCampaign(dm, 'Walls');
   await expect(dm.locator('#rail [title="Doors"]')).toHaveCount(0);

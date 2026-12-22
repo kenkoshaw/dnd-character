@@ -57,19 +57,29 @@ export async function mapPoint(page, x, y) {
   }, { x, y });
 }
 
-export async function clickMap(page, x, y, options) {
+export async function clickMap(page, x, y) {
   const p = await mapPoint(page, x, y);
-  await page.mouse.click(p.x, p.y, options);
+  await page.mouse.click(p.x, p.y);
 }
 
 // Press at one map point, move to another in steps, release.
-export async function dragMap(page, from, to) {
+export async function dragMap(page, from, to, steps = 8) {
   const a = await mapPoint(page, from.x, from.y);
   const b = await mapPoint(page, to.x, to.y);
   await page.mouse.move(a.x, a.y);
   await page.mouse.down();
-  await page.mouse.move(b.x, b.y, { steps: 8 });
+  await page.mouse.move(b.x, b.y, { steps });
   await page.mouse.up();
+}
+
+// Two separate browsers, one for the Dungeon Master and one for a player, and
+// the page errors either of them raises.
+export async function openTwo(browser) {
+  const dmCtx = await browser.newContext(), plCtx = await browser.newContext();
+  const dm = await dmCtx.newPage(), player = await plCtx.newPage();
+  const errors = [];
+  for (const page of [dm, player]) page.on('pageerror', e => errors.push(e.message));
+  return { dm, player, errors };
 }
 
 // New account, ending in the lobby.

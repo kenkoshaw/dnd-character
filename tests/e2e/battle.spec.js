@@ -1,22 +1,13 @@
 import { test, expect } from '@playwright/test';
-import { signUp, createCharacter, createCampaign, joinCampaign, mapPoint, MAP, dbRead, dbPut, dbDelete } from './helpers.js';
+import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, mapPoint, dragMap, MAP, dbRead, dbPut, dbDelete } from './helpers.js';
 
 const centre = (col, row) => ({ x: (col + 0.5) * MAP.cell, y: (row + 0.5) * MAP.cell });
 const DOT = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
-async function drag(page, from, to, steps = 24) {
-  const a = await mapPoint(page, from.x, from.y), b = await mapPoint(page, to.x, to.y);
-  await page.mouse.move(a.x, a.y);
-  await page.mouse.down();
-  await page.mouse.move(b.x, b.y, { steps });
-  await page.mouse.up();
-}
+const drag = (page, from, to) => dragMap(page, from, to, 24);
 
 test('battle: initiative, turn order, movement budget, undo, dash, confirm, end turn', async ({ browser }) => {
-  const dmCtx = await browser.newContext(), plCtx = await browser.newContext();
-  const dm = await dmCtx.newPage(), player = await plCtx.newPage();
-  const errors = [];
-  for (const page of [dm, player]) page.on('pageerror', e => errors.push(e.message));
+  const { dm, player, errors } = await openTwo(browser);
   dm.on('dialog', d => d.accept());
   await signUp(dm, 'Dana DM');
   const link = await createCampaign(dm, 'Battle');
