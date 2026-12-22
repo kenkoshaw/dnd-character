@@ -22,6 +22,7 @@ import { createWallTool } from './tools/wallTool.js';
 import { createPingTool } from './tools/pingTool.js';
 import { createMonsterTool } from './tools/monsterTool.js';
 import { createAttackTool } from './tools/attackTool.js';
+import { createMeasureTool } from './tools/measureTool.js';
 import { isMuted, setMuted } from './fx/sounds.js';
 import { roomList, visibleRoomIds, roomOf, fallbackRoomId, pickView } from './rooms.js';
 import { createTabBar } from './ui/tabBar.js';
@@ -110,10 +111,12 @@ export function enterCampaign(root, cid, meta) {
       .map(([, d]) => ({
         startX: d.startX, startY: d.startY, x: d.x, y: d.y,
         speed: d.charId ? ctx.characters?.[d.charId]?.speed ?? null : null,
+        measure: Boolean(d.measure),
       }));
     if (myDrag?.active) rulers.push({
       startX: myDrag.start.x, startY: myDrag.start.y,
       x: myDrag.current.x, y: myDrag.current.y, speed: myDrag.speed ?? null,
+      measure: Boolean(myDrag.measure),
       own: true, // own drag ruler always shows, whatever the 📏 toggle says
     });
     ctx.layers.overlay.drawRulers(rulers);
@@ -370,6 +373,10 @@ function startUi(root, role) {
     ctx.layers.overlay?.drawRulers([]); // clear immediately; next event redraws if on
   });
   rulerBtn.classList.toggle('active', localStorage.getItem('vtt_ruler') !== 'off');
+  const measureTool = createMeasureTool(rail, document.querySelector('#viewport'));
+  toolCleanups.push(ctx.world.registerHandler(e => measureTool.pointerHandler(e)), measureTool.dispose);
+  rail.button('📐', 'Measure: press and drag on the map', b => rail.setTool('measure', b)).dataset.tool = 'measure';
+  rail.onToolChange(t => document.querySelector('#viewport').classList.toggle('measuring', t === 'measure'));
   rail.button(isMuted() ? '🔇' : '🔊', 'Sound on/off', b => {
     setMuted(!isMuted());
     b.textContent = isMuted() ? '🔇' : '🔊';

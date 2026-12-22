@@ -13,7 +13,7 @@ export function createOverlayLayer(worldEl) {
     svg.setAttribute('height', ctx.mapSize.h);
   }
 
-  // rulers = [{startX, startY, x, y, speed|null, own?}]
+  // rulers = [{startX, startY, x, y, speed|null, own?, measure?}]
   // Your OWN drag always shows its ruler — it's core drag feedback. The 📏
   // toggle only governs whether you also see other players' drags.
   function drawRulers(rulers) {
@@ -25,7 +25,7 @@ export function createOverlayLayer(worldEl) {
       if (!r.own && !showRemote) continue;
       const ft = distanceFt({ x: r.startX, y: r.startY }, { x: r.x, y: r.y }, ctx.grid);
       const over = r.speed != null && ft > r.speed;
-      const color = over ? '#e05050' : '#52c46a'; // red past walk speed, else green
+      const color = over ? '#e05050' : r.measure ? '#6ab0ff' : '#52c46a'; // red past walk speed, blue for the measure tool, else green
       const z = ctx.world.view.zoom;
       const line = document.createElementNS(svg.namespaceURI, 'line');
       line.setAttribute('x1', r.startX); line.setAttribute('y1', r.startY);
