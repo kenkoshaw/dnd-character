@@ -7,6 +7,7 @@ import { charDataPath } from '../paths.js';
 import { tokenImage, parseCharacterId, ago } from '../ddb.js';
 import { ddbEnabled, syncCharacter, unlink } from '../ddbSync.js';
 import { parseInvite, placeholderImage } from '../accounts.js';
+import { showAccountDialog } from './accountDialog.js';
 import {
   createCampaignResolver, createCharacter, leaveCampaign, deleteCharacter, createCampaign, deleteCampaign,
 } from '../accountOps.js';
@@ -19,6 +20,7 @@ export function showLobby(root, user) {
     <header class="lobby-head">
       <h1>D&amp;D Campaign Map</h1>
       <span>Signed in as <b id="lbName">${esc(user.name || user.email)}</b></span>
+      <button id="lbAccount">Account</button>
       <button id="lbSignOut">Sign out</button>
     </header>
     <section>
@@ -69,6 +71,12 @@ export function showLobby(root, user) {
   ];
 
   q('#lbSignOut').onclick = () => store.signOut();
+  q('#lbAccount').onclick = () => showAccountDialog(wrap, {
+    name: q('#lbName').textContent,
+    characterCount: Object.keys(chars).length,
+    campaignCount: Object.keys(campaigns).length,
+    onDeleted: () => note('Your account and everything in it were deleted.'),
+  });
 
   // ---- my characters ----
   function renderCharacters() {

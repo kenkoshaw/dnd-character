@@ -3,6 +3,7 @@
 import * as store from './store.js';
 import { ctx, toast, fallbackRoom } from './campaign.js';
 import { createUndoStack, undoWrite, moveUpdate, roomOf, visibleRoomIds } from './rooms.js';
+import { myMove, spendMove } from './battleOps.js';
 
 const history = createUndoStack(20);
 
@@ -12,17 +13,23 @@ export const resetMoves = () => history.clear();
 export const recordMove = entry => history.push(entry);
 
 // Put a character into `room` at (x, y), remembering where it was.
-export async function moveCharacter(charId, room, x, y) {
+// cost: feet of battle movement the move uses up (0 outside a battle).
+export async function moveCharacter(charId, room, x, y, cost = 0) {
   const ch = ctx.characters[charId];
   const from = roomOf(ch, fallbackRoom());
   const pos = from ? ch?.positions?.[from] : null;
   await store.patch(`campaigns/${ctx.cid}/characters/${charId}`, moveUpdate(room, x, y));
-  if (pos) recordMove({ kind: 'char', id: charId, label: ch.name, before: { room: from, x: pos.x, y: pos.y } });
+  if (cost) await spendMove(cost);
+  if (pos) recordMove({ kind: 'char', id: charId, label: ch.name, before: { room: from, x: pos.x, y: pos.y }, cost });
 }
 
 export async function undoLastMove() {
   const entry = history.pop();
   if (!entry) { toast('Nothing to undo.'); return; }
+  // In a battle a player takes back only this turn's moves, and not once the
+  // move is confirmed (a new turn empties the history: campaign.js).
+  const battle = ctx.role?.kind === 'char' && entry.kind === 'char' ? myMove(entry.id) : { free: true };
+  if (battle.locked) { history.push(entry); toast(battle.reason); return; }
   const { path, value } = undoWrite(ctx.cid, entry);
   // Never resurrect a deleted token, or send a player back into a locked room.
   const ok = entry.kind === 'char'
@@ -31,6 +38,7 @@ export async function undoLastMove() {
     : Boolean(await store.readOnce(path));
   if (!ok) { toast(`Can't undo: ${entry.label} or its room is gone or locked.`); return; }
   await store.patch(path, value);
+  if (entry.cost && !battle.free) await spendMove(-entry.cost);
   toast(`Undid move of ${entry.label}.`);
 }
 

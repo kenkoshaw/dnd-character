@@ -8,15 +8,18 @@ import { createGridLayer } from './render/gridLayer.js';
 import { createTokenLayer } from './render/tokenLayer.js';
 import { createFogLayer } from './render/fogLayer.js';
 import { createOverlayLayer } from './render/overlayLayer.js';
-import { createDoorLayer } from './render/doorLayer.js';
 import { createWallLayer } from './render/wallLayer.js';
 import { createFxLayer } from './render/fxLayer.js';
+import { createPingLayer } from './render/pingLayer.js';
 import { createRail } from './ui/rail.js';
 import { showDmPanel } from './ui/dmPanel.js';
+import { createBattlePanel } from './ui/battlePanel.js';
+import { startBattle, askEndBattle } from './battleOps.js';
+import { charKey } from './battle.js';
 import { showCharacterPanel } from './ui/characterPanel.js';
 import { createFogTool } from './tools/fogTool.js';
-import { createDoorTool } from './tools/doorTool.js';
 import { createWallTool } from './tools/wallTool.js';
+import { createPingTool } from './tools/pingTool.js';
 import { createMonsterTool } from './tools/monsterTool.js';
 import { createAttackTool } from './tools/attackTool.js';
 import { createMeasureTool } from './tools/measureTool.js';
@@ -66,14 +69,14 @@ export function enterCampaign(root, cid, meta) {
   ctx.layers = {
     map: createMapLayer(ctx.world.el),
     grid: createGridLayer(ctx.world.el),
-    // later tasks append: doors, monsters, fog, characters, overlay (this order)
+    // later tasks append: monsters, fog, characters, overlay (this order)
   };
   ctx.layers.tokens = createTokenLayer(ctx.world.el);
-  ctx.layers.doors = createDoorLayer(ctx.world.el, ctx.layers.tokens.monstersEl);
   ctx.layers.fog = createFogLayer(ctx.world.el, ctx.layers.tokens.charsEl);
   ctx.layers.walls = createWallLayer(ctx.world.el, ctx.layers.tokens.charsEl);
   ctx.layers.overlay = createOverlayLayer(ctx.world.el);
   ctx.layers.fx = createFxLayer(ctx.world.el);
+  ctx.layers.pings = createPingLayer(ctx.world.el);
   ctx.world.registerHandler(e => ctx.layers.tokens.dragHandler(e));
   // Board records merged with each member's character doc (accounts.js).
   // ctx.board: the raw board records (null until loaded) — who is a member.
@@ -85,6 +88,7 @@ export function enterCampaign(root, cid, meta) {
     ctx.chooseView?.(); // follow my character into another room
     ctx.layers.tokens.renderCharacters(ctx.characters);
     ctx.refreshRolePopup?.();
+    ctx.battlePanel?.render();
   }));
   ctx.unsubs.push(store.sub(`campaigns/${cid}/meta`, m => {
     if (!m) { toast('This campaign was deleted.'); location.hash = '#/'; return; }
@@ -93,8 +97,9 @@ export function enterCampaign(root, cid, meta) {
     ctx.refreshRolePopup?.();
   }));
 
-  // Attack effects: every browser plays each shot fired after it joined.
-  ctx.unsubs.push(store.subAdded(`campaigns/${cid}/fx`, (id, ev) => ctx.layers.fx.play(ev)));
+  // Attack effects and pings: every browser plays each one sent after it joined.
+  ctx.unsubs.push(store.subAdded(`campaigns/${cid}/fx`, (id, ev) =>
+    ev?.kind === 'ping' ? ctx.layers.pings.show(ev) : ctx.layers.fx.play(ev)));
 
   // Drag rulers: my own in-flight drag (via the tokenLayer hook) merged with
   // other sessions' streamed drags; each viewer's ruler toggle gates rendering.
@@ -123,6 +128,21 @@ export function enterCampaign(root, cid, meta) {
   ctx.unsubs.push(store.sub(`campaigns/${cid}/monsterLibrary`, v => {
     ctx.monsterLib = v || {};
     ctx.layers.tokens.renderMonsters(ctx.monsterData, ctx.monsterLib);
+  }));
+
+  // Battle mode (battle.js). A new turn clears a player's undo history
+  // (Ctrl+Z only ever takes back this turn's moves) and re-marks whose turn it is.
+  ctx.battle = null;
+  ctx.unsubs.push(store.sub(`campaigns/${cid}/battle`, b => {
+    const before = ctx.battle?.turn?.n ?? null;
+    ctx.battle = b;
+    ctx.battlePanel?.render();
+    const now = b?.turn?.n ?? null;
+    if (now === before) return;
+    if (ctx.role?.kind === 'char') resetMoves();
+    ctx.layers.tokens.renderCharacters(ctx.characters);
+    ctx.layers.tokens.renderMonsters(ctx.monsterData, ctx.monsterLib);
+    if (now !== null && ctx.role?.kind === 'char' && b.turn.key === charKey(ctx.role.charId)) toast('Your turn!');
   }));
 
   // Reconnect banner (Firebase buffers writes while offline and replays them).
@@ -171,6 +191,7 @@ export function enterCampaign(root, cid, meta) {
     ctx.layers.walls.render();
     ctx.world.el.style.visibility = mapId ? '' : 'hidden'; // no open room: show nothing
     redrawRulers(); // rulers belong to one room
+    ctx.layers.pings.clear();
     ctx.tabBar?.render();
     if (!mapId) { ctx.layers.map.clear(); return; }
     unsubMap = store.sub(`campaigns/${cid}/maps/${mapId}`, map => {
@@ -180,7 +201,6 @@ export function enterCampaign(root, cid, meta) {
       ctx.startTile = map.startTile || null;
       ctx.revealed = new Set(Object.keys(map.fog || {}));
       ctx.layers.fog.draw(ctx.revealed, ctx.fogPreview || null);
-      ctx.layers.doors.render(map.doors);
       ctx.walls = new Set(Object.keys(map.walls || {}));
       ctx.layers.walls.render(); // skips itself unless walls, room, grid or role changed
       ctx.monsterData = map.monsters || {};
@@ -192,6 +212,7 @@ export function enterCampaign(root, cid, meta) {
       }
       ctx.layers.grid.draw(map.grid, map.image.w, map.image.h);
       ctx.layers.tokens.renderCharacters(ctx.characters);
+      ctx.battlePanel?.render(); // the line-up and hidden names depend on this room's monsters and fog
     });
   }
 
@@ -258,6 +279,7 @@ function refreshRoleViews() {
 
 function pickRole(root) {
   ctx.role = null;
+  ctx.rail?.closePopover(); // the last role's open panel must not show behind the popup
   refreshRoleViews(); // the popup's backdrop is always the player view
   showRolePopup(root, ctx.cid, role => {
     ctx.role = role;
@@ -311,30 +333,39 @@ function startUi(root, role) {
   const attackTool = createAttackTool(rail);
   ctx.startAttack = attackTool.start; // character card, ⚔ button and monster menu
   toolCleanups.push(attackTool.dispose, () => { if (ctx.startAttack === attackTool.start) ctx.startAttack = null; });
+  const battlePanel = createBattlePanel();
+  ctx.battlePanel = battlePanel;
+  toolCleanups.push(() => { battlePanel.dispose(); if (ctx.battlePanel === battlePanel) ctx.battlePanel = null; });
+  battlePanel.render();
   if (role.kind === 'dm') {
     rail.button('☁', 'Fog of war', b => rail.setTool('fog', b)).dataset.tool = 'fog';      // handler Task 12
-    rail.button('🚪', 'Doors', b => rail.setTool('door', b)).dataset.tool = 'door';         // handler Task 14
     rail.button('🧱', 'Walls', b => rail.setTool('wall', b)).dataset.tool = 'wall';
     const monsterTool = createMonsterTool(rail, () => ctx.monsterLib);
     toolCleanups.push(monsterTool.bindTokenMenus(document.querySelector('#viewport')));
     rail.button('👾', 'Monsters', () => monsterTool.showPopover());
     rail.button('⚙', 'Settings', () => showDmPanel(rail));
+    rail.button('⚔', 'Battle: start (or end) a battle in this room', () => {
+      if (ctx.battle) askEndBattle().catch(err => toast(err.message));
+      else if (!ctx.viewMapId || !ctx.grid) toast('Open a room with a map first.');
+      else startBattle().catch(err => toast(err.message));
+    });
     const fogTool = createFogTool(rail, document.querySelector('#viewport'));
     toolCleanups.push(ctx.world.registerHandler(e => fogTool.pointerHandler(e)));
     toolCleanups.push(fogTool.dispose);
     rail.onToolChange(t => { if (t === 'fog') fogTool.showPopover(); else fogTool.hidePreview(); });
-    const doorTool = createDoorTool(rail, document.querySelector('#viewport'));
-    toolCleanups.push(ctx.world.registerHandler(e => doorTool.pointerHandler(e)));
-    toolCleanups.push(doorTool.dispose);
-    rail.onToolChange(t => { if (t !== 'door') ctx.layers.doors.hidePreview(); });
     const wallTool = createWallTool(rail, document.querySelector('#viewport'));
     toolCleanups.push(ctx.world.registerHandler(e => wallTool.pointerHandler(e)));
     toolCleanups.push(wallTool.dispose);
-    rail.onToolChange(t => { if (t === 'wall') wallTool.showPopover(); });
+    rail.onToolChange(t => { if (t === 'wall') wallTool.showPopover(); else ctx.layers.walls.hidePreview(); });
   }
   if (role.kind === 'char')
     rail.button('🧝', 'Edit character', () => showCharacterPanel(rail, role.charId));
   if (role.kind === 'char') rail.button('⚔', 'Attack', () => attackTool.showPopover());
+  const pingTool = createPingTool(rail, document.querySelector('#viewport'));
+  toolCleanups.push(ctx.world.registerHandler(e => pingTool.pointerHandler(e)), pingTool.dispose);
+  rail.button('📍', 'Ping: then click the map (or just press and hold on the map)', b => rail.setTool('ping', b))
+    .dataset.tool = 'ping';
+  rail.onToolChange(t => document.querySelector('#viewport').classList.toggle('pinging', t === 'ping'));
   const rulerBtn = rail.button('📏', 'Ruler on/off', b => {             // used from Task 13
     const on = localStorage.getItem('vtt_ruler') !== 'off';
     localStorage.setItem('vtt_ruler', on ? 'off' : 'on');

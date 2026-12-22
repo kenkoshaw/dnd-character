@@ -1,7 +1,7 @@
 # D&D Campaign Map
 
 Free shared battle map for remote D&D: accounts that keep your characters,
-one link per campaign, 5 ft grid with calibration, fog of war, doors, monsters
+one link per campaign, 5 ft grid with calibration, fog of war, walls, monsters
 with HP tracking, live token movement with distance rulers.
 
 ## Setup (once)
@@ -17,6 +17,8 @@ with HP tracking, live token movement with distance rulers.
 - Everyone signs in with an email and password. The lobby lists your
   characters (each in at most one campaign: Open, Leave, Edit, Delete), the
   campaigns you run as Dungeon Master, and a box to paste an invite link or code.
+  **Account** (top right) changes your display name, or deletes your account
+  with your characters and the campaigns you run, after you enter your password.
 - Creating a campaign makes you its Dungeon Master and walks you through setup:
   upload a map, calibrate its grid, paint fog of war, then share the invite
   link it shows at the end.
@@ -27,7 +29,7 @@ with HP tracking, live token movement with distance rulers.
 - DM: upload map → place two points on grid intersections (pan/zoom freely,
   a third click adjusts) → OK → fine-tune → set start tile. New maps start
   fully revealed with the grid hidden — press to paint fog on, Ctrl+press
-  (⌘ on Mac) to reveal, and toggle the grid as you like. Doors, monsters, and HP tracking live in the left rail.
+  (⌘ on Mac) to reveal, and toggle the grid as you like. Walls (also for closed doors), monsters, and HP tracking live in the left rail.
 - Rooms: each map is a room, shown as a tab along the top. The DM adds rooms
   with **＋** (one picture can be cropped into several), and unlocks a tab when
   the party gets there; players only see unlocked tabs. Right-click or
@@ -36,6 +38,15 @@ with HP tracking, live token movement with distance rulers.
 - Players: drag your token (only within revealed squares — the label shows
   distance in feet, 5 ft per square including diagonals, and turns red past your walk speed). The 📏 button toggles
   rulers for yourself.
+- Battle: outside a fight everyone moves freely. The DM presses **⚔** to start
+  a battle in the room on screen: each player types the initiative they
+  rolled, the DM types one number per kind of monster, then **Begin battle**.
+  The panel on the right shows the turn order. On your turn you may move up to
+  your walk speed, in as many steps as you like (Ctrl/⌘+Z takes a step back),
+  **Dash** once to double it, **Confirm move** when you are done moving, and
+  **End turn** to pass on. Off your turn your token is locked. The DM can
+  always move anyone, moves the monsters on their turn, presses **Next turn**,
+  and ends the battle. Attacks and actions are left to the table.
 - D&D Beyond (optional): in the 🧝 panel, paste your D&D Beyond character
   link (the character must be **Public**). The board reads your walk speed,
   jump, HP, attacks and portrait, and draws a health ring round your token
@@ -50,6 +61,10 @@ with HP tracking, live token movement with distance rulers.
   stop it. Esc or right-click cancels. Everyone looking at that room sees the
   effect and hears it, and the target shakes red. Nothing changes HP. Pick
   each attack's effect in the 🧝 panel; 🔊/🔇 mutes sound for yourself.
+- Ping: press and hold on the map for half a second (or press 📍, then the
+  map) to drop a pin there for 3 seconds. Everyone looking at that room sees
+  it, in your health ring's colour with your character's name (yellow for the
+  DM). Each player has one pin at a time: a new ping replaces the last.
 - Measure: press 📐, then press and drag on the map. A blue ruler shows the
   distance in feet (a diagonal square counts 5 ft); everyone with rulers on
   sees it, and it goes when you let go. Press 📐 again to switch it off.
@@ -78,5 +93,5 @@ with HP tracking, live token movement with distance rulers.
 
 No build step. `python3 -m http.server 8080` from the repo root and open
 `http://localhost:8080`. Tests: `node --test` (Node ≥ 20). Against local
-emulators instead of the live database, and for the rules suite, see
-`docs/local-testing.md`.
+emulators instead of the live database, and for the rules suite and the
+browser smoke test, see `docs/local-testing.md`.
