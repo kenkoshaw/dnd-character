@@ -27,3 +27,16 @@ export function allCellKeys(grid, mapW, mapH) {
     for (let r = tl.row; r <= br.row; r++) keys.push(cellKey(c, r));
   return keys;
 }
+
+// Every cell on the straight line from cell a to cell b, both included.
+// A fast drag reports few pointer positions; painting only the cell under
+// each would leave gaps between them.
+export function cellsBetween(a, b) {
+  const steps = Math.max(Math.abs(b.col - a.col), Math.abs(b.row - a.row));
+  const cells = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = steps ? i / steps : 0;
+    cells.push({ col: Math.round(a.col + (b.col - a.col) * t), row: Math.round(a.row + (b.row - a.row) * t) });
+  }
+  return cells;
+}
