@@ -11,6 +11,7 @@ button { cursor: pointer; }
 .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; z-index: 100; }
 .modal { background: #22222a; border: 1px solid #3a3a44; border-radius: 10px; padding: 20px; width: 380px; max-height: 80vh; overflow-y: auto; }
 .modal h2 { font-size: 18px; margin-bottom: 12px; }
+.modal .danger-zone { margin-top: 20px; padding-top: 16px; border-top: 1px solid #3a3a44; }
 .modal input, .modal select { width: 100%; padding: 8px; margin: 4px 0 10px; border-radius: 6px; border: 1px solid #444; background: #1a1a20; color: #eee; }
 .role-row { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 6px; border: 1px solid #3a3a44; margin-bottom: 6px; }
 .role-row.free:hover { background: #2c2c34; cursor: pointer; }
@@ -160,5 +161,7 @@ button { cursor: pointer; }
 .role-row small { display: block; font-size: 11px; color: #d08a8a; }
 .role-row button { margin-left: auto; padding: 6px 10px; border-radius: 6px; border: 0; background: #4a72b0; color: #fff; }
 .modal button:not(.primary) { padding: 8px 12px; border-radius: 6px; border: 0; background: #3a3a44; color: #ddd; margin-top: 6px; }
+.modal button.danger { background: #a83a3a; color: #fff; }
+.modal button:disabled { opacity: .5; cursor: default; }
 .claim-banner { position: fixed; top: 0; left: 0; right: 0; background: #4a72b0; color: #fff; text-align: center; padding: 6px; z-index: 150; font-size: 13px; }
 .claim-banner button { margin-left: 10px; padding: 4px 10px; border-radius: 6px; border: 0; background: #fff; color: #23406e; }
