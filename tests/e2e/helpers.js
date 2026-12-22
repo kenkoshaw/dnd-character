@@ -4,11 +4,11 @@ import { expect } from '@playwright/test';
 import { deflateSync } from 'node:zlib';
 
 export const MAP = { w: 1200, h: 800, cell: 50 };
-const PASSWORD = 'emulator-only-1';
+export const PASSWORD = 'emulator-only-1'; // made up; only the Auth emulator ever sees it
 let serial = 0;
 
 // A 1200×800 picture with a line every 50 px: a battle map with a known grid.
-function testMapPng() {
+export function testMapPng() {
   const { w, h, cell } = MAP;
   const row = Buffer.alloc(1 + w * 3);
   const rows = [];
@@ -57,9 +57,9 @@ export async function mapPoint(page, x, y) {
   }, { x, y });
 }
 
-export async function clickMap(page, x, y) {
+export async function clickMap(page, x, y, options) {
   const p = await mapPoint(page, x, y);
-  await page.mouse.click(p.x, p.y);
+  await page.mouse.click(p.x, p.y, options);
 }
 
 // Press at one map point, move to another in steps, release.
@@ -129,3 +129,13 @@ export async function joinCampaign(page, link, characterName) {
   await expect(page.locator('#rail')).toBeVisible();
   await expect(page.locator('#characters .token')).toHaveCount(1);
 }
+
+// The emulated database, read and written as its admin (no rules apply): for
+// checking what a test left behind and for seeding data no screen sets up fast.
+const DB = 'http://127.0.0.1:9000';
+const dbCall = (method, path, body) => fetch(`${DB}/${path}.json?ns=demo-dnd-default-rtdb`, {
+  method, headers: { Authorization: 'Bearer owner' }, body: body === undefined ? undefined : JSON.stringify(body),
+});
+export const dbRead = async path => (await dbCall('GET', path)).json();
+export const dbPut = (path, value) => dbCall('PUT', path, value);
+export const dbDelete = path => dbCall('DELETE', path);
