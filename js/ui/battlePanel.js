@@ -95,7 +95,7 @@ export function createBattlePanel() {
     if (!action) return;
     const run = {
       begin: ops.beginTurns,
-      end: () => (confirm('End the battle? Everyone can move freely again.') ? ops.endBattle() : Promise.resolve()),
+      end: ops.askEndBattle,
       dash: ops.dash,
       confirm: ops.confirmMove,
       endturn: ops.endTurn,

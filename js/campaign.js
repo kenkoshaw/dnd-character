@@ -14,7 +14,7 @@ import { createFxLayer } from './render/fxLayer.js';
 import { createRail } from './ui/rail.js';
 import { showDmPanel } from './ui/dmPanel.js';
 import { createBattlePanel } from './ui/battlePanel.js';
-import { startBattle, endBattle } from './battleOps.js';
+import { startBattle, askEndBattle } from './battleOps.js';
 import { charKey } from './battle.js';
 import { showCharacterPanel } from './ui/characterPanel.js';
 import { createFogTool } from './tools/fogTool.js';
@@ -341,7 +341,7 @@ function startUi(root, role) {
     rail.button('👾', 'Monsters', () => monsterTool.showPopover());
     rail.button('⚙', 'Settings', () => showDmPanel(rail));
     rail.button('⚔', 'Battle: start (or end) a battle in this room', () => {
-      if (ctx.battle) { if (confirm('End the battle? Everyone can move freely again.')) endBattle().catch(err => toast(err.message)); }
+      if (ctx.battle) askEndBattle().catch(err => toast(err.message));
       else if (!ctx.viewMapId || !ctx.grid) toast('Open a room with a map first.');
       else startBattle().catch(err => toast(err.message));
     });
