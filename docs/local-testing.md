@@ -37,7 +37,7 @@ It signs in made-up users through the Auth emulator and tries every case in
 the design (join, leave, claim, DM powers, drags, signed-out reads). The root
 `node --test` skips it unless the emulator variables are set.
 
-## Browser smoke test
+## Browser tests
 
 `tests/e2e/` drives the real site in Chromium with Playwright. The smoke test
 (`smoke.spec.js`): a Dungeon Master signs up and runs the setup wizard, a

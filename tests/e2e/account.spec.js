@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { signUp, createCharacter, createCampaign, joinCampaign, dbRead, PASSWORD } from './helpers.js';
+import { signUp, createCharacter, createCampaign, joinCampaign, dbRead, signedUpNames, PASSWORD } from './helpers.js';
 
 test('account: rename, then delete with everything in it', async ({ browser }) => {
   const dmCtx = await browser.newContext(), plCtx = await browser.newContext();
@@ -54,8 +54,7 @@ test('account: rename, then delete with everything in it', async ({ browser }) =
   expect(await dbRead(`campaigns/${cid}`)).toBeNull();
   const chars = Object.values(await dbRead('characters') || {});
   expect(chars.map(c => c.name)).toEqual(['Thorn']); // only the player's character is left
-  const accounts = await (await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/demo-dnd/accounts:query', { method: 'POST', headers: { ...admin, 'Content-Type': 'application/json' }, body: '{}' })).json();
-  const names = (accounts.userInfo || []).map(u => u.displayName);
+  const names = await signedUpNames();
   expect(names).toContain('Pat Player');
   expect(names).not.toContain('Dana the Great');
 

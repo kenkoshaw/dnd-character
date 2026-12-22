@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { signUp, createCharacter, createCampaign, joinCampaign, mapPoint, MAP, dbRead } from './helpers.js';
+import { signUp, createCharacter, createCampaign, joinCampaign, mapPoint, MAP, dbRead, dbPut } from './helpers.js';
 
 const hold = async (page, x, y, ms = 650) => {
   const p = await mapPoint(page, x, y);
@@ -24,7 +24,7 @@ test('ping: hold or rail button, seen by others, one per player, short', async (
   await createCharacter(player, 'Thorn');
   await joinCampaign(player, link, 'Thorn');
   const charId = Object.keys(await dbRead(`campaigns/${cid}/characters`))[0];
-  await fetch(`${DB}/characters/${charId}.json?${NS}`, { method: 'PATCH', headers: admin, body: JSON.stringify({ ringColor: '#3366ff' }) });
+  await dbPut(`characters/${charId}/ringColor`, '#3366ff');
   await player.waitForTimeout(300);
 
   // a drag (pan) is not a ping

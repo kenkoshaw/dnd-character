@@ -139,3 +139,11 @@ const dbCall = (method, path, body) => fetch(`${DB}/${path}.json?ns=demo-dnd-def
 export const dbRead = async path => (await dbCall('GET', path)).json();
 export const dbPut = (path, value) => dbCall('PUT', path, value);
 export const dbDelete = path => dbCall('DELETE', path);
+
+// Display names of the accounts the Auth emulator holds right now.
+export async function signedUpNames() {
+  const res = await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/demo-dnd/accounts:query', {
+    method: 'POST', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, body: '{}',
+  });
+  return ((await res.json()).userInfo || []).map(u => u.displayName);
+}
