@@ -33,6 +33,15 @@
       revealed square moves them (party split across rooms); fogged square shows why not
 - [ ] Ctrl/⌘+Z undoes your own last move (drag or Move here) and the view follows;
       a DM move pulls that player's view along; locking a room a player views sends them back
+- [ ] Battle: DM ⚔ → every window shows "roll initiative"; players can't move; a player
+      types their own number, the DM the monsters' (one per kind); Begin battle is
+      greyed out until everyone has one
+- [ ] Battle turns: highest initiative first, the token whose turn it is glows; on your
+      turn drags and Move here stop at your walk speed in total; Ctrl/⌘+Z gives a step
+      back; Dash doubles the total once; Confirm move locks the token; End turn passes on;
+      off-turn tokens are locked; a fogged monster kind reads "Hidden enemy" for players
+- [ ] Battle: the DM moves anyone at any time, Next turn skips a monster kind with no
+      tokens left, a new round starts after the last in the order, End battle frees everyone
 - [ ] Tabs: DM rename, reorder by drag, delete (characters move to another open room)
 - [ ] Old campaign (made before rooms) opens with its map as the only open room
 - [ ] Grid visible toggle + color/opacity sync to the player window

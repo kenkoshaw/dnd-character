@@ -146,3 +146,17 @@ button { cursor: pointer; }
 .modal button:not(.primary) { padding: 8px 12px; border-radius: 6px; border: 0; background: #3a3a44; color: #ddd; margin-top: 6px; }
 .claim-banner { position: fixed; top: 0; left: 0; right: 0; background: #4a72b0; color: #fff; text-align: center; padding: 6px; z-index: 150; font-size: 13px; }
 .claim-banner button { margin-left: 10px; padding: 4px 10px; border-radius: 6px; border: 0; background: #fff; color: #23406e; }
+/* battle mode */
+#battle { position: fixed; top: 56px; right: 12px; width: 230px; max-height: calc(100vh - 80px); overflow-y: auto; background: #26262eee; border: 1px solid #3a3a44; border-radius: 10px; padding: 12px; z-index: 45; font-size: 13px; }
+#battle h3 { font-size: 14px; margin-bottom: 8px; }
+#battle ul, #battle ol { list-style: none; margin: 0 0 8px; padding: 0; }
+#battle li { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; }
+#battle li span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#battle li.current { background: #4a72b0; color: #fff; font-weight: 600; }
+#battle li input { width: 58px; padding: 4px 6px; border-radius: 6px; border: 1px solid #444; background: #1a1a20; color: #eee; }
+#battle .battle-move { margin: 4px 0; }
+#battle .help { font-size: 12px; color: #9aa; margin: 4px 0 6px; }
+#battle button { padding: 6px 10px; border-radius: 6px; border: 0; background: #3a3a44; color: #ddd; margin: 4px 4px 0 0; }
+#battle button.primary { background: #4a72b0; color: #fff; }
+#battle button:disabled { opacity: .5; cursor: default; }
+.token.turn { box-shadow: 0 0 0 3px #ffd23c, 0 0 14px 5px rgba(255, 210, 60, .7); }

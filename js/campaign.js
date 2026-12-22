@@ -13,6 +13,9 @@ import { createWallLayer } from './render/wallLayer.js';
 import { createFxLayer } from './render/fxLayer.js';
 import { createRail } from './ui/rail.js';
 import { showDmPanel } from './ui/dmPanel.js';
+import { createBattlePanel } from './ui/battlePanel.js';
+import { startBattle, endBattle } from './battleOps.js';
+import { charKey } from './battle.js';
 import { showCharacterPanel } from './ui/characterPanel.js';
 import { createFogTool } from './tools/fogTool.js';
 import { createDoorTool } from './tools/doorTool.js';
@@ -84,6 +87,7 @@ export function enterCampaign(root, cid, meta) {
     ctx.chooseView?.(); // follow my character into another room
     ctx.layers.tokens.renderCharacters(ctx.characters);
     ctx.refreshRolePopup?.();
+    ctx.battlePanel?.render();
   }));
   ctx.unsubs.push(store.sub(`campaigns/${cid}/meta`, m => {
     if (!m) { toast('This campaign was deleted.'); location.hash = '#/'; return; }
@@ -120,6 +124,21 @@ export function enterCampaign(root, cid, meta) {
   ctx.unsubs.push(store.sub(`campaigns/${cid}/monsterLibrary`, v => {
     ctx.monsterLib = v || {};
     ctx.layers.tokens.renderMonsters(ctx.monsterData, ctx.monsterLib);
+  }));
+
+  // Battle mode (battle.js). A new turn clears a player's undo history
+  // (Ctrl+Z only ever takes back this turn's moves) and re-marks whose turn it is.
+  ctx.battle = null;
+  ctx.unsubs.push(store.sub(`campaigns/${cid}/battle`, b => {
+    const before = ctx.battle?.turn?.n ?? null;
+    ctx.battle = b;
+    ctx.battlePanel?.render();
+    const now = b?.turn?.n ?? null;
+    if (now === before) return;
+    if (ctx.role?.kind === 'char') resetMoves();
+    ctx.layers.tokens.renderCharacters(ctx.characters);
+    ctx.layers.tokens.renderMonsters(ctx.monsterData, ctx.monsterLib);
+    if (now !== null && ctx.role?.kind === 'char' && b.turn.key === charKey(ctx.role.charId)) toast('Your turn!');
   }));
 
   // Reconnect banner (Firebase buffers writes while offline and replays them).
@@ -189,6 +208,7 @@ export function enterCampaign(root, cid, meta) {
       }
       ctx.layers.grid.draw(map.grid, map.image.w, map.image.h);
       ctx.layers.tokens.renderCharacters(ctx.characters);
+      ctx.battlePanel?.render(); // the line-up and hidden names depend on this room's monsters and fog
     });
   }
 
@@ -308,6 +328,10 @@ function startUi(root, role) {
   const attackTool = createAttackTool(rail);
   ctx.startAttack = attackTool.start; // character card, ⚔ button and monster menu
   toolCleanups.push(attackTool.dispose, () => { if (ctx.startAttack === attackTool.start) ctx.startAttack = null; });
+  const battlePanel = createBattlePanel();
+  ctx.battlePanel = battlePanel;
+  toolCleanups.push(() => { battlePanel.dispose(); if (ctx.battlePanel === battlePanel) ctx.battlePanel = null; });
+  battlePanel.render();
   if (role.kind === 'dm') {
     rail.button('☁', 'Fog of war', b => rail.setTool('fog', b)).dataset.tool = 'fog';      // handler Task 12
     rail.button('🚪', 'Doors', b => rail.setTool('door', b)).dataset.tool = 'door';         // handler Task 14
@@ -316,6 +340,11 @@ function startUi(root, role) {
     toolCleanups.push(monsterTool.bindTokenMenus(document.querySelector('#viewport')));
     rail.button('👾', 'Monsters', () => monsterTool.showPopover());
     rail.button('⚙', 'Settings', () => showDmPanel(rail));
+    rail.button('⚔', 'Battle: start (or end) a battle in this room', () => {
+      if (ctx.battle) { if (confirm('End the battle? Everyone can move freely again.')) endBattle().catch(err => toast(err.message)); }
+      else if (!ctx.viewMapId || !ctx.grid) toast('Open a room with a map first.');
+      else startBattle().catch(err => toast(err.message));
+    });
     const fogTool = createFogTool(rail, document.querySelector('#viewport'));
     toolCleanups.push(ctx.world.registerHandler(e => fogTool.pointerHandler(e)));
     toolCleanups.push(fogTool.dispose);
