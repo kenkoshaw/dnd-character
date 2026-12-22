@@ -39,10 +39,12 @@ the design (join, leave, claim, DM powers, drags, signed-out reads). The root
 
 ## Browser smoke test
 
-`tests/e2e/` drives the real site in Chromium with Playwright: a Dungeon
-Master signs up and runs the setup wizard, a player signs up, makes a
-character and joins by the invite link, and each window sees the other's
-changes. It starts its own emulators (ports 9000 and 9099, so stop the ones
+`tests/e2e/` drives the real site in Chromium with Playwright. The smoke test
+(`smoke.spec.js`): a Dungeon Master signs up and runs the setup wizard, a
+player signs up, makes a character and joins by the invite link, and each
+window sees the other's changes. One more file per feature plays that feature
+through with a DM window and a player window: `start-tile`, `walls`, `ping`,
+`measure`, `account` and `battle`. The suite starts its own emulators (ports 9000 and 9099, so stop the ones
 above first) and serves the site on port 8090. Once:
 
 ```bash
@@ -60,5 +62,6 @@ npm --prefix tests/e2e test
 ```
 
 `tests/e2e/helpers.js` holds the steps (sign up, create a campaign, join,
-click or drag on the map) for new tests to reuse. `SITE_DIR=<folder>` tests
+click or drag on the map, read or seed the emulated database) for new tests
+to reuse. `SITE_DIR=<folder>` tests
 another checkout of the site and `SITE_PORT=<port>` moves it off 8090. The root `node --test` does not run this suite.
