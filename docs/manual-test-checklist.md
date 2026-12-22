@@ -72,6 +72,7 @@
 - [ ] Firing: every window viewing that room sees the effect and hears its sound, then the target token shakes red and a hit sound plays; a window on another room sees and hears nothing; the DB node `campaigns/<cid>/fx/<id>` disappears after ~5 s (and at once if the firing tab is closed); reloading afterwards replays nothing
 - [ ] Effect choice: 🧝 panel "Attack effects" lists each attack (an unlinked character: Unarmed Strike) with a select; choice survives reload and Resync; the fired effect matches it; unchosen attacks use the default
 - [ ] Monster attacks: 👾 "Monster attacks": pick a monster, add (name, range, long, effect), remove; the right-click menu lists "Attack: <name>" and fires that effect; a 2×2 monster can hit a character standing next to it
+- [ ] Measure (📐, everyone): press and drag on the map → a blue dashed ruler from square to square with the distance in feet; other windows see it live (unless their 📏 is off); it goes on release and leaves nothing in `drags`; tokens do not move while 📐 is on; 📐 again switches it off
 - [ ] 🔊/🔇 rail button mutes your own browser only, and is remembered after reload
 - [ ] Aiming leaves nothing behind: after firing/cancelling, no `#aim` element, no crosshair, and panning and token drag work again
 - [ ] `node --test` green (Node ≥ 20)

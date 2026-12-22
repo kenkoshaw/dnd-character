@@ -50,6 +50,9 @@ with HP tracking, live token movement with distance rulers.
   stop it. Esc or right-click cancels. Everyone looking at that room sees the
   effect and hears it, and the target shakes red. Nothing changes HP. Pick
   each attack's effect in the 🧝 panel; 🔊/🔇 mutes sound for yourself.
+- Measure: press 📐, then press and drag on the map. A blue ruler shows the
+  distance in feet (a diagonal square counts 5 ft); everyone with rulers on
+  sees it, and it goes when you let go. Press 📐 again to switch it off.
 - Hover any token to see its HP; click a character's name there to see
   their stats and attacks.
 - Everything syncs live and persists — come back to the same URL next session.
