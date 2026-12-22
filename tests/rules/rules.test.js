@@ -10,6 +10,7 @@ import {
   joinUpdate, leaveUpdate, deleteCharacterUpdate, claimCharacterUpdate,
   claimCampaignUpdate, createCampaignUpdate, deleteCampaignUpdate,
 } from '../../js/accounts.js';
+import { battleOrder, turnFor, nextTurn } from '../../js/battle.js';
 
 const DB_HOST = process.env.FIREBASE_DATABASE_EMULATOR_HOST;
 const AUTH_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST;
@@ -352,5 +353,78 @@ describe('database.rules.json', { skip }, () => {
     await allowed(alice.set('campaigns/L/characters/old1/name', 'Renamed'), 'the new DM');
     await denied(alice.set('campaigns/L/characters/new1', { name: 'Unowned' }));
     await denied(bob.set('campaigns/c1/characters/new2', { name: 'Unowned' }));
+  });
+
+  // ---- battle mode (js/battle.js) ----
+  // c1: Bob's character b1 fights a kind of monster, "gob".
+  const fighters = [{ key: 'c:b1', kind: 'char', id: 'b1', name: 'Bram' }, { key: 'm:gob', kind: 'monster', id: 'gob', name: 'Goblin' }];
+  const rolled = { mapId: 'm1', phase: 'initiative', init: { chars: { b1: 15 }, monsters: { gob: 9 } } };
+  const order = battleOrder(fighters, rolled); // Bram, then the goblins
+  const inTurns = turn => ({ mapId: 'm1', phase: 'turns', order, turn });
+  const BATTLE = 'campaigns/c1/battle';
+
+  test('battle: only the DM starts, begins and ends one', async () => {
+    await denied(bob.set(BATTLE, { mapId: 'm1', phase: 'initiative' }), 'a player');
+    await denied(alice.set(BATTLE, { mapId: 'm1', phase: 'initiative' }), 'a stranger');
+    await allowed(dm.set(BATTLE, { mapId: 'm1', phase: 'initiative' }));
+    await denied(bob.patch(BATTLE, { phase: 'turns', order, turn: turnFor(order, 0, 1, 1) }), 'a player begins the turns');
+    await denied(bob.set(`${BATTLE}/order`, order));
+    await allowed(dm.patch(BATTLE, { phase: 'turns', order, turn: turnFor(order, 0, 1, 1) }));
+    await denied(bob.del(BATTLE), 'a player ends it');
+    await allowed(dm.del(BATTLE));
+  });
+
+  test('battle initiative: a player types their own, in range, while it is being rolled', async () => {
+    await denied(bob.set(`${BATTLE}/init/chars/b1`, 12), 'no battle yet');
+    await admin('PUT', BATTLE, { mapId: 'm1', phase: 'initiative' });
+    await allowed(bob.set(`${BATTLE}/init/chars/b1`, 12));
+    await allowed(bob.set(`${BATTLE}/init/chars/b1`, -3));
+    await allowed(bob.del(`${BATTLE}/init/chars/b1`), 'clearing the box');
+    await denied(bob.set(`${BATTLE}/init/chars/b1`, 100), 'out of range');
+    await denied(bob.set(`${BATTLE}/init/chars/b1`, 'high'), 'not a number');
+    await denied(alice.set(`${BATTLE}/init/chars/b1`, 20), "someone else's character");
+    await denied(bob.set(`${BATTLE}/init/chars/a1`, 20), 'a character that is not on this board');
+    await denied(bob.set(`${BATTLE}/init/monsters/gob`, 1), "the monsters' roll");
+    await allowed(dm.set(`${BATTLE}/init/monsters/gob`, 9));
+    await allowed(dm.set(`${BATTLE}/init/chars/b1`, 15), 'the DM fills in for a player');
+    await admin('PUT', BATTLE, inTurns(turnFor(order, 0, 1, 1)));
+    await denied(bob.set(`${BATTLE}/init/chars/b1`, 30), 'the turns have begun');
+  });
+
+  test('battle turn: the player whose turn it is spends movement, dashes, confirms and ends it', async () => {
+    await admin('PUT', BATTLE, inTurns(turnFor(order, 0, 1, 1)));
+    await allowed(bob.set(`${BATTLE}/turn/used`, 10));
+    await allowed(bob.set(`${BATTLE}/turn/used`, 5), 'an undone move gives movement back');
+    await allowed(bob.patch(`${BATTLE}/turn`, { dashed: true }));
+    await allowed(bob.patch(`${BATTLE}/turn`, { confirmed: true }));
+    await allowed(bob.set(`${BATTLE}/turn`, nextTurn(await bob.get(BATTLE))));
+    assert.deepEqual(await bob.get(`${BATTLE}/turn`),
+      { n: 2, i: 1, round: 1, key: 'm:gob', used: 0, dashed: false, confirmed: false });
+    await denied(bob.set(`${BATTLE}/turn/used`, 5), "the monsters' turn");
+    await denied(bob.set(`${BATTLE}/turn`, nextTurn(await bob.get(BATTLE))), "ending the monsters' turn");
+    await allowed(dm.set(`${BATTLE}/turn`, nextTurn(await dm.get(BATTLE))), 'the DM moves it on');
+    assert.deepEqual((await dm.get(`${BATTLE}/turn`)).round, 2);
+  });
+
+  test("battle turn: no cheating on your own turn, and nothing on someone else's", async () => {
+    const mine = turnFor(order, 0, 1, 1);
+    await admin('PUT', BATTLE, inTurns(mine));
+    await denied(alice.set(`${BATTLE}/turn/used`, 5), 'not their character');
+    await denied(alice.set(`${BATTLE}/turn`, nextTurn(inTurns(mine))), 'not their character');
+    await denied(bob.set(`${BATTLE}/turn/used`, -5), 'negative movement');
+    await denied(bob.set(`${BATTLE}/turn/used`, 'none'));
+    await denied(bob.del(`${BATTLE}/turn`));
+    await denied(bob.patch(`${BATTLE}/turn`, { round: 7 }), 'changing the round');
+    await denied(bob.patch(`${BATTLE}/turn`, { key: 'm:gob' }), 'changing whose turn it is in place');
+    await denied(bob.set(`${BATTLE}/turn`, { ...mine, n: 3 }), 'jumping two turns ahead');
+    await denied(bob.set(`${BATTLE}/turn`, { ...nextTurn(inTurns(mine)), used: 20 }), 'a next turn that is not fresh');
+    await denied(bob.set(`${BATTLE}/turn`, { ...nextTurn(inTurns(mine)), key: 'm:dragon' }), 'a next turn for someone not in the order');
+    await denied(bob.set(`${BATTLE}/turn`, { ...nextTurn(inTurns(mine)), charId: 'b1' }), "taking the monsters' turn as their own");
+    await allowed(bob.patch(`${BATTLE}/turn`, { dashed: true, used: 20 }));
+    await denied(bob.patch(`${BATTLE}/turn`, { dashed: false }), 'taking a Dash back');
+    await allowed(bob.patch(`${BATTLE}/turn`, { confirmed: true }));
+    await denied(bob.set(`${BATTLE}/turn/used`, 0), 'moving after confirming');
+    await denied(bob.patch(`${BATTLE}/turn`, { confirmed: false }), 'un-confirming');
+    await allowed(dm.set(`${BATTLE}/turn/used`, 0), 'the DM can correct anything');
   });
 });

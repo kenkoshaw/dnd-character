@@ -36,6 +36,15 @@ with HP tracking, live token movement with distance rulers.
 - Players: drag your token (only within revealed squares — the label shows
   distance in feet, 5 ft per square including diagonals, and turns red past your walk speed). The 📏 button toggles
   rulers for yourself.
+- Battle: outside a fight everyone moves freely. The DM presses **⚔** to start
+  a battle in the room on screen: each player types the initiative they
+  rolled, the DM types one number per kind of monster, then **Begin battle**.
+  The panel on the right shows the turn order. On your turn you may move up to
+  your walk speed, in as many steps as you like (Ctrl/⌘+Z takes a step back),
+  **Dash** once to double it, **Confirm move** when you are done moving, and
+  **End turn** to pass on. Off your turn your token is locked. The DM can
+  always move anyone, moves the monsters on their turn, presses **Next turn**,
+  and ends the battle. Attacks and actions are left to the table.
 - D&D Beyond (optional): in the 🧝 panel, paste your D&D Beyond character
   link (the character must be **Public**). The board reads your walk speed,
   jump, HP, attacks and portrait, and draws a health ring round your token

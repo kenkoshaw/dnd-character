@@ -39,6 +39,13 @@
           }
         },
         "drags": { "$sid": { ".write": "auth != null && (!data.exists() || data.child('by').val() === auth.uid) && (!newData.exists() || (newData.child('by').val() === auth.uid && root.child('campaigns/' + $cid + '/meta').exists()))" } },
+        "battle": {
+          "init": { "chars": { "$charId": {
+            ".write": "auth != null && root.child('campaigns/' + $cid + '/battle/phase').val() === 'initiative' && root.child('campaigns/' + $cid + '/characters/' + $charId + '/owner').val() === auth.uid",
+            ".validate": "newData.isNumber() && newData.val() >= -10 && newData.val() <= 99"
+          } } },
+          "turn": { ".write": "auth != null && data.child('charId').isString() && root.child('campaigns/' + $cid + '/characters/' + data.child('charId').val() + '/owner').val() === auth.uid && newData.hasChildren(['n', 'i', 'round', 'key', 'used', 'dashed', 'confirmed']) && newData.child('used').isNumber() && newData.child('used').val() >= 0 && newData.child('dashed').isBoolean() && newData.child('confirmed').isBoolean() && ((newData.child('n').val() === data.child('n').val() && newData.child('i').val() === data.child('i').val() && newData.child('round').val() === data.child('round').val() && newData.child('key').val() === data.child('key').val() && newData.child('charId').val() === data.child('charId').val() && (newData.child('dashed').val() === true || data.child('dashed').val() !== true) && (data.child('confirmed').val() !== true || (newData.child('confirmed').val() === true && newData.child('used').val() === data.child('used').val() && newData.child('dashed').val() === data.child('dashed').val()))) || (newData.child('n').val() === data.child('n').val() + 1 && (newData.child('round').val() === data.child('round').val() || newData.child('round').val() === data.child('round').val() + 1) && newData.child('used').val() === 0 && newData.child('dashed').val() === false && newData.child('confirmed').val() === false && newData.child('key').val() === newData.parent().child('order').child('' + newData.child('i').val()).child('key').val() && (newData.child('charId').exists() ? newData.child('key').val() === 'c:' + newData.child('charId').val() : newData.child('key').val().beginsWith('m:'))))" }
+        },
         "fx": { "$id": { ".write": "auth != null && (!data.exists() || data.child('by').val() === auth.uid) && (!newData.exists() || (newData.child('by').val() === auth.uid && root.child('campaigns/' + $cid + '/meta').exists()))" } }
       }
     }

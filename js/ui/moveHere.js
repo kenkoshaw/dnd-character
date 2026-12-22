@@ -1,8 +1,9 @@
-import { cellOf, cellKey, cellRect } from '../geometry.js';
+import { cellOf, cellKey, cellRect, distanceFt } from '../geometry.js';
 import { ctx, toast, fallbackRoom } from '../campaign.js';
 import { canMoveHere, roomOf } from '../rooms.js';
 import { insideMap, cellInMap, reachable, mapCellCount } from '../walls.js';
 import { moveCharacter } from '../moves.js';
+import { myMove } from '../battleOps.js';
 import { esc } from './esc.js';
 
 // Right-click, or Ctrl/⌘+click, on the map → "Move <name> here".
@@ -53,10 +54,27 @@ export function bindMoveHere(viewport, rail) {
         maxCells: mapCellCount(ctx.grid, mapW, mapH) + 1000, // big maps must not hit the default give-up
       });
     };
-    const check = () => canMoveHere({
-      isDm, unlocked: Boolean(ctx.rooms.find(x => x.id === room)?.unlocked),
-      revealed: ctx.revealed, key: cellKey(c.col, c.row), inMap, pathBlocked: wallInWay(),
-    });
+    // Battle mode (players): only on your turn, and within the movement left.
+    // → { ok: false, reason } | { ok: true, cost } (cost: feet this move uses)
+    const battleCheck = () => {
+      if (isDm) return { ok: true, cost: 0 };
+      const battle = myMove(ctx.role.charId);
+      if (battle.locked) return { ok: false, reason: battle.reason };
+      if (battle.free) return { ok: true, cost: 0 };
+      const me = ctx.characters[ctx.role.charId];
+      const from = roomOf(me, fallbackRoom()) === room ? me?.positions?.[room] : null;
+      const cost = from ? distanceFt(from, spot, ctx.grid) : 0;
+      return cost > battle.left
+        ? { ok: false, reason: `That is ${cost} ft away and you have ${battle.left} ft of movement left.` }
+        : { ok: true, cost };
+    };
+    const check = () => {
+      const allowed = canMoveHere({
+        isDm, unlocked: Boolean(ctx.rooms.find(x => x.id === room)?.unlocked),
+        revealed: ctx.revealed, key: cellKey(c.col, c.row), inMap, pathBlocked: wallInWay(),
+      });
+      return allowed.ok ? battleCheck() : allowed;
+    };
     const first = check();
 
     const div = document.createElement('div');
@@ -78,7 +96,7 @@ export function bindMoveHere(viewport, rail) {
       if (room !== ctx.viewMapId) return; // the tab changed under the menu
       const now = check(); // the room may have been locked meanwhile
       if (!now.ok) { toast(now.reason); return; }
-      moveCharacter(id, room, spot.x, spot.y).catch(err => toast(err.message));
+      moveCharacter(id, room, spot.x, spot.y, now.cost).catch(err => toast(err.message));
     };
   }
 }
