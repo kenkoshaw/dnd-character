@@ -33,6 +33,16 @@ export function snapCorner(x, y, grid) {
   };
 }
 
+// The edge of a square nearest a world point → its key: the side of the
+// point's square it is closest to (a tie goes to the wall running across).
+export function nearestEdge(x, y, grid) {
+  const fx = (x - grid.offX) / grid.cellPx, fy = (y - grid.offY) / grid.cellPx;
+  const col = Math.round(fx), row = Math.round(fy); // nearest grid lines
+  return Math.abs(fy - row) <= Math.abs(fx - col)
+    ? edgeKey('h', Math.floor(fx), row)
+    : edgeKey('v', col, Math.floor(fy));
+}
+
 // Edge keys of a straight run between two corners, in either direction.
 // Not a straight run (diagonal) or zero length → [].
 export function wallKeysBetween(a, b) {
@@ -294,16 +304,23 @@ export function castRay(from, to, { walls, grid, isOpen, targets = [] } = {}) {
 
 // ---- the wall tool's press-hold-pull ----
 
-// Once the pointer is more than a quarter square from where it was pressed,
-// the direction is fixed to the axis it moved more along: 'h' (a wall running
-// across) or 'v' (running down). null while the pull is still too short.
-export function pullDirection(start, p, grid) {
-  const dx = p.x - start.x, dy = p.y - start.y;
-  if (Math.hypot(dx, dy) <= grid.cellPx / 4) return null;
-  return Math.abs(dx) >= Math.abs(dy) ? 'h' : 'v';
+// Which way the wall runs from its start corner: the axis the pointer is
+// further along, 'h' (a wall running across) or 'v' (running down). null
+// within a quarter square of the corner. The axis is free to change for as
+// long as the pull lasts; `current` (the axis so far) holds until the other
+// one leads by over a tenth of a square, so the wall doesn't flicker along
+// the diagonal.
+export function pullAxis(startCorner, p, grid, current = null) {
+  const c = cornerPoint(startCorner, grid);
+  const dx = Math.abs(p.x - c.x), dy = Math.abs(p.y - c.y);
+  if (Math.max(dx, dy) <= grid.cellPx / 4) return null;
+  const slack = grid.cellPx / 10;
+  if (current === 'h') return dy > dx + slack ? 'v' : 'h';
+  if (current === 'v') return dx > dy + slack ? 'h' : 'v';
+  return dx >= dy ? 'h' : 'v';
 }
 
-// The corner the wall runs to: the one nearest the pointer along the fixed
+// The corner the wall runs to: the one nearest the pointer along the
 // axis, on the start corner's line.
 export function pullEnd(startCorner, axis, p, grid) {
   return axis === 'h'

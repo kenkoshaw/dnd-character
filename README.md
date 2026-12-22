@@ -1,7 +1,7 @@
 # D&D Campaign Map
 
 Free shared battle map for remote D&D: accounts that keep your characters,
-one link per campaign, 5 ft grid with calibration, fog of war, doors, monsters
+one link per campaign, 5 ft grid with calibration, fog of war, walls, monsters
 with HP tracking, live token movement with distance rulers.
 
 ## Setup (once)
@@ -27,7 +27,7 @@ with HP tracking, live token movement with distance rulers.
 - DM: upload map → place two points on grid intersections (pan/zoom freely,
   a third click adjusts) → OK → fine-tune → set start tile. New maps start
   fully revealed with the grid hidden — press to paint fog on, Ctrl+press
-  (⌘ on Mac) to reveal, and toggle the grid as you like. Doors, monsters, and HP tracking live in the left rail.
+  (⌘ on Mac) to reveal, and toggle the grid as you like. Walls (also for closed doors), monsters, and HP tracking live in the left rail.
 - Rooms: each map is a room, shown as a tab along the top. The DM adds rooms
   with **＋** (one picture can be cropped into several), and unlocks a tab when
   the party gets there; players only see unlocked tabs. Right-click or

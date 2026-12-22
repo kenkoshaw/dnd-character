@@ -8,7 +8,7 @@ import { esc } from './esc.js';
 // Right-click, or Ctrl/⌘+click, on the map → "Move <name> here".
 // Players: their own character, revealed squares of an unlocked room.
 // DM: any character that isn't hidden, any square. Tools that use Ctrl
-// (fog, doors) win while active; tokens keep their drag and menus.
+// (fog, walls) win while active; tokens keep their drag and menus.
 export function bindMoveHere(viewport, rail) {
   const applies = e => rail === ctx.rail && !rail.getTool() && ctx.role && ctx.grid
     && ctx.viewMapId && !e.target.closest('.token');
