@@ -7,6 +7,7 @@ import { onChildAdded, push } from 'https://www.gstatic.com/firebasejs/10.12.2/f
 import {
   getAuth, connectAuthEmulator, onAuthStateChanged, signInWithEmailAndPassword,
   createUserWithEmailAndPassword, sendPasswordResetEmail, signOut as fbSignOut, updateProfile,
+  deleteUser, reauthenticateWithCredential, EmailAuthProvider,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 
 let db;
@@ -60,6 +61,10 @@ export function subWhere(path, child, value, cb) {
 
 // Arm presence cleanup for an arbitrary path (e.g. in-flight drag streams):
 // if this tab dies, the server deletes the node.
+// One read of the children of `path` whose `child` equals `value`.
+export const readWhere = async (path, child, value) =>
+  (await get(query(ref(db, path), orderByChild(child), equalTo(value)))).val();
+
 export function dropOnDisconnect(path) {
   onDisconnect(ref(db, path)).remove();
 }
@@ -99,4 +104,16 @@ export async function signUp(name, email, password) {
 }
 
 export const resetPassword = email => sendPasswordResetEmail(auth, email);
+
+// The name on the sign-in itself (the profile at users/<uid> also has it).
+export const setDisplayName = name => updateProfile(auth.currentUser, { displayName: name });
+
+// Checks the signed-in user's password; throws an auth error when it is wrong.
+// A fresh check is also what lets deleteSignIn go through.
+export const confirmPassword = password =>
+  reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(auth.currentUser.email, password));
+
+// Removes the sign-in for good and signs out. Delete the user's data first:
+// afterwards nobody is allowed to.
+export const deleteSignIn = () => deleteUser(auth.currentUser);
 export const signOut = () => fbSignOut(auth);
