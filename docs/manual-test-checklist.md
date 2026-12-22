@@ -25,6 +25,9 @@
       "This is mine" on an old character moves it into your account, same token
 - [ ] Pick DM / pick your character — same role selectable from two tabs
 - [ ] Role popup background = fogged player view, never the bare map
+- [ ] ⏏ Switch role with a panel open (⚙ Settings, 🧝) → the panel closes; nothing shows behind the role popup
+- [ ] ⚙ Settings shows the invite link with Copy link; it is the same link the setup wizard gave
+- [ ] Panels: text boxes and selects are dark like the rest of the board; the main button of each panel is blue
 - [ ] Map upload → calibrate (two clicks) → grid matches the map's printed grid
 - [ ] Transparent-PNG map: transparent regions render white, not black
 - [ ] Start tile: a character with no room yet spawns on the first open room's start tile
@@ -39,6 +42,7 @@
 - [ ] Player drag: live in DM window, blocked by fog, snaps back on fog drop
 - [ ] Ruler: shows both directions, red past walk speed, per-user toggle,
       clears on release and on toggle-off; killed tab mid-drag leaves no ghost
+- [ ] Fog: one fast drag across the map paints an unbroken line (no skipped squares), also diagonally
 - [ ] Fog: press/drag hides; Ctrl/⌘+press reveals (green preview); 15×15 brush;
       Mac Ctrl+click no context menu; player updates only on release; reveal all / hide all
 - [ ] View can't pan off the map at any zoom; zoom-out stops at fit; window resize re-clamps
