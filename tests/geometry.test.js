@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   screenToWorld, worldToScreen, cellOf, cellKey, parseCellKey, cellRect,
-  distanceFt, clampView, calibrate, snapDoor, clampToRevealed, dragMoved,
+  distanceFt, clampView, calibrate, clampToRevealed, dragMoved,
 } from '../js/geometry.js';
 
 const view = { panX: 100, panY: 50, zoom: 2 };
@@ -59,14 +59,6 @@ test('calibrate: Y-axis only (points on one column)', () => {
   assert.equal(g.cellPx, 50);
 });
 
-test('snapDoor snaps to nearest grid line, half-cell steps along it', () => {
-  // near vertical line x=60; y snaps to the 25px half-cell lattice from offY=20
-  // (…95, 120, 145…) → 132 lands on 120: a door straddling two cells.
-  assert.deepEqual(snapDoor(62, 132, grid), { x: 60, y: 120, orientation: 'v' });
-  // near horizontal line y=70 → horizontal door
-  assert.deepEqual(snapDoor(90, 68, grid), { x: 85, y: 70, orientation: 'h' });
-});
-
 test('calibrate rejects invalid input with null', () => {
   const p1 = { x: 60, y: 70 }, p2 = { x: 260, y: 72 };
   assert.equal(calibrate(p1, p2, 0, 0), null);      // both counts cleared
@@ -74,11 +66,6 @@ test('calibrate rejects invalid input with null', () => {
   assert.equal(calibrate(p1, p2, NaN, NaN), null);
   assert.equal(calibrate(p1, { x: 60.4, y: 70.2 }, 4, 4), null); // near-identical points
   assert.equal(calibrate(p1, p2, 0, 4), null);      // Y count given but points share a row
-});
-
-test('snapDoor exact tie between lines resolves to vertical', () => {
-  // point equidistant from vertical line x=60 and horizontal line y=70
-  assert.deepEqual(snapDoor(65, 75, grid), { x: 60, y: 70, orientation: 'v' });
 });
 
 test('distanceFt is 0 within one square', () => {
