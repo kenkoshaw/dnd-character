@@ -1,0 +1,131 @@
+// Steps a person takes in the app, for the browser tests. Every account and
+// campaign is made up and lives in the Firebase emulators only.
+import { expect } from '@playwright/test';
+import { deflateSync } from 'node:zlib';
+
+export const MAP = { w: 1200, h: 800, cell: 50 };
+const PASSWORD = 'emulator-only-1';
+let serial = 0;
+
+// A 1200×800 picture with a line every 50 px: a battle map with a known grid.
+function testMapPng() {
+  const { w, h, cell } = MAP;
+  const row = Buffer.alloc(1 + w * 3);
+  const rows = [];
+  for (let y = 0; y < h; y++) {
+    row[0] = 0; // filter: none
+    for (let x = 0; x < w; x++) {
+      const line = x % cell === 0 || y % cell === 0;
+      row.set(line ? [60, 50, 40] : [70, 90, 70], 1 + x * 3);
+    }
+    rows.push(Buffer.from(row));
+  }
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const out = Buffer.alloc(body.length + 8);
+    out.writeUInt32BE(data.length, 0);
+    body.copy(out, 4);
+    out.writeUInt32BE(crc32(body), body.length + 4);
+    return out;
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(w, 0);
+  head.writeUInt32BE(h, 4);
+  head.set([8, 2, 0, 0, 0], 8); // 8-bit RGB
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', head), chunk('IDAT', deflateSync(Buffer.concat(rows))), chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+function crc32(buf) {
+  let c = ~0;
+  for (const byte of buf) {
+    c ^= byte;
+    for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+  }
+  return ~c >>> 0;
+}
+
+// Where a point of the map picture (in picture pixels) is on the screen.
+export async function mapPoint(page, x, y) {
+  await page.waitForFunction(() => document.querySelector('#mapImg')?.naturalWidth > 0); // picture loaded
+  return page.locator('#mapImg').evaluate((img, p) => {
+    const r = img.getBoundingClientRect();
+    const scale = r.width / img.naturalWidth;
+    return { x: r.left + p.x * scale, y: r.top + p.y * scale };
+  }, { x, y });
+}
+
+export async function clickMap(page, x, y) {
+  const p = await mapPoint(page, x, y);
+  await page.mouse.click(p.x, p.y);
+}
+
+// Press at one map point, move to another in steps, release.
+export async function dragMap(page, from, to) {
+  const a = await mapPoint(page, from.x, from.y);
+  const b = await mapPoint(page, to.x, to.y);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y, { steps: 8 });
+  await page.mouse.up();
+}
+
+// New account, ending in the lobby.
+export async function signUp(page, name) {
+  const email = `${name.toLowerCase().replace(/\W+/g, '-')}-${Date.now()}-${++serial}@example.test`;
+  await page.goto('/?emu');
+  await page.getByRole('link', { name: 'Create an account' }).click();
+  await page.locator('#auName').fill(name);
+  await page.locator('#auEmail').fill(email);
+  await page.locator('#auPw').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.locator('.lobby')).toBeVisible();
+}
+
+// From the lobby: a character with a name only.
+export async function createCharacter(page, name) {
+  await page.locator('#lbNew summary').click();
+  await page.locator('#ncName').fill(name);
+  await page.locator('#ncCreate').click();
+  await expect(page.locator('#lbChars .lobby-item', { hasText: name })).toBeVisible();
+}
+
+// From the lobby: a campaign taken through the whole setup wizard (upload,
+// crop, grid, start tile, fog step). Ends on the board as Dungeon Master and
+// returns the invite link.
+export async function createCampaign(page, name) {
+  const startTile = { col: 8, row: 6 };
+  await page.locator('#lbCampName').fill(name);
+  await page.locator('#lbCampName').press('Enter');
+  await page.locator('#suFile').setInputFiles({ name: 'test-map.png', mimeType: 'image/png', buffer: testMapPng() });
+  await page.locator('#rcCreate').click();
+  await expect(page.locator('.popover h3')).toHaveText('Calibrate grid');
+
+  // Two grid corners ten squares apart each way.
+  await clickMap(page, 600, 100);
+  await clickMap(page, 1100, 600);
+  await page.locator('#calOk').click();
+  await page.locator('#calNx').fill('10');
+  await page.locator('#calNy').fill('10');
+  await page.locator('#calGo').click();
+  expect(Number(await page.locator('#tCell').inputValue())).toBeCloseTo(MAP.cell, 0);
+  await page.locator('#tNext').click();
+  await clickMap(page, (startTile.col + 0.5) * MAP.cell, (startTile.row + 0.5) * MAP.cell);
+  await page.locator('#calSave').click();
+
+  await page.locator('#suDone').click();
+  const link = await page.locator('.popover input[readonly]').inputValue();
+  await page.getByRole('button', { name: 'Start playing' }).click();
+  await expect(page.locator('.popover')).toHaveCount(0);
+  return link;
+}
+
+// Open an invite link and bring one of this account's free characters.
+export async function joinCampaign(page, link, characterName) {
+  await page.goto(link);
+  await page.locator('.role-row.free', { hasText: characterName }).click();
+  await expect(page.locator('#rail')).toBeVisible();
+  await expect(page.locator('#characters .token')).toHaveCount(1);
+}

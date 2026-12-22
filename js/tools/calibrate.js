@@ -1,4 +1,4 @@
-import { calibrate, cellOf } from '../geometry.js';
+import { calibrate, cellOf, cellRect } from '../geometry.js';
 import { allCellKeys } from '../fogLogic.js';
 import * as store from '../store.js';
 import { ctx } from '../campaign.js';
@@ -53,6 +53,16 @@ export function openCalibration(rail, mapId, map, onDone) {
     render();
   }
 
+  // ---- start tile highlight (start-tile step only) ----
+  const tileMark = document.createElement('div');
+  tileMark.className = 'start-tile';
+  ctx.world.el.appendChild(tileMark);
+  function showStartTile() {
+    if (mode !== 'startTile' || !startTile) { tileMark.style.display = 'none'; return; }
+    const r = cellRect(startTile.col, startTile.row, grid);
+    tileMark.style.cssText = `display:block;left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`;
+  }
+
   // Click-vs-drag: pointerdown falls through (return false) so pan/zoom keep
   // working during setup; a release within 5px of the press places a point.
   const onDown = e => {
@@ -75,6 +85,7 @@ export function openCalibration(rail, mapId, map, onDone) {
     active = false;
     unregister();
     clearMarkers();
+    tileMark.remove();
     if (fogCanvas) fogCanvas.style.display = '';
     // Repaint synced state so an abandoned calibration's preview doesn't linger.
     if (ctx.grid && ctx.mapSize.w) {
@@ -85,6 +96,7 @@ export function openCalibration(rail, mapId, map, onDone) {
   rail.setExclusive(cancel); // closes any previously-open calibration too
 
   function render() {
+    showStartTile();
     rail.showPopover(p => {
       if (mode === 'clicks') {
         p.innerHTML = `<h3>Calibrate grid</h3>
@@ -126,8 +138,8 @@ export function openCalibration(rail, mapId, map, onDone) {
       }
       if (mode === 'tune') { renderTune(p); return; }
       p.innerHTML = `<h3>Choose the starting tile</h3>
-        <p class="help">Click the square where new characters should appear.
-        Dragging still pans the map.</p>
+        <p class="help">Click the square where new characters should appear; it is
+        highlighted in green. Dragging still pans the map.</p>
         <p class="help"><b>${startTile ? `Start tile: column ${startTile.col}, row ${startTile.row}` : 'No tile chosen yet.'}</b></p>
         <button class="primary" id="calSave" ${startTile ? '' : 'disabled'}>Save map setup</button>`;
       p.querySelector('#calSave').onclick = save;

@@ -3,6 +3,7 @@ import { ctx, toast } from '../campaign.js';
 import { openRoomCropper } from './rectCropper.js';
 import { createRoom } from '../roomOps.js';
 import { openCalibration } from '../tools/calibrate.js';
+import { addInviteLink } from './inviteLink.js';
 
 // First-run guided setup — the campaign creator is assumed to be the DM.
 // Upload map → calibration flow (step 2) → paint fog → share link.
@@ -17,19 +18,27 @@ export function runSetup(rail) {
         rooms later with <b>＋</b> on the tab bar.</p>
         <label for="suFile">Map image</label>
         <input id="suFile" type="file" accept="image/*">`;
-      if (ctx.viewMapId) { // refresh mid-setup: the earlier upload survives
+      // Refresh mid-setup: the earlier upload survives. Its room loads a
+      // moment after this popover opens, so the button waits for the rooms.
+      let uploading = false;
+      const offerContinue = () => {
+        if (!p.isConnected || uploading || !ctx.viewMapId || p.querySelector('#suContinue')) return;
         const btn = document.createElement('button');
+        btn.id = 'suContinue';
         btn.textContent = 'Continue with the already-uploaded map';
         btn.onclick = async () => {
           const m = await store.readOnce(`campaigns/${ctx.cid}/maps/${ctx.viewMapId}`);
           if (m) openCalibration(rail, ctx.viewMapId, m, stepFog);
         };
         p.appendChild(btn);
-      }
+      };
+      // Registered after the campaign's own rooms subscription, so the view is chosen first.
+      ctx.unsubs.push(store.sub(`campaigns/${ctx.cid}/rooms`, offerContinue));
       p.querySelector('#suFile').onchange = async e => {
         const file = e.target.files[0];
         e.target.value = '';
         if (!file) return;
+        uploading = true; // the new room is not an "already-uploaded" one
         try {
           let mapId = null;
           await openRoomCropper(file, {
@@ -39,7 +48,7 @@ export function runSetup(rail) {
           ctx.setView(mapId);
           const m = await store.readOnce(`campaigns/${ctx.cid}/maps/${mapId}`);
           openCalibration(rail, mapId, m, stepFog); // step 2 of 3 is calibration
-        } catch (err) { toast(err.message); }
+        } catch (err) { toast(err.message); } finally { uploading = false; }
       };
     });
   }
@@ -67,20 +76,12 @@ export function runSetup(rail) {
       p.innerHTML = `<h3>Invite your players</h3>
         <p class="help">Players sign in, open this link (or paste it into <b>Join a
         campaign</b> in their lobby) and bring one of their characters. It's the
-        same link every session — everything is saved automatically.</p>
-        <input id="suLink" readonly>
-        <button class="primary" id="suCopy">Copy link</button>
-        <button id="suClose">Start playing</button>`;
-      p.querySelector('#suLink').value = location.href;
-      p.querySelector('#suCopy').onclick = async () => {
-        try {
-          await navigator.clipboard.writeText(location.href);
-          p.querySelector('#suCopy').textContent = 'Copied ✓';
-        } catch {
-          p.querySelector('#suLink').select(); // clipboard blocked: leave it selected
-        }
-      };
-      p.querySelector('#suClose').onclick = () => rail.closePopover();
+        same link every session — everything is saved automatically. The link
+        stays in <b>⚙ Settings</b>.</p>`;
+      const close = document.createElement('button');
+      close.textContent = 'Start playing';
+      close.onclick = () => rail.closePopover();
+      addInviteLink(p).appendChild(close);
     });
   }
 }

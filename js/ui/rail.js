@@ -1,4 +1,4 @@
-// Floating left tool rail. DM: fog/door/monsters/settings + ruler. Player: ruler only
+// Floating left tool rail. DM: fog/walls/monsters/settings + ruler. Player: ruler only
 // (character panel button added in Task 16). Tool buttons toggle; popovers mount beside.
 export function createRail(role) {
   document.querySelector('#rail')?.remove();
@@ -7,7 +7,7 @@ export function createRail(role) {
   rail.id = 'rail';
   document.body.appendChild(rail);
 
-  let activeTool = null;           // 'fog' | 'door' | 'wall' | null
+  let activeTool = null;           // 'fog' | 'wall' | null
   let openPopover = null;
   const toolListeners = [];
 
@@ -47,6 +47,7 @@ export function createRail(role) {
   return {
     rail, button, setTool, showPopover, closePopover,
     setExclusive, clearExclusive, closeExclusive,
+    hasExclusive: () => Boolean(exclusiveClose),
     getTool: () => activeTool,
     onToolChange: fn => toolListeners.push(fn),
     isDm: role.kind === 'dm',

@@ -4,11 +4,18 @@
       email in use and short password show friendly messages; Forgot password sends the email
 - [ ] Email/Password sign-in switched off in Firebase → "Accounts aren't switched on yet"
 - [ ] Lobby: "Signed in as <name>", Sign out returns to the sign-in screen
+- [ ] Lobby → Account: a new display name shows in the lobby at once and after reload, and on your
+      campaigns as their Dungeon Master's name; a blank name is refused
+- [ ] Lobby → Account → Delete my account: a wrong password shows "Wrong email or password." and
+      deletes nothing; the right one deletes your characters, your campaigns and your profile, returns
+      to the sign-in screen, and the old email and password no longer sign in; another player's
+      character that was in one of those campaigns shows as Free in their lobby
 - [ ] New character: name + picture + speed; name + D&D Beyond link only (name and
       portrait come from D&D Beyond); name only → letter placeholder picture
 - [ ] Edit (name, speed, picture, D&D Beyond link/resync/unlink) and Delete (confirm) in the lobby
 - [ ] Create campaign in the lobby → opens it and runs the guided setup (owner only)
 - [ ] New campaign runs guided setup: upload → crop → calibrate → fog → share link (copy works)
+- [ ] Reload after the crop, before finishing setup → step 1 offers "Continue with the already-uploaded map", which opens grid calibration; a brand-new campaign shows no such button
 - [ ] Invite link opened while signed out → sign in → lands in that campaign
 - [ ] Join by pasting the link or the bare code in the lobby
 - [ ] Join dialog: free characters join (token spawns on the start tile); a character in
@@ -25,26 +32,39 @@
       "This is mine" on an old character moves it into your account, same token
 - [ ] Pick DM / pick your character — same role selectable from two tabs
 - [ ] Role popup background = fogged player view, never the bare map
+- [ ] ⏏ Switch role with a panel open (⚙ Settings, 🧝) → the panel closes; nothing shows behind the role popup
+- [ ] ⚙ Settings shows the invite link with Copy link; it is the same link the setup wizard gave
+- [ ] Panels: text boxes and selects are dark like the rest of the board; the main button of each panel is blue
 - [ ] Map upload → calibrate (two clicks) → grid matches the map's printed grid
 - [ ] Transparent-PNG map: transparent regions render white, not black
 - [ ] Start tile: a character with no room yet spawns on the first open room's start tile
+- [ ] Map setup, start-tile step: the chosen square is highlighted in green and follows a
+  new click; reopening Calibrate shows the saved tile; the highlight goes on save or cancel
 - [ ] Rooms: ＋ crops two rooms from one picture (both locked; players see no new tab);
       unlock → players see it; a player views it without moving; Move here on a
       revealed square moves them (party split across rooms); fogged square shows why not
 - [ ] Ctrl/⌘+Z undoes your own last move (drag or Move here) and the view follows;
       a DM move pulls that player's view along; locking a room a player views sends them back
+- [ ] Battle: DM ⚔ → every window shows "roll initiative"; players can't move; a player
+      types their own number, the DM the monsters' (one per kind); Begin battle is
+      greyed out until everyone has one
+- [ ] Battle turns: highest initiative first, the token whose turn it is glows; on your
+      turn drags and Move here stop at your walk speed in total; Ctrl/⌘+Z gives a step
+      back; Dash doubles the total once; Confirm move locks the token; End turn passes on;
+      off-turn tokens are locked; a fogged monster kind reads "Hidden enemy" for players
+- [ ] Battle: the DM moves anyone at any time, Next turn skips a monster kind with no
+      tokens left, a new round starts after the last in the order, End battle frees everyone
 - [ ] Tabs: DM rename, reorder by drag, delete (characters move to another open room)
 - [ ] Old campaign (made before rooms) opens with its map as the only open room
 - [ ] Grid visible toggle + color/opacity sync to the player window
 - [ ] Player drag: live in DM window, blocked by fog, snaps back on fog drop
 - [ ] Ruler: shows both directions, red past walk speed, per-user toggle,
       clears on release and on toggle-off; killed tab mid-drag leaves no ghost
+- [ ] Fog: one fast drag across the map paints an unbroken line (no skipped squares), also diagonally
 - [ ] Fog: press/drag hides; Ctrl/⌘+press reveals (green preview); 15×15 brush;
       Mac Ctrl+click no context menu; player updates only on release; reveal all / hide all
 - [ ] View can't pan off the map at any zoom; zoom-out stops at fit; window resize re-clamps
 - [ ] Character tokens nearly fill a square; ruler counts diagonals as 5 ft
-- [ ] Doors: snap preview h/v flips near intersections, add, delete (preview
-      never blocks deleting), hidden under fog for players
 - [ ] Monsters: add PNG with HP, spawn at view center, copy (stays in bounds),
       delete, resize ¼/1×1/2×2, fog culling for players, HP edit, "HP visible
       to players" toggle, library default max updates for future copies
@@ -61,7 +81,9 @@
 - [ ] Linked token shows the D&D Beyond portrait; uploading a picture replaces it, "Use D&D Beyond picture" brings it back
 - [ ] Hover shows name · HP only; clicking the name opens the read-only card (any character; "Edit" only on your own)
 - [ ] Drag a token, keep the mouse still, Ctrl+Z → the hover label closes
-- [ ] Walls (DM 🧱): press on a grid line, hold, pull along it → a thin red line snaps to the grid corners and is saved on release; Esc or letting go outside the window saves nothing
+- [ ] Walls (DM 🧱): press on a grid corner, hold, pull → a thick red line snaps to the grid corners and is saved on release; swinging the pointer from across to down mid-pull turns the wall, and it ends straight; Esc or letting go outside the window saves nothing
+- [ ] Walls: clicking a side of a square puts a one-square wall there, clicking it again takes it down (a door closing and opening); the hover preview is dashed white over a wall that a click would remove
+- [ ] No Doors button in the rail; a room that had doors shows none
 - [ ] Walls are visible only to the DM; a player's drag stops before a wall, and Move here never routes through one
 - [ ] Tokens stay on the map picture: dragging past the edge slides along it instead of leaving the map
 - [ ] Attacks, aiming: own card attack button, ⚔ rail popover and a DM monster's "Attack: <name>" all start aim mode (crosshair cursor, line from the token to the pointer)
@@ -75,4 +97,6 @@
 - [ ] Measure (📐, everyone): press and drag on the map → a blue dashed ruler from square to square with the distance in feet; other windows see it live (unless their 📏 is off); it goes on release and leaves nothing in `drags`; tokens do not move while 📐 is on; 📐 again switches it off
 - [ ] 🔊/🔇 rail button mutes your own browser only, and is remembered after reload
 - [ ] Aiming leaves nothing behind: after firing/cancelling, no `#aim` element, no crosshair, and panning and token drag work again
+- [ ] Ping: press and hold on the map for half a second → a pin (upside-down teardrop) drops on that spot in your ring colour with your character's name, in every window looking at that room; it goes after 3 seconds
+- [ ] Ping: 📍 then one press on the map does the same and switches itself off; the DM's pin is yellow and says DM; a second ping from the same player replaces the first; a drag still pans without pinging
 - [ ] `node --test` green (Node ≥ 20)

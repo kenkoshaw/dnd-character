@@ -120,6 +120,18 @@ export function createCampaignUpdate(uid, ownerName, cid, name, now = Date.now()
   };
 }
 
+// A display name as typed → trimmed, at most 40 characters ('' when blank).
+export const cleanDisplayName = text => String(text ?? '').trim().slice(0, 40);
+
+// A new display name: my profile, and the "run by" name on each campaign I
+// own (ownedCids: only ones that still exist and are mine, or the update is
+// refused).
+export function renameUpdate(uid, name, ownedCids = []) {
+  const updates = { [`users/${uid}/name`]: name };
+  for (const cid of ownedCids) updates[`campaigns/${cid}/meta/ownerName`] = name;
+  return updates;
+}
+
 // exists: false when the campaign is already gone and only the lobby's index
 // entry is left (deleting a missing campaign would be refused).
 // myCharIds: the DM's own characters in it, freed in the same update.
