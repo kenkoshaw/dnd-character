@@ -94,4 +94,4 @@ with HP tracking, live token movement with distance rulers.
 No build step. `python3 -m http.server 8080` from the repo root and open
 `http://localhost:8080`. Tests: `node --test` (Node ≥ 20). Against local
 emulators instead of the live database, and for the rules suite and the
-browser smoke test, see `docs/local-testing.md`.
+browser tests, see `docs/local-testing.md`.
