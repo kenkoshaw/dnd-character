@@ -17,19 +17,27 @@ export function runSetup(rail) {
         rooms later with <b>＋</b> on the tab bar.</p>
         <label for="suFile">Map image</label>
         <input id="suFile" type="file" accept="image/*">`;
-      if (ctx.viewMapId) { // refresh mid-setup: the earlier upload survives
+      // Refresh mid-setup: the earlier upload survives. Its room loads a
+      // moment after this popover opens, so the button waits for the rooms.
+      let uploading = false;
+      const offerContinue = () => {
+        if (!p.isConnected || uploading || !ctx.viewMapId || p.querySelector('#suContinue')) return;
         const btn = document.createElement('button');
+        btn.id = 'suContinue';
         btn.textContent = 'Continue with the already-uploaded map';
         btn.onclick = async () => {
           const m = await store.readOnce(`campaigns/${ctx.cid}/maps/${ctx.viewMapId}`);
           if (m) openCalibration(rail, ctx.viewMapId, m, stepFog);
         };
         p.appendChild(btn);
-      }
+      };
+      // Registered after the campaign's own rooms subscription, so the view is chosen first.
+      ctx.unsubs.push(store.sub(`campaigns/${ctx.cid}/rooms`, offerContinue));
       p.querySelector('#suFile').onchange = async e => {
         const file = e.target.files[0];
         e.target.value = '';
         if (!file) return;
+        uploading = true; // the new room is not an "already-uploaded" one
         try {
           let mapId = null;
           await openRoomCropper(file, {
@@ -39,7 +47,7 @@ export function runSetup(rail) {
           ctx.setView(mapId);
           const m = await store.readOnce(`campaigns/${ctx.cid}/maps/${mapId}`);
           openCalibration(rail, mapId, m, stepFog); // step 2 of 3 is calibration
-        } catch (err) { toast(err.message); }
+        } catch (err) { toast(err.message); } finally { uploading = false; }
       };
     });
   }
