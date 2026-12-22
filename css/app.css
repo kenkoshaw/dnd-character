@@ -70,7 +70,10 @@ button { cursor: pointer; }
 .popover h3 { font-size: 14px; margin-bottom: 8px; }
 .popover label { display: block; font-size: 12px; margin: 8px 0 2px; color: #aaa; }
 .popover input, .popover select { width: 100%; }
+.popover input:not([type=range], [type=checkbox], [type=color], [type=file]), .popover select { padding: 6px 8px; margin: 2px 0; border-radius: 6px; border: 1px solid #444; background: #1a1a20; color: #eee; }
 .popover button { padding: 6px 10px; border-radius: 6px; border: 0; background: #3a3a44; color: #ddd; margin: 4px 4px 0 0; }
+.popover button.primary { background: #4a72b0; color: #fff; }
+.popover button:disabled { opacity: .5; cursor: default; }
 .thumb-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .thumb-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; cursor: pointer; border: 1px solid #3a3a44; }
 
