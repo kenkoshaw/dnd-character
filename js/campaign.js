@@ -8,14 +8,12 @@ import { createGridLayer } from './render/gridLayer.js';
 import { createTokenLayer } from './render/tokenLayer.js';
 import { createFogLayer } from './render/fogLayer.js';
 import { createOverlayLayer } from './render/overlayLayer.js';
-import { createDoorLayer } from './render/doorLayer.js';
 import { createWallLayer } from './render/wallLayer.js';
 import { createFxLayer } from './render/fxLayer.js';
 import { createRail } from './ui/rail.js';
 import { showDmPanel } from './ui/dmPanel.js';
 import { showCharacterPanel } from './ui/characterPanel.js';
 import { createFogTool } from './tools/fogTool.js';
-import { createDoorTool } from './tools/doorTool.js';
 import { createWallTool } from './tools/wallTool.js';
 import { createMonsterTool } from './tools/monsterTool.js';
 import { createAttackTool } from './tools/attackTool.js';
@@ -65,10 +63,9 @@ export function enterCampaign(root, cid, meta) {
   ctx.layers = {
     map: createMapLayer(ctx.world.el),
     grid: createGridLayer(ctx.world.el),
-    // later tasks append: doors, monsters, fog, characters, overlay (this order)
+    // later tasks append: monsters, fog, characters, overlay (this order)
   };
   ctx.layers.tokens = createTokenLayer(ctx.world.el);
-  ctx.layers.doors = createDoorLayer(ctx.world.el, ctx.layers.tokens.monstersEl);
   ctx.layers.fog = createFogLayer(ctx.world.el, ctx.layers.tokens.charsEl);
   ctx.layers.walls = createWallLayer(ctx.world.el, ctx.layers.tokens.charsEl);
   ctx.layers.overlay = createOverlayLayer(ctx.world.el);
@@ -177,7 +174,6 @@ export function enterCampaign(root, cid, meta) {
       ctx.startTile = map.startTile || null;
       ctx.revealed = new Set(Object.keys(map.fog || {}));
       ctx.layers.fog.draw(ctx.revealed, ctx.fogPreview || null);
-      ctx.layers.doors.render(map.doors);
       ctx.walls = new Set(Object.keys(map.walls || {}));
       ctx.layers.walls.render(); // skips itself unless walls, room, grid or role changed
       ctx.monsterData = map.monsters || {};
@@ -310,7 +306,6 @@ function startUi(root, role) {
   toolCleanups.push(attackTool.dispose, () => { if (ctx.startAttack === attackTool.start) ctx.startAttack = null; });
   if (role.kind === 'dm') {
     rail.button('☁', 'Fog of war', b => rail.setTool('fog', b)).dataset.tool = 'fog';      // handler Task 12
-    rail.button('🚪', 'Doors', b => rail.setTool('door', b)).dataset.tool = 'door';         // handler Task 14
     rail.button('🧱', 'Walls', b => rail.setTool('wall', b)).dataset.tool = 'wall';
     const monsterTool = createMonsterTool(rail, () => ctx.monsterLib);
     toolCleanups.push(monsterTool.bindTokenMenus(document.querySelector('#viewport')));
@@ -320,14 +315,10 @@ function startUi(root, role) {
     toolCleanups.push(ctx.world.registerHandler(e => fogTool.pointerHandler(e)));
     toolCleanups.push(fogTool.dispose);
     rail.onToolChange(t => { if (t === 'fog') fogTool.showPopover(); else fogTool.hidePreview(); });
-    const doorTool = createDoorTool(rail, document.querySelector('#viewport'));
-    toolCleanups.push(ctx.world.registerHandler(e => doorTool.pointerHandler(e)));
-    toolCleanups.push(doorTool.dispose);
-    rail.onToolChange(t => { if (t !== 'door') ctx.layers.doors.hidePreview(); });
     const wallTool = createWallTool(rail, document.querySelector('#viewport'));
     toolCleanups.push(ctx.world.registerHandler(e => wallTool.pointerHandler(e)));
     toolCleanups.push(wallTool.dispose);
-    rail.onToolChange(t => { if (t === 'wall') wallTool.showPopover(); });
+    rail.onToolChange(t => { if (t === 'wall') wallTool.showPopover(); else ctx.layers.walls.hidePreview(); });
   }
   if (role.kind === 'char')
     rail.button('🧝', 'Edit character', () => showCharacterPanel(rail, role.charId));

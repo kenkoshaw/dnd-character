@@ -72,19 +72,6 @@ export function calibrate(p1, p2, nx, ny) {
   return { cellPx, offX: mod(p1.x), offY: mod(p1.y) };
 }
 
-// Doors sit ON a grid line (h or v), one cell long, center snapped to
-// half-cell steps along the line so a door may straddle two cells.
-export function snapDoor(x, y, grid) {
-  const { cellPx, offX, offY } = grid;
-  const half = cellPx / 2;
-  const vx = offX + Math.round((x - offX) / cellPx) * cellPx; // nearest vertical line
-  const hy = offY + Math.round((y - offY) / cellPx) * cellPx; // nearest horizontal line
-  if (Math.abs(x - vx) <= Math.abs(y - hy)) {
-    return { x: vx, y: offY + Math.round((y - offY) / half) * half, orientation: 'v' };
-  }
-  return { x: offX + Math.round((x - offX) / half) * half, y: hy, orientation: 'h' };
-}
-
 // Players may only move within revealed cells (token center decides).
 // Returns the proposed point if its cell is revealed, else lastValid.
 export function clampToRevealed(x, y, lastValid, grid, revealedSet) {

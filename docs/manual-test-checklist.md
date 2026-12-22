@@ -43,8 +43,6 @@
       Mac Ctrl+click no context menu; player updates only on release; reveal all / hide all
 - [ ] View can't pan off the map at any zoom; zoom-out stops at fit; window resize re-clamps
 - [ ] Character tokens nearly fill a square; ruler counts diagonals as 5 ft
-- [ ] Doors: snap preview h/v flips near intersections, add, delete (preview
-      never blocks deleting), hidden under fog for players
 - [ ] Monsters: add PNG with HP, spawn at view center, copy (stays in bounds),
       delete, resize ¼/1×1/2×2, fog culling for players, HP edit, "HP visible
       to players" toggle, library default max updates for future copies
@@ -61,7 +59,9 @@
 - [ ] Linked token shows the D&D Beyond portrait; uploading a picture replaces it, "Use D&D Beyond picture" brings it back
 - [ ] Hover shows name · HP only; clicking the name opens the read-only card (any character; "Edit" only on your own)
 - [ ] Drag a token, keep the mouse still, Ctrl+Z → the hover label closes
-- [ ] Walls (DM 🧱): press on a grid line, hold, pull along it → a thin red line snaps to the grid corners and is saved on release; Esc or letting go outside the window saves nothing
+- [ ] Walls (DM 🧱): press on a grid corner, hold, pull → a thick red line snaps to the grid corners and is saved on release; swinging the pointer from across to down mid-pull turns the wall, and it ends straight; Esc or letting go outside the window saves nothing
+- [ ] Walls: clicking a side of a square puts a one-square wall there, clicking it again takes it down (a door closing and opening); the hover preview is dashed white over a wall that a click would remove
+- [ ] No Doors button in the rail; a room that had doors shows none
 - [ ] Walls are visible only to the DM; a player's drag stops before a wall, and Move here never routes through one
 - [ ] Tokens stay on the map picture: dragging past the edge slides along it instead of leaving the map
 - [ ] Attacks, aiming: own card attack button, ⚔ rail popover and a DM monster's "Attack: <name>" all start aim mode (crosshair cursor, line from the token to the pointer)
