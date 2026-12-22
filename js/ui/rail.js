@@ -47,6 +47,7 @@ export function createRail(role) {
   return {
     rail, button, setTool, showPopover, closePopover,
     setExclusive, clearExclusive, closeExclusive,
+    hasExclusive: () => Boolean(exclusiveClose),
     getTool: () => activeTool,
     onToolChange: fn => toolListeners.push(fn),
     isDm: role.kind === 'dm',
