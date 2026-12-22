@@ -1,11 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { signUp, createCharacter, createCampaign, joinCampaign, dbRead, signedUpNames, PASSWORD } from './helpers.js';
+import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, dbRead, signedUpNames, PASSWORD } from './helpers.js';
 
 test('account: rename, then delete with everything in it', async ({ browser }) => {
-  const dmCtx = await browser.newContext(), plCtx = await browser.newContext();
-  const dm = await dmCtx.newPage(), player = await plCtx.newPage();
-  const errors = [];
-  for (const page of [dm, player]) page.on('pageerror', e => errors.push(e.message));
+  const { dm, player, errors } = await openTwo(browser);
   await signUp(dm, 'Dana DM');
   await createCharacter(dm, 'Dana Own Hero');
   const link = await createCampaign(dm, 'Doomed Campaign');

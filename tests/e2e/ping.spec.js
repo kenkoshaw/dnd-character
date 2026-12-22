@@ -1,22 +1,19 @@
 import { test, expect } from '@playwright/test';
-import { signUp, createCharacter, createCampaign, joinCampaign, mapPoint, MAP, dbRead, dbPut } from './helpers.js';
+import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, mapPoint, dbRead, dbPut } from './helpers.js';
 
-const hold = async (page, x, y, ms = 650) => {
+const hold = async (page, x, y) => {
   const p = await mapPoint(page, x, y);
   await page.mouse.move(p.x, p.y);
   await page.mouse.down();
-  await page.waitForTimeout(ms);
+  await page.waitForTimeout(650);
   await page.mouse.up();
 };
-const pinTip = async (page, nth = 0) => page.locator('.ping').nth(nth).evaluate(el => {
+const pinTip = async page => page.locator('.ping').first().evaluate(el => {
   const r = el.getBoundingClientRect(); return { x: r.left, y: r.top };
 });
 
 test('ping: hold or rail button, seen by others, one per player, short', async ({ browser }) => {
-  const dmCtx = await browser.newContext(), plCtx = await browser.newContext();
-  const dm = await dmCtx.newPage(), player = await plCtx.newPage();
-  const errors = [];
-  for (const page of [dm, player]) page.on('pageerror', e => errors.push(e.message));
+  const { dm, player, errors } = await openTwo(browser);
   await signUp(dm, 'Dana DM');
   const link = await createCampaign(dm, 'Ping');
   const cid = link.split('#/c/')[1];
