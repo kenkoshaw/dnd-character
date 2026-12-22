@@ -36,3 +36,29 @@ npm --prefix tests/rules test
 It signs in made-up users through the Auth emulator and tries every case in
 the design (join, leave, claim, DM powers, drags, signed-out reads). The root
 `node --test` skips it unless the emulator variables are set.
+
+## Browser smoke test
+
+`tests/e2e/` drives the real site in Chromium with Playwright: a Dungeon
+Master signs up and runs the setup wizard, a player signs up, makes a
+character and joins by the invite link, and each window sees the other's
+changes. It starts its own emulators (ports 9000 and 9099, so stop the ones
+above first) and serves the site on port 8090. Once:
+
+```bash
+npm --prefix tests/e2e install
+```
+
+```bash
+npx --prefix tests/e2e playwright install chromium
+```
+
+Then:
+
+```bash
+npm --prefix tests/e2e test
+```
+
+`tests/e2e/helpers.js` holds the steps (sign up, create a campaign, join,
+click or drag on the map) for new tests to reuse. `SITE_DIR=<folder>` tests
+another checkout of the site. The root `node --test` does not run this suite.
