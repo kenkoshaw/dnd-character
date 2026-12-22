@@ -17,7 +17,7 @@ export function createMeasureTool(rail, viewport) {
     const path = `campaigns/${ctx.cid}/drags/${sessionId}`;
     const start = cellCentre(ctx.world.toWorld(e), grid);
     let lastWrite = 0;
-    let pending = null; // the newest end not yet sent, and its timer
+    let pending = null; // timer for the newest end not yet sent
     // Presence cleanup: a killed tab mid-measure must not leave a ghost ruler.
     store.dropOnDisconnect(path);
     try { viewport.setPointerCapture(e.pointerId); } catch {}
