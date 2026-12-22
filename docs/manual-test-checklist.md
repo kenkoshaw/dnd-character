@@ -81,4 +81,6 @@
 - [ ] Monster attacks: 👾 "Monster attacks": pick a monster, add (name, range, long, effect), remove; the right-click menu lists "Attack: <name>" and fires that effect; a 2×2 monster can hit a character standing next to it
 - [ ] 🔊/🔇 rail button mutes your own browser only, and is remembered after reload
 - [ ] Aiming leaves nothing behind: after firing/cancelling, no `#aim` element, no crosshair, and panning and token drag work again
+- [ ] Ping: press and hold on the map for half a second → a pin (upside-down teardrop) drops on that spot in your ring colour with your character's name, in every window looking at that room; it goes after 3 seconds
+- [ ] Ping: 📍 then one press on the map does the same and switches itself off; the DM's pin is yellow and says DM; a second ping from the same player replaces the first; a drag still pans without pinging
 - [ ] `node --test` green (Node ≥ 20)

@@ -10,11 +10,13 @@ import { createFogLayer } from './render/fogLayer.js';
 import { createOverlayLayer } from './render/overlayLayer.js';
 import { createWallLayer } from './render/wallLayer.js';
 import { createFxLayer } from './render/fxLayer.js';
+import { createPingLayer } from './render/pingLayer.js';
 import { createRail } from './ui/rail.js';
 import { showDmPanel } from './ui/dmPanel.js';
 import { showCharacterPanel } from './ui/characterPanel.js';
 import { createFogTool } from './tools/fogTool.js';
 import { createWallTool } from './tools/wallTool.js';
+import { createPingTool } from './tools/pingTool.js';
 import { createMonsterTool } from './tools/monsterTool.js';
 import { createAttackTool } from './tools/attackTool.js';
 import { isMuted, setMuted } from './fx/sounds.js';
@@ -70,6 +72,7 @@ export function enterCampaign(root, cid, meta) {
   ctx.layers.walls = createWallLayer(ctx.world.el, ctx.layers.tokens.charsEl);
   ctx.layers.overlay = createOverlayLayer(ctx.world.el);
   ctx.layers.fx = createFxLayer(ctx.world.el);
+  ctx.layers.pings = createPingLayer(ctx.world.el);
   ctx.world.registerHandler(e => ctx.layers.tokens.dragHandler(e));
   // Board records merged with each member's character doc (accounts.js).
   // ctx.board: the raw board records (null until loaded) — who is a member.
@@ -89,8 +92,9 @@ export function enterCampaign(root, cid, meta) {
     ctx.refreshRolePopup?.();
   }));
 
-  // Attack effects: every browser plays each shot fired after it joined.
-  ctx.unsubs.push(store.subAdded(`campaigns/${cid}/fx`, (id, ev) => ctx.layers.fx.play(ev)));
+  // Attack effects and pings: every browser plays each one sent after it joined.
+  ctx.unsubs.push(store.subAdded(`campaigns/${cid}/fx`, (id, ev) =>
+    ev?.kind === 'ping' ? ctx.layers.pings.show(ev) : ctx.layers.fx.play(ev)));
 
   // Drag rulers: my own in-flight drag (via the tokenLayer hook) merged with
   // other sessions' streamed drags; each viewer's ruler toggle gates rendering.
@@ -165,6 +169,7 @@ export function enterCampaign(root, cid, meta) {
     ctx.layers.walls.render();
     ctx.world.el.style.visibility = mapId ? '' : 'hidden'; // no open room: show nothing
     redrawRulers(); // rulers belong to one room
+    ctx.layers.pings.clear();
     ctx.tabBar?.render();
     if (!mapId) { ctx.layers.map.clear(); return; }
     unsubMap = store.sub(`campaigns/${cid}/maps/${mapId}`, map => {
@@ -324,6 +329,11 @@ function startUi(root, role) {
   if (role.kind === 'char')
     rail.button('🧝', 'Edit character', () => showCharacterPanel(rail, role.charId));
   if (role.kind === 'char') rail.button('⚔', 'Attack', () => attackTool.showPopover());
+  const pingTool = createPingTool(rail, document.querySelector('#viewport'));
+  toolCleanups.push(ctx.world.registerHandler(e => pingTool.pointerHandler(e)), pingTool.dispose);
+  rail.button('📍', 'Ping: then click the map (or just press and hold on the map)', b => rail.setTool('ping', b))
+    .dataset.tool = 'ping';
+  rail.onToolChange(t => document.querySelector('#viewport').classList.toggle('pinging', t === 'ping'));
   const rulerBtn = rail.button('📏', 'Ruler on/off', b => {             // used from Task 13
     const on = localStorage.getItem('vtt_ruler') !== 'off';
     localStorage.setItem('vtt_ruler', on ? 'off' : 'on');

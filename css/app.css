@@ -50,6 +50,19 @@ button { cursor: pointer; }
 #overlay { pointer-events: none; overflow: visible; z-index: 10; }
 #fx { width: 0; height: 0; pointer-events: none; z-index: 8; }
 #aim { pointer-events: none; overflow: visible; z-index: 11; }
+#pings { width: 0; height: 0; pointer-events: none; z-index: 13; }
+.ping { position: absolute; width: 0; height: 0; animation: ping-out .4s ease-in var(--ping-fade-delay, 2.6s) forwards; }
+.ping svg { position: absolute; left: calc(var(--ping-size) * -.375); top: calc(var(--ping-size) * -.97); width: calc(var(--ping-size) * .75); height: var(--ping-size); overflow: visible; filter: drop-shadow(0 1px 2px rgba(0,0,0,.7)); transform-origin: 50% 97%; animation: ping-in .28s cubic-bezier(.3, 1.5, .5, 1); }
+.ping path { fill: var(--ping-color); stroke: #14141a; stroke-width: 1.5; }
+.ping circle { fill: #fff; stroke: #14141a; stroke-width: 1; }
+.ping i { position: absolute; left: calc(var(--ping-size) * -.3); top: calc(var(--ping-size) * -.3); width: calc(var(--ping-size) * .6); height: calc(var(--ping-size) * .6); border: 2px solid var(--ping-color); border-radius: 50%; animation: ping-ripple 1s ease-out 3; }
+.ping span { position: absolute; left: 0; top: calc(var(--ping-size) * .12); transform: translateX(-50%); font-size: calc(var(--ping-size) * .26); line-height: 1.2; padding: 0 .4em; border-radius: .3em; background: rgba(10,10,14,.85); color: #fff; white-space: nowrap; }
+.ping span:empty { display: none; }
+@keyframes ping-in { from { transform: scale(0); } }
+@keyframes ping-out { to { opacity: 0; } }
+@keyframes ping-ripple { from { transform: scale(.2); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ping svg, .ping i { animation: none; } .ping i { display: none; } }
+#viewport.pinging, #viewport.pinging .token { cursor: crosshair; }
 #viewport.aiming, #viewport.aiming .token { cursor: crosshair; }
 #walls { pointer-events: none; overflow: visible; }
 #walls path { fill: none; stroke: #ff2a2a; stroke-width: 4; stroke-linecap: round; vector-effect: non-scaling-stroke; }
