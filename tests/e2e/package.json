@@ -1,0 +1,12 @@
+{
+  "name": "dnd-vtt-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Browser smoke test: the real site in Chromium against the Firebase emulators (docs/local-testing.md).",
+  "scripts": {
+    "test": "firebase emulators:exec --config ../../firebase.json --project demo-dnd \"playwright test\""
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}
