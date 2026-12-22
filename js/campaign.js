@@ -255,6 +255,7 @@ function refreshRoleViews() {
 
 function pickRole(root) {
   ctx.role = null;
+  ctx.rail?.closePopover(); // the last role's open panel must not show behind the popup
   refreshRoleViews(); // the popup's backdrop is always the player view
   showRolePopup(root, ctx.cid, role => {
     ctx.role = role;

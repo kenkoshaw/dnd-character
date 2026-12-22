@@ -1,5 +1,5 @@
 import { cellOf, cellKey, cellRect } from '../geometry.js';
-import { strokeModeFor, strokeUpdates, allCellKeys } from '../fogLogic.js';
+import { strokeModeFor, strokeUpdates, allCellKeys, cellsBetween } from '../fogLogic.js';
 import * as store from '../store.js';
 import { ctx } from '../campaign.js';
 
@@ -59,12 +59,16 @@ export function createFogTool(rail, viewport) {
     ctx.fogPreview = { mode, cells };
     ctx.layers.fog.draw(ctx.revealed, ctx.fogPreview);
 
+    let lastCell = startCell;
     const move = ev => {
       if (ev.pointerId !== e.pointerId) return;
       const w = ctx.world.toWorld(ev);
       const c = cellOf(w.x, w.y, ctx.grid);
       let grew = false;
-      for (const k of brushCells(c)) if (!cells.has(k)) { cells.add(k); grew = true; }
+      // Every cell since the last position: a fast drag skips over some.
+      for (const step of cellsBetween(lastCell, c))
+        for (const k of brushCells(step)) if (!cells.has(k)) { cells.add(k); grew = true; }
+      lastCell = c;
       if (grew) ctx.layers.fog.draw(ctx.revealed, ctx.fogPreview);
     };
     // Commit on release AND on pointer cancel — a half-painted stroke is
