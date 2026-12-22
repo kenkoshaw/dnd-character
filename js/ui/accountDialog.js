@@ -59,7 +59,7 @@ export function showAccountDialog(parent, { name, characterCount, campaignCount,
     try {
       await deleteAccount(password);
       modal.remove();
-      onDeleted?.();
+      onDeleted();
     } catch (ex) {
       // A wrong password stops before anything is deleted.
       err.textContent = ex.code?.startsWith('auth/') ? authMessage(ex.code) : ex.message;

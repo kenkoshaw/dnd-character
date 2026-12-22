@@ -59,12 +59,12 @@ export function subWhere(path, child, value, cb) {
   return onValue(query(ref(db, path), orderByChild(child), equalTo(value)), snap => cb(snap.val()));
 }
 
-// Arm presence cleanup for an arbitrary path (e.g. in-flight drag streams):
-// if this tab dies, the server deletes the node.
 // One read of the children of `path` whose `child` equals `value`.
 export const readWhere = async (path, child, value) =>
   (await get(query(ref(db, path), orderByChild(child), equalTo(value)))).val();
 
+// Arm presence cleanup for an arbitrary path (e.g. in-flight drag streams):
+// if this tab dies, the server deletes the node.
 export function dropOnDisconnect(path) {
   onDisconnect(ref(db, path)).remove();
 }
