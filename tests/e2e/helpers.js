@@ -8,7 +8,7 @@ const PASSWORD = 'emulator-only-1';
 let serial = 0;
 
 // A 1200×800 picture with a line every 50 px: a battle map with a known grid.
-export function testMapPng() {
+function testMapPng() {
   const { w, h, cell } = MAP;
   const row = Buffer.alloc(1 + w * 3);
   const rows = [];
@@ -49,6 +49,7 @@ function crc32(buf) {
 
 // Where a point of the map picture (in picture pixels) is on the screen.
 export async function mapPoint(page, x, y) {
+  await page.waitForFunction(() => document.querySelector('#mapImg')?.naturalWidth > 0); // picture loaded
   return page.locator('#mapImg').evaluate((img, p) => {
     const r = img.getBoundingClientRect();
     const scale = r.width / img.naturalWidth;
@@ -56,22 +57,22 @@ export async function mapPoint(page, x, y) {
   }, { x, y });
 }
 
-export async function clickMap(page, x, y, options) {
+export async function clickMap(page, x, y) {
   const p = await mapPoint(page, x, y);
-  await page.mouse.click(p.x, p.y, options);
+  await page.mouse.click(p.x, p.y);
 }
 
 // Press at one map point, move to another in steps, release.
-export async function dragMap(page, from, to, { steps = 8 } = {}) {
+export async function dragMap(page, from, to) {
   const a = await mapPoint(page, from.x, from.y);
   const b = await mapPoint(page, to.x, to.y);
   await page.mouse.move(a.x, a.y);
   await page.mouse.down();
-  await page.mouse.move(b.x, b.y, { steps });
+  await page.mouse.move(b.x, b.y, { steps: 8 });
   await page.mouse.up();
 }
 
-// New account, ending in the lobby. Returns its email.
+// New account, ending in the lobby.
 export async function signUp(page, name) {
   const email = `${name.toLowerCase().replace(/\W+/g, '-')}-${Date.now()}-${++serial}@example.test`;
   await page.goto('/?emu');
@@ -81,7 +82,6 @@ export async function signUp(page, name) {
   await page.locator('#auPw').fill(PASSWORD);
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.locator('.lobby')).toBeVisible();
-  return email;
 }
 
 // From the lobby: a character with a name only.
@@ -95,7 +95,8 @@ export async function createCharacter(page, name) {
 // From the lobby: a campaign taken through the whole setup wizard (upload,
 // crop, grid, start tile, fog step). Ends on the board as Dungeon Master and
 // returns the invite link.
-export async function createCampaign(page, name, { startTile = { col: 8, row: 6 } } = {}) {
+export async function createCampaign(page, name) {
+  const startTile = { col: 8, row: 6 };
   await page.locator('#lbCampName').fill(name);
   await page.locator('#lbCampName').press('Enter');
   await page.locator('#suFile').setInputFiles({ name: 'test-map.png', mimeType: 'image/png', buffer: testMapPng() });

@@ -61,4 +61,4 @@ npm --prefix tests/e2e test
 
 `tests/e2e/helpers.js` holds the steps (sign up, create a campaign, join,
 click or drag on the map) for new tests to reuse. `SITE_DIR=<folder>` tests
-another checkout of the site. The root `node --test` does not run this suite.
+another checkout of the site and `SITE_PORT=<port>` moves it off 8090. The root `node --test` does not run this suite.
