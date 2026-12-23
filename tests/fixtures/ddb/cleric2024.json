@@ -35,10 +35,10 @@
   },
   "inventory": [
    {"id": 6000, "equipped": true, "isAttuned": false, "definition": {"name": "Chain Mail", "filterType": "Armor", "type": "Heavy Armor", "range": null, "longRange": null, "armorClass": 16, "armorTypeId": 3, "canEquip": true, "canAttune": false, "isConsumable": false, "properties": [], "grantedModifiers": []}},
-   {"id": 7000, "equipped": true, "isAttuned": false, "definition": {"name": "Glaive", "filterType": "Weapon", "type": "Glaive", "range": 5, "longRange": 5, "armorClass": null, "armorTypeId": null, "canEquip": true, "canAttune": false, "isConsumable": false, "properties": [{"name": "Heavy"}, {"name": "Reach"}, {"name": "Two-Handed"}], "grantedModifiers": []}},
-   {"id": 7001, "equipped": true, "isAttuned": false, "definition": {"name": "Mace", "filterType": "Weapon", "type": "Mace", "range": 5, "longRange": 5, "armorClass": null, "armorTypeId": null, "canEquip": true, "canAttune": false, "isConsumable": false, "properties": [], "grantedModifiers": []}},
+   {"id": 7000, "equipped": true, "isAttuned": false, "definition": {"name": "Glaive", "damage": {"diceCount": 1, "diceValue": 10, "diceMultiplier": null, "fixedValue": null, "diceString": "1d10"}, "filterType": "Weapon", "type": "Glaive", "range": 5, "longRange": 5, "armorClass": null, "armorTypeId": null, "canEquip": true, "canAttune": false, "isConsumable": false, "properties": [{"name": "Heavy"}, {"name": "Reach"}, {"name": "Two-Handed"}], "grantedModifiers": []}},
+   {"id": 7001, "equipped": true, "isAttuned": false, "definition": {"name": "Mace", "damage": {"diceCount": 1, "diceValue": 6, "diceMultiplier": null, "fixedValue": null, "diceString": "1d6"}, "filterType": "Weapon", "type": "Mace", "range": 5, "longRange": 5, "armorClass": null, "armorTypeId": null, "canEquip": true, "canAttune": false, "isConsumable": false, "properties": [], "grantedModifiers": []}},
    {"id": 7002, "equipped": false, "isAttuned": false, "definition": {"name": "Crossbow, Light", "filterType": "Weapon", "type": "Crossbow, Light", "range": 80, "longRange": 320, "armorClass": null, "armorTypeId": null, "canEquip": true, "canAttune": false, "isConsumable": false, "properties": [{"name": "Ammunition"}], "grantedModifiers": []}},
-   {"id": 7003, "equipped": true, "isAttuned": false, "definition": {"name": "Javelin", "filterType": "Weapon", "type": "Javelin", "range": 30, "longRange": 120, "armorClass": null, "armorTypeId": null, "canEquip": true, "canAttune": false, "isConsumable": false, "properties": [{"name": "Thrown"}], "grantedModifiers": []}}
+   {"id": 7003, "equipped": true, "isAttuned": false, "definition": {"name": "Javelin", "damage": {"diceCount": 1, "diceValue": 6, "diceMultiplier": null, "fixedValue": null, "diceString": "1d6"}, "filterType": "Weapon", "type": "Javelin", "range": 30, "longRange": 120, "armorClass": null, "armorTypeId": null, "canEquip": true, "canAttune": false, "isConsumable": false, "properties": [{"name": "Thrown"}], "grantedModifiers": []}}
   ],
   "customSpeeds": [],
   "characterValues": [
@@ -51,17 +51,17 @@
   },
   "classSpells": [
    {"spells": [
-    {"id": 1, "prepared": false, "alwaysPrepared": false, "activation": {"activationType": 1}, "definition": {"id": 9001, "name": "Sacred Flame", "level": 0, "requiresAttackRoll": false, "requiresSavingThrow": true, "modifiers": [{"type": "damage", "subType": "radiant"}], "range": {"origin": "Ranged", "rangeValue": 60}}},
-    {"id": 2, "prepared": true, "alwaysPrepared": false, "activation": {"activationType": 1}, "definition": {"id": 9002, "name": "Guiding Bolt", "level": 1, "requiresAttackRoll": true, "requiresSavingThrow": false, "modifiers": [{"type": "damage", "subType": "radiant"}], "range": {"origin": "Ranged", "rangeValue": 120}}},
+    {"id": 1, "prepared": false, "alwaysPrepared": false, "activation": {"activationType": 1}, "definition": {"id": 9001, "name": "Sacred Flame", "level": 0, "requiresAttackRoll": false, "requiresSavingThrow": true, "modifiers": [{"type": "damage", "subType": "radiant", "die": {"diceCount": 1, "diceValue": 8, "diceMultiplier": null, "fixedValue": null, "diceString": "1d8"}}], "range": {"origin": "Ranged", "rangeValue": 60}}},
+    {"id": 2, "prepared": true, "alwaysPrepared": false, "activation": {"activationType": 1}, "definition": {"id": 9002, "name": "Guiding Bolt", "level": 1, "requiresAttackRoll": true, "requiresSavingThrow": false, "modifiers": [{"type": "damage", "subType": "radiant", "die": {"diceCount": 4, "diceValue": 6, "diceMultiplier": null, "fixedValue": null, "diceString": "4d6"}}], "range": {"origin": "Ranged", "rangeValue": 120}}},
     {"id": 3, "prepared": true, "alwaysPrepared": false, "activation": {"activationType": 1}, "definition": {"id": 9003, "name": "Command", "level": 1, "requiresAttackRoll": false, "requiresSavingThrow": true, "modifiers": [], "range": {"origin": "Ranged", "rangeValue": 60}}},
     {"id": 4, "prepared": false, "alwaysPrepared": false, "activation": {"activationType": 1}, "definition": {"id": 9004, "name": "Inflict Wounds", "level": 1, "requiresAttackRoll": true, "requiresSavingThrow": false, "modifiers": [{"type": "damage", "subType": "necrotic"}], "range": {"origin": "Touch", "rangeValue": 0}}},
     {"id": 5, "prepared": false, "alwaysPrepared": false, "activation": {"activationType": 1}, "definition": {"id": 9005, "name": "Spare the Dying", "level": 0, "requiresAttackRoll": false, "requiresSavingThrow": false, "modifiers": [], "range": {"origin": "Touch", "rangeValue": 0}}}
    ]}
   ],
   "spells": {
-   "race": [{"id": 10, "prepared": false, "alwaysPrepared": false, "activation": {"activationType": 1}, "definition": {"id": 9010, "name": "Shocking Grasp", "level": 0, "requiresAttackRoll": true, "requiresSavingThrow": false, "modifiers": [{"type": "damage", "subType": "lightning"}], "range": {"origin": "Touch", "rangeValue": 0}}}],
+   "race": [{"id": 10, "prepared": false, "alwaysPrepared": false, "activation": {"activationType": 1}, "definition": {"id": 9010, "name": "Shocking Grasp", "level": 0, "requiresAttackRoll": true, "requiresSavingThrow": false, "modifiers": [{"type": "damage", "subType": "lightning", "die": {"diceCount": 1, "diceValue": 8, "diceMultiplier": null, "fixedValue": null, "diceString": "1d8"}}], "range": {"origin": "Touch", "rangeValue": 0}}}],
    "class": [],
-   "feat": [{"id": 11, "prepared": false, "alwaysPrepared": false, "activation": {"activationType": 1}, "definition": {"id": 9011, "name": "Toll the Dead", "level": 0, "requiresAttackRoll": false, "requiresSavingThrow": true, "modifiers": [{"type": "damage", "subType": "necrotic"}], "range": {"origin": "Ranged", "rangeValue": 60}}}],
+   "feat": [{"id": 11, "prepared": false, "alwaysPrepared": false, "activation": {"activationType": 1}, "definition": {"id": 9011, "name": "Toll the Dead", "level": 0, "requiresAttackRoll": false, "requiresSavingThrow": true, "modifiers": [{"type": "damage", "subType": "necrotic", "die": {"diceCount": 1, "diceValue": 8, "diceMultiplier": null, "fixedValue": null, "diceString": "1d8"}}], "range": {"origin": "Ranged", "rangeValue": 60}}}],
    "item": []
   }
  }

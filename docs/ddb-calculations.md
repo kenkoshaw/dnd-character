@@ -3,8 +3,8 @@
 The D&D Beyond character endpoint returns raw ingredients, not the totals the
 sheet shows. The sheet does the maths in the browser. This file lists the
 rules the board needs: ability scores, max/current HP, walk speed, jump, and
-attack ranges. Nothing else (AC, to-hit, damage) is calculated; players roll
-on D&D Beyond.
+attack ranges and dice. Nothing else (AC, to-hit, damage totals) is
+calculated; players roll on D&D Beyond.
 
 - **Endpoint:** `GET https://character-service.dndbeyond.com/character/v5/character/<id>`
   → `{ success, message, data }`. Works without login only when the
@@ -177,6 +177,26 @@ definition.range.origin "Ranged" → rangeValue ft
   spell is listed as an attack even without an attack roll.
 - Eldritch Blast: 10 when `options.class[].definition.name` has "Repelling
   Blast".
+
+**Dice** (`dice` on an attack, text such as "1d6"; left out when there are
+none). For comparing attacks only: no ability, proficiency or magic bonus, and
+no extra dice such as Sneak Attack.
+
+- Weapon ✅: `definition.damage`. A versatile weapon's two-handed die is the
+  `notes` of its "Versatile" property, unless the item has an
+  `ignore-weapon-property` / `versatile` modifier (Spurt's Scorpion Staff).
+- Monk ✅: the die is `classes[].classFeatures[].levelScale.dice` of "Martial
+  Arts". Unarmed Strike and actions with `isMartialArts` use it; a weapon with
+  `definition.isMonkWeapon` uses it when it is bigger (Seth's Sickle: 1d4 →
+  1d6). Not in armour or with a shield ⚠️. Anyone else's Unarmed Strike has no
+  dice.
+- Other action ⚠️: `dice`.
+- Spell ✅: `definition.modifiers[]` with `type` "damage" → `die`. A cantrip
+  uses the last `atHigherLevels.higherLevelDefinitions[]` entry whose `level`
+  is at most the character's. Other spells show their own level's dice, not a
+  higher slot's. Equal dice are listed once, because they are usually a choice
+  of damage type (Sorcerous Burst), so a spell that deals the same dice twice
+  (Flame Strike) shows half ⚠️. Different dice are joined with " + " ⚠️.
 
 ## 7. Verified characters (2026-12-20)
 

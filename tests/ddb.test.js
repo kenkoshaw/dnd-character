@@ -177,7 +177,7 @@ test('boardAttacks: visible attacks in order, or one Unarmed Strike when unlinke
   const ch = { ddb: { attacks: stored, hiddenAttacks: { 'u-1': true } } };
   const list = boardAttacks(ch);
   assert.deepEqual(list.map(a => a.key), attacks(seth).map(a => a.key).filter(k => k !== 'u-1'));
-  assert.deepEqual(Object.keys(list[0]).sort(), ['act', 'key', 'long', 'name', 'range', 'save']);
+  assert.deepEqual(Object.keys(list[0]).sort(), ['act', 'dice', 'key', 'long', 'name', 'range', 'save']);
   assert.deepEqual(boardAttacks({}), [{ key: 'u-1', name: 'Unarmed Strike', range: 5, long: null, act: 'A', save: false }]);
 });
 
@@ -218,6 +218,49 @@ test('attacks: pushes come from the weapon mastery, the rules text and Repelling
   assert.deepEqual(attacks(sheet).map(a => [a.name, a.range, a.push]), [
     ['Warhammer', 5, 10], ['Unarmed Strike', 5, undefined], ['Telekinetic Shove', 30, 5], ['Thunderwave', 15, 10], ['Eldritch Blast', 120, 10],
   ]);
+});
+
+test('attacks: the sheet\'s damage dice', () => {
+  const dice = c => Object.fromEntries(attacks(c).map(a => [a.name, a.dice]));
+  // Monk 5: the d6 Martial Arts die beats the Sickle's d4; a Dart is no monk weapon.
+  const monk = dice(seth);
+  assert.equal(monk['Claws of Fury'], '1d6');
+  assert.equal(monk['Acupuncture Needle'], '1d4');
+  assert.equal(monk['Mantis Kick'], '1d6');
+  assert.equal(monk['Kung Fu jab'], '1d6');
+  // No Martial Arts die with armour on.
+  const armoured = structuredClone(seth);
+  armoured.inventory.push({ id: 1, equipped: true, definition: { name: 'Shield', filterType: 'Armor', armorTypeId: 4 } });
+  assert.equal(dice(armoured)['Claws of Fury'], '1d4');
+  assert.equal(dice(armoured)['Mantis Kick'], undefined);
+
+  assert.deepEqual(dice(cleric), {
+    Glaive: '1d10', Sunhammer: '1d6', Javelin: '1d6', 'Unarmed Strike': undefined, 'Breath Weapon': undefined,
+    'Sacred Flame': '1d8', 'Guiding Bolt': '4d6', 'Shocking Grasp': '1d8', 'Toll the Dead': '1d8',
+  });
+});
+
+test('attacks: dice of versatile weapons, growing cantrips and mixed damage', () => {
+  const die = (diceCount, diceValue) => ({ diceCount, diceValue });
+  const staff = { name: 'Staff', filterType: 'Weapon', range: 5, damage: die(1, 6), properties: [{ name: 'Versatile', notes: '1d8' }] };
+  const oneHanded = { ...staff, name: 'Odd staff', grantedModifiers: [{ type: 'ignore-weapon-property', subType: 'versatile' }] };
+  const steps = { higherLevelDefinitions: [{ level: 17, dice: die(4, 8) }, { level: 5, dice: die(2, 8) }, { level: 11, dice: die(3, 8) }] };
+  const hit = (subType, d, atHigherLevels) => ({ type: 'damage', subType, die: d, atHigherLevels });
+  const spell = (id, name, level, modifiers) => ({ prepared: true, definition: { id, name, level, requiresAttackRoll: true, range: { origin: 'Ranged', rangeValue: 60 }, modifiers } });
+  const sheet = level => ({
+    classes: [{ level: level - 1 }, { level: 1 }], // the character's level, not one class's
+    inventory: [staff, oneHanded].map((definition, id) => ({ id, equipped: true, definition })),
+    classSpells: [{ spells: [
+      spell(1, 'Burst', 0, [hit('acid', die(1, 8), steps), hit('cold', die(1, 8), steps)]),
+      spell(2, 'Bolt', 1, [hit('radiant', die(4, 6), { higherLevelDefinitions: [{ level: 1, dice: die(9, 9) }] })]),
+      spell(3, 'Knife', 1, [hit('piercing', die(1, 10)), hit('cold', die(2, 6))]),
+    ] }],
+  });
+  const dice = level => attacks(sheet(level)).map(a => a.dice);
+  assert.deepEqual(dice(4), ['1d6 (1d8 two-handed)', '1d6', undefined, '1d8', '4d6', '1d10 + 2d6']);
+  assert.equal(dice(5)[3], '2d8');
+  assert.equal(dice(16)[3], '3d8');
+  assert.equal(attackText({ name: 'Fire Bolt', dice: '2d10', range: 120, long: null, act: 'A' }), 'Fire Bolt · 2d10 · 120 ft · action');
 });
 
 test('boardActions: the attacks plus a shove; the player\'s own push wins', () => {
