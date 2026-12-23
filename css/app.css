@@ -46,10 +46,14 @@ button { cursor: pointer; }
     100% { filter: drop-shadow(0 0 0 transparent) saturate(1) brightness(1); }
   }
 }
-.token .hp-ring { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.token.linked img, .token.monster img { position: absolute; inset: 8%; width: 84%; height: 84%; border-radius: 50%; } /* inside the ring (hpRing.js) */
+.token .hp-ring, .place-token .hp-ring { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.token.linked img, .token.monster img, .place-token img { position: absolute; inset: 8%; width: 84%; height: 84%; border-radius: 50%; } /* inside the ring (hpRing.js) */
 #overlay { pointer-events: none; overflow: visible; z-index: 10; }
 #fx { width: 0; height: 0; pointer-events: none; z-index: 8; }
+.place-token, .place-square { pointer-events: none; z-index: 11; } /* an NPC on the DM's pointer, and where it would land */
+.place-token { opacity: .8; }
+.place-token img { object-fit: cover; }
+.place-square { border: 3px solid #ffd23f; background: rgba(255, 210, 63, .2); }
 #aim { pointer-events: none; overflow: visible; z-index: 11; }
 #pings { width: 0; height: 0; pointer-events: none; z-index: 13; }
 .ping { position: absolute; width: 0; height: 0; animation: ping-out .3s ease-in var(--ping-fade-delay, 1.2s) forwards; }

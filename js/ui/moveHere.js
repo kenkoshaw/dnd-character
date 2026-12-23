@@ -1,4 +1,4 @@
-import { cellOf, cellKey, cellRect, distanceFt } from '../geometry.js';
+import { cellOf, cellKey, squareCentre, distanceFt } from '../geometry.js';
 import { ctx, toast, fallbackRoom } from '../campaign.js';
 import { canMoveHere, roomOf } from '../rooms.js';
 import { insideMap, cellInMap, reachable, mapCellCount } from '../walls.js';
@@ -65,9 +65,7 @@ export function bindMoveHere(viewport, rail) {
   // Centre of the square under the pointer.
   function squareAt(e) {
     const w = ctx.world.toWorld(e);
-    const c = cellOf(w.x, w.y, ctx.grid);
-    const r = cellRect(c.col, c.row, ctx.grid);
-    return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+    return squareCentre(w.x, w.y, ctx.grid);
   }
 
   function openMenu(e) {

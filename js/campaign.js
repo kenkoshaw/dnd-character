@@ -377,7 +377,7 @@ function startUi(root, role) {
     measureTool.pointerHandler);
   let openMonsters = () => {};
   if (isDm) {
-    const monsterTool = createMonsterTool(rail, () => ctx.monsterLib);
+    const monsterTool = createMonsterTool(rail, () => ctx.monsterLib, attackTool.cancel);
     openMonsters = monsterTool.showPopover;
     toolCleanups.push(monsterTool.bindTokenMenus(viewport));
     const open = () => rail.togglePopover('monsters', () => monsterTool.showPopover());

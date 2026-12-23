@@ -65,6 +65,9 @@ with HP tracking, live token movement with distance rulers.
   `***` for the rest.
 - The DM moves characters on purpose only, not by dragging: right-click a
   square → **Move <name> here**, or *Move to…* on the character's board.
+- Placing a monster: press **Place** beside it in 👾 NPCs and its token is on
+  your pointer; click a square to put it there (on a touch screen: press, move,
+  lift). Esc or right-click puts it away.
 - Monsters: a thick black ring marks every monster. On a monster's board the DM
   types points and presses **Damage** or **Heal** (or types `-5` / `+5` and
   Enter), shows or hides its health for the players, attacks, and edits its
