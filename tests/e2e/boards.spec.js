@@ -142,7 +142,7 @@ test('a 20/60 attack: 20 ft is not a minimum, and past it the label says disadva
   const label = dm.locator('#aim text'), ring = dm.locator('#aim circle');
   const pointAt = async (col, row) => { const p = await mapPoint(dm, centre(col, row).x, centre(col, row).y); await dm.mouse.move(p.x, p.y); };
 
-  // 8 squares away: long range; 3 squares: normal range
+  // the far goblin aims: 3 squares is normal range, 6 squares is long range
   await click(dm, 16, 6);
   await expect(dagger).toHaveText('Dagger · 20 ft, up to 60 ft with disadvantage');
   await dagger.click();
