@@ -103,7 +103,8 @@
 - [ ] Walls are visible only to the DM; a player's drag stops before a wall, and so does the DM's drag of a monster, in and out of battle; Move here never routes through one
 - [ ] Tokens stay on the map picture: dragging past the edge slides along it instead of leaving the map
 - [ ] Attacks, aiming: an attack on your own board (C), an attack on a monster's board (DM) and its right-click "Attack: <name>" all start aim mode (crosshair cursor, line from the token to the pointer)
-- [ ] Aim line: solid to normal range, dashed to long range, label shows attack name · feet (· long range); 5 ft per square, diagonals included (a diagonal line reaches as many squares as a straight one)
+- [ ] Attack ranges: a 20/60 weapon reads "20 ft, up to 60 ft with disadvantage" on the board, in 🧝 and in 👾 NPCs; an attack with one range reads "5 ft"
+- [ ] Aim line: solid to normal range, dashed to long range, label shows attack name · feet (· long range: disadvantage); 5 ft per square, diagonals included (a diagonal line reaches as many squares as a straight one)
 - [ ] Aim stops: at a wall, at the first hidden square (player), at the first monster the player can see; DM monster attacks ignore fog, stop at walls and at the first character; allies and the shooter never get a ring; the target gets a yellow ring
 - [ ] Aim controls: Esc and right-click cancel (no context menu, no monster menu); left click fires and leaves aim mode; no pan, no token drag and no board opens while aiming; Mac Ctrl+click cancels
 - [ ] Aim refusals: a player can't aim another character (only your own board has buttons); your character in another room → toast "in another room"; DM sees "No attacks" hint on a monster with none

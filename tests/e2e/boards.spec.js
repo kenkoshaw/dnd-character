@@ -135,6 +135,35 @@ test('monster health: typed points, never past the maximum, and death at 0', asy
   expect(errors).toEqual([]);
 });
 
+test('a 20/60 attack: 20 ft is not a minimum, and past it the label says disadvantage', async ({ browser }) => {
+  const { dm, player, errors, cid } = await table(browser, 'Ranges', { near: [9, 6], far: [16, 6] }); // Thorn is at 8,6
+  await dbPut(`campaigns/${cid}/monsterLibrary/gob/attacks/k2`, { name: 'Dagger', range: 20, long: 60, effect: 'arrow' });
+  const dagger = dm.locator('.card-attack', { hasText: 'Dagger' });
+  const label = dm.locator('#aim text'), ring = dm.locator('#aim circle');
+  const pointAt = async (col, row) => { const p = await mapPoint(dm, centre(col, row).x, centre(col, row).y); await dm.mouse.move(p.x, p.y); };
+
+  // the far goblin aims: 3 squares is normal range, 6 squares is long range
+  await click(dm, 16, 6);
+  await expect(dagger).toHaveText('Dagger · 20 ft, up to 60 ft with disadvantage');
+  await dagger.click();
+  await pointAt(13, 6);
+  await expect(label).toHaveText('Dagger · 15 ft');
+  await pointAt(16, 12);
+  await expect(label).toHaveText('Dagger · 30 ft · long range: disadvantage');
+  await dm.keyboard.press('Escape');
+
+  // right beside the target: it aims and fires
+  await click(dm, 9, 6);
+  await dagger.click();
+  await pointAt(8, 6);
+  await expect(label).toHaveText('Dagger · 5 ft');
+  await expect(ring).toBeVisible();
+  await click(dm, 8, 6);
+  await expect(dm.locator('#aim')).toHaveCount(0);
+  await expect(player.locator('.token.hit')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
 test('walls stop a monster the DM drags outside a battle; it can go round', async ({ browser }) => {
   const { dm, errors, cid, mapId, monsterAt } = await table(browser, 'Monster walls', { g1: [9, 6] });
   await dbPut(`campaigns/${cid}/maps/${mapId}/walls/v_11_6`, true); // between squares 10 and 11 of row 6
