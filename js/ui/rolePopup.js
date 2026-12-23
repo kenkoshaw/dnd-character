@@ -110,7 +110,7 @@ export function showRolePopup(root, cid, onRole) {
     }
   }
 
-  const charLabel = ch => esc(ch.name) + (ch.speed ? ` · ${ch.speed} ft` : '');
+  const charLabel = ch => esc(ch.name) + (ch.speed ? ` · ${esc(ch.speed)} ft` : '');
   function heading(text) {
     const h = document.createElement('h2');
     h.textContent = text;
@@ -128,7 +128,7 @@ export function showRolePopup(root, cid, onRole) {
   function row(img, label, onClick, why = '') {
     const div = document.createElement('div');
     div.className = `role-row ${onClick ? 'free' : 'taken'}`;
-    div.innerHTML = (img && /^(data:|https:)/.test(img) ? `<img src="${esc(img)}">` : `<span>${img || ''}</span>`)
+    div.innerHTML = (img && /^(data:|https:)/.test(img) ? `<img src="${esc(img)}">` : `<span>${esc(img || '')}</span>`)
       + `<span>${label}${why ? `<small>${esc(why)}</small>` : ''}</span>`;
     if (onClick) div.onclick = onClick;
     return div;
