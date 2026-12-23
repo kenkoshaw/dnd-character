@@ -11,8 +11,9 @@ const PRIVATE = "Can't read this character. On D&D Beyond, set the character's p
 const UNREACHABLE = "Couldn't reach D&D Beyond. Try again in a minute.";
 const charPath = charDataPath;
 
-// Returns { ok: true, warning? } or { ok: false, error }.
-export async function syncCharacter(cid, charId, linkOrId) {
+// Reads a sheet without storing anything.
+// Returns { ok: true, id, summary, warning? } or { ok: false, error }.
+export async function fetchSheet(linkOrId) {
   const id = parseCharacterId(linkOrId);
   if (!id) return { ok: false, error: "That doesn't look like a D&D Beyond character link." };
   let body;
@@ -26,11 +27,18 @@ export async function syncCharacter(cid, charId, linkOrId) {
   }
   if (!body?.success || !body.data) return { ok: false, error: PRIVATE };
   const summary = summarize(body.data);
-  const prev = await store.readOnce(`${charPath(cid, charId)}/ddb`);
-  await store.patch(charPath(cid, charId), syncUpdates(prev, summary, id));
   return summary.failed.length
-    ? { ok: true, warning: `Synced, but couldn't read ${summary.failed.join(', ')} from D&D Beyond.` }
-    : { ok: true };
+    ? { ok: true, id, summary, warning: `Synced, but couldn't read ${summary.failed.join(', ')} from D&D Beyond.` }
+    : { ok: true, id, summary };
+}
+
+// Fetches and stores. Returns { ok: true, warning? } or { ok: false, error }.
+export async function syncCharacter(cid, charId, linkOrId) {
+  const sheet = await fetchSheet(linkOrId);
+  if (!sheet.ok) return sheet;
+  const prev = await store.readOnce(`${charPath(cid, charId)}/ddb`);
+  await store.patch(charPath(cid, charId), syncUpdates(prev, sheet.summary, sheet.id));
+  return sheet;
 }
 
 // Returns false when the text isn't a number (nothing is written).

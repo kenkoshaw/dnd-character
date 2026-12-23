@@ -2,10 +2,10 @@
 // campaign is made up and lives in the Firebase emulators only.
 import { expect } from '@playwright/test';
 import { deflateSync } from 'node:zlib';
+import { randomUUID } from 'node:crypto';
 
 export const MAP = { w: 1200, h: 800, cell: 50 };
 export const PASSWORD = 'emulator-only-1'; // made up; only the Auth emulator ever sees it
-let serial = 0;
 
 // A 1200×800 picture with a line every 50 px: a battle map with a known grid.
 export function testMapPng() {
@@ -84,7 +84,7 @@ export async function openTwo(browser) {
 
 // New account, ending in the lobby.
 export async function signUp(page, name) {
-  const email = `${name.toLowerCase().replace(/\W+/g, '-')}-${Date.now()}-${++serial}@example.test`;
+  const email = `${name.toLowerCase().replace(/\W+/g, '-')}-${randomUUID().slice(0, 13)}@example.test`;
   await page.goto('/?emu');
   await page.getByRole('link', { name: 'Create an account' }).click();
   await page.locator('#auName').fill(name);
@@ -96,7 +96,8 @@ export async function signUp(page, name) {
 
 // From the lobby: a character with a name only.
 export async function createCharacter(page, name) {
-  await page.locator('#lbNew summary').click();
+  await page.locator('#lbNew').click();
+  await page.locator('#ncSkip').click();
   await page.locator('#ncName').fill(name);
   await page.locator('#ncCreate').click();
   await expect(page.locator('#lbChars .lobby-item', { hasText: name })).toBeVisible();
@@ -132,10 +133,13 @@ export async function createCampaign(page, name) {
   return link;
 }
 
-// Open an invite link and bring one of this account's free characters.
+// Open an invite link and bring one of this account's free characters. With
+// only one there is nothing to pick: the app goes straight to the board.
 export async function joinCampaign(page, link, characterName) {
   await page.goto(link);
-  await page.locator('.role-row.free', { hasText: characterName }).click();
+  const row = page.locator('.role-row.free', { hasText: characterName });
+  await expect(row.or(page.locator('#rail'))).toBeVisible();
+  if (await row.isVisible()) await row.click();
   await expect(page.locator('#rail')).toBeVisible();
   await expect(page.locator('#characters .token')).toHaveCount(1);
 }
@@ -147,6 +151,11 @@ const dbCall = (method, path, body) => fetch(`${DB}/${path}.json?ns=demo-dnd-def
   method, headers: { Authorization: 'Bearer owner' }, body: body === undefined ? undefined : JSON.stringify(body),
 });
 export const dbRead = async path => (await dbCall('GET', path)).json();
+// One account's own characters (the tests share one database).
+export const charactersOf = async page => {
+  const uid = await page.evaluate(async () => (await import('/js/store.js')).uid());
+  return Object.values(await dbRead('characters') || {}).filter(c => c.owner === uid);
+};
 export const dbPut = (path, value) => dbCall('PUT', path, value);
 export const dbDelete = path => dbCall('DELETE', path);
 

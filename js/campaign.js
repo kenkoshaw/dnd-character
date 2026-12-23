@@ -29,7 +29,7 @@ import { createTabBar } from './ui/tabBar.js';
 import { ensureRoomIndex } from './roomOps.js';
 import { bindMoveHere } from './ui/moveHere.js';
 import { bindUndoKey, resetMoves } from './moves.js';
-import { createMemberWatcher, roleChoices } from './accounts.js';
+import { createMemberWatcher } from './accounts.js';
 import { claimCampaign } from './accountOps.js';
 import { setLegacyCheck } from './paths.js';
 
@@ -224,7 +224,7 @@ export function enterCampaign(root, cid, meta) {
     startUi(root, ctx.role);
     runSetup(ctx.rail);
   } else {
-    pickRole(root);
+    pickRole(root, { mayJoin: true });
   }
 }
 
@@ -277,7 +277,7 @@ function refreshRoleViews() {
   ctx.layers?.tokens?.renderCharacters(ctx.characters);
 }
 
-function pickRole(root) {
+function pickRole(root, options) {
   ctx.role = null;
   ctx.rail?.closePopover(); // the last role's open panel must not show behind the popup
   refreshRoleViews(); // the popup's backdrop is always the player view
@@ -286,7 +286,7 @@ function pickRole(root) {
     refreshRoleViews();
     if (role.kind === 'char') watchKick(root, role.charId);
     startUi(root, role);
-  });
+  }, options);
 }
 
 let kickUnsub = null;
@@ -315,7 +315,7 @@ function watchKick(root, charId) {
 export function switchRole(root) {
   if (!ctx.role) return; // popup already open
   ctx.role = null;
-  pickRole(root);
+  pickRole(root, { auto: false });
 }
 
 function startUi(root, role) {
@@ -381,9 +381,7 @@ function startUi(root, role) {
     setMuted(!isMuted());
     b.textContent = isMuted() ? '🔇' : '🔊';
   });
-  const isOwner = ctx.meta?.owner === ctx.uid;
-  if (isOwner || roleChoices({ uid: ctx.uid, isOwner, characters: ctx.characters }).roles.length > 1)
-    rail.button('⏏', 'Switch role', () => switchRole(root));
+  rail.button('⏏', ctx.meta?.owner === ctx.uid ? 'Switch role' : 'Switch to another of your characters', () => switchRole(root));
   rail.button('⌂', 'Lobby', () => { location.hash = '#/'; });
 }
 

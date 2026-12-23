@@ -2,7 +2,7 @@ import * as store from '../store.js';
 import { esc } from './esc.js';
 import { ctx } from '../campaign.js';
 import { tokenImage } from '../ddb.js';
-import { roleChoices, joinOptions, unownedIds } from '../accounts.js';
+import { roleChoices, joinOptions, unownedIds, directRole } from '../accounts.js';
 import { createCampaignResolver, joinCampaign, claimCharacter } from '../accountOps.js';
 
 // onRole({ kind: 'dm' }) or onRole({ kind: 'char', charId })
@@ -10,7 +10,9 @@ import { createCampaignResolver, joinCampaign, claimCharacter } from '../account
 // characters on this board. Without one, the Join part lists the user's
 // characters (free ones can join) and, for campaigns made before accounts,
 // "This is mine" on characters nobody has claimed yet.
-export function showRolePopup(root, cid, onRole) {
+// auto: skip the questions when there is only one answer (accounts.js
+// directRole); mayJoin: that may also bring the user's one free character.
+export function showRolePopup(root, cid, onRole, { auto = true, mayJoin = false } = {}) {
   root.querySelector('.modal-backdrop')?.remove(); // never stack two popups
   const wrap = document.createElement('div');
   wrap.className = 'modal-backdrop';
@@ -44,6 +46,11 @@ export function showRolePopup(root, cid, onRole) {
     const { roles, hidden } = roleChoices({ uid: ctx.uid, isOwner, characters: ctx.characters });
     const options = joinOptions(mine, cid, Object.keys(ctx.board), names);
     const unowned = unownedIds(ctx.characters).filter(id => !ctx.characters[id].hidden);
+    // A character of mine on this board whose data is still on its way.
+    if (Object.keys(ctx.board).some(id => ctx.board[id].owner === ctx.uid && mine[id] && !ctx.characters[id])) return;
+    const direct = auto && directRole({ isOwner, roles, hidden, options, unowned, mayJoin, remembered: localStorage.getItem(`vtt_role_${cid}`) });
+    if (direct?.enter) { choose(direct.enter); return; }
+    if (direct?.join) { auto = false; join(direct.join); return; } // refused: the popup says why
     // Redraw only when something shown changed (tokens move many times a second).
     const state = JSON.stringify([isOwner, roles.map(r => r.charId), hidden.map(r => r.charId),
       options.map(o => [o.id, o.free, o.campaignName, o.ch.name]), unowned,
@@ -107,6 +114,7 @@ export function showRolePopup(root, cid, onRole) {
       err.textContent = /permission/i.test(e.message)
         ? "Couldn't join: that character is in another campaign. Leave it there first."
         : e.message;
+      render();
     }
   }
 
@@ -135,6 +143,7 @@ export function showRolePopup(root, cid, onRole) {
   }
 
   function choose(role) {
+    if (role.kind === 'char') localStorage.setItem(`vtt_role_${cid}`, role.charId);
     close();
     onRole(role);
   }

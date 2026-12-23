@@ -171,6 +171,25 @@ export function joinOptions(myChars, cid, memberIds, campaignNames) {
     .sort((a, b) => String(a.ch.name).localeCompare(String(b.ch.name)));
 }
 
+// Can this user go straight onto the board, without the role popup?
+//   roles, hidden   from roleChoices; options from joinOptions; unowned ids
+//   remembered      the character this browser last played here
+//   mayJoin         false after the DM took a character off the board, so it
+//                   doesn't walk straight back in
+// → { enter: role } | { join: charId } | null (ask)
+// Only the owner is asked for a role: a player is their own character, and is
+// asked only when several of theirs could be meant.
+export function directRole({ isOwner, roles, hidden, options, unowned, remembered, mayJoin }) {
+  const free = options.filter(o => o.free);
+  if (isOwner) return roles.length === 1 && !hidden.length && !free.length && !unowned.length ? { enter: { kind: 'dm' } } : null;
+  const enter = r => ({ enter: { kind: 'char', charId: r.charId } });
+  if (roles.length === 1) return enter(roles[0]);
+  const last = roles.find(r => r.charId === remembered);
+  if (last) return enter(last);
+  if (roles.length || hidden.length || unowned.length) return null;
+  return mayJoin && free.length === 1 ? { join: free[0].id } : null;
+}
+
 // Legacy characters on this board that anyone may claim with "This is mine".
 export const unownedIds = board => Object.keys(board || {}).filter(id => board[id] && !board[id].owner);
 

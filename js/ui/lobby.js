@@ -4,12 +4,13 @@ import * as store from '../store.js';
 import { esc } from './esc.js';
 import { cropCircle } from './cropper.js';
 import { charDataPath } from '../paths.js';
-import { tokenImage, parseCharacterId, ago } from '../ddb.js';
+import { tokenImage, ago } from '../ddb.js';
 import { ddbEnabled, syncCharacter, unlink } from '../ddbSync.js';
 import { parseInvite, placeholderImage } from '../accounts.js';
 import { showAccountDialog } from './accountDialog.js';
+import { showNewCharacter } from './newCharacter.js';
 import {
-  createCampaignResolver, createCharacter, leaveCampaign, deleteCharacter, createCampaign, deleteCampaign,
+  createCampaignResolver, leaveCampaign, deleteCharacter, createCampaign, deleteCampaign,
 } from '../accountOps.js';
 
 export function showLobby(root, user) {
@@ -26,17 +27,7 @@ export function showLobby(root, user) {
     <section>
       <h2>My characters</h2>
       <div id="lbChars" class="lobby-list"><p class="help">Loading…</p></div>
-      <details id="lbNew"><summary>New character</summary>
-        <label for="ncName">Name</label><input id="ncName" maxlength="40">
-        ${ddbEnabled() ? `<label for="ncDdb">D&amp;D Beyond link (optional)</label>
-          <input id="ncDdb" placeholder="dndbeyond.com/characters/…">
-          <p class="help">A linked character takes its name, portrait, walk speed and HP from
-          D&amp;D Beyond. The character must be <b>Public</b> there.</p>` : ''}
-        <label for="ncImg">Picture (optional)</label><input id="ncImg" type="file" accept="image/*">
-        <label for="ncSpeed">Walk speed (ft)</label><input id="ncSpeed" type="number" min="0" step="5" placeholder="30">
-        <button class="primary" id="ncCreate">Create character</button>
-        <p class="err" id="ncErr"></p>
-      </details>
+      <button class="primary" id="lbNew">New character</button>
     </section>
     <section>
       <h2>My campaigns (Dungeon Master)</h2>
@@ -131,42 +122,7 @@ export function showLobby(root, user) {
     }
   });
 
-  q('#ncCreate').onclick = async () => {
-    const err = q('#ncErr');
-    const btn = q('#ncCreate');
-    err.textContent = '';
-    const name = q('#ncName').value.trim();
-    const link = q('#ncDdb')?.value.trim() || '';
-    const file = q('#ncImg').files[0];
-    const speedRaw = Number(q('#ncSpeed').value);
-    const speed = Number.isFinite(speedRaw) && speedRaw > 0 ? speedRaw : 30; // blank → 5e default
-    if (!name && !link) { err.textContent = 'Give the character a name, or a D&D Beyond link.'; return; }
-    if (link && !parseCharacterId(link)) { err.textContent = "That doesn't look like a D&D Beyond character link."; return; }
-    btn.disabled = true;
-    try {
-      const own = file ? await cropCircle(file) : null;
-      if (file && !own) return; // crop cancelled
-      const id = await createCharacter({
-        name: name || 'New character', speed,
-        imageB64: own || placeholderImage(name), imageChoice: own ? 'own' : null,
-      });
-      if (link) {
-        const result = await syncCharacter(null, id, link);
-        if (!result.ok) { await deleteCharacter(id, null); err.textContent = result.error; return; }
-        if (!name) { // name (and placeholder letter) from D&D Beyond
-          const ddbName = await store.readOnce(`characters/${id}/ddb/name`);
-          if (ddbName) await store.patch(`characters/${id}`, own ? { name: ddbName } : { name: ddbName, imageB64: placeholderImage(ddbName) });
-        }
-        if (result.warning) note(result.warning);
-      }
-      for (const sel of ['#ncName', '#ncDdb', '#ncImg', '#ncSpeed']) if (q(sel)) q(sel).value = '';
-      q('#lbNew').open = false;
-    } catch (ex) {
-      err.textContent = ex.message;
-    } finally {
-      btn.disabled = false;
-    }
-  };
+  q('#lbNew').onclick = () => showNewCharacter(wrap, { onNote: note });
 
   // Edit outside a campaign: name, walk speed, picture, D&D Beyond link.
   // (Overrides and attack choices stay in the 🧝 panel on the board.)
