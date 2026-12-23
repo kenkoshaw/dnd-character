@@ -42,6 +42,7 @@ test('hud: hints on hover, hotkeys, one tool at a time, panels on the right', as
   await dm.keyboard.press('m');
   await expect(dm.locator('#side .popover')).toBeVisible();
   expect((await dm.locator('#side .popover').boundingBox()).x).toBeGreaterThan(900);
+  await dm.locator('#monNew').click(); // the form has the fields to type in
   await dm.locator('#side .popover input:not([type=file]):not([type=checkbox])').first().focus();
   await dm.keyboard.type('fw');
   await expect(tool(dm)).toHaveAttribute('data-tool', 'move');

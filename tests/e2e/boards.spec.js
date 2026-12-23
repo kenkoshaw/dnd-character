@@ -173,6 +173,7 @@ test('a new monster: its picture is cropped to a circle, with armour class and s
   await signUp(page, 'Dana DM');
   const cid = (await createCampaign(page, 'Monsters')).split('#/c/')[1];
   await page.keyboard.press('m');
+  await page.locator('#monNew').click();
   await page.locator('#monFile').setInputFiles({ name: 'orc.png', mimeType: 'image/png', buffer: testMapPng() });
   await page.locator('.modal button.primary').click();
   await expect(page.locator('#monPic')).toBeVisible();
@@ -183,5 +184,41 @@ test('a new monster: its picture is cropped to a circle, with armour class and s
   await page.locator('#monAdd').click();
   await expect.poll(async () => Object.values(await dbRead(`campaigns/${cid}/monsterLibrary`) || {})[0])
     .toMatchObject({ label: 'Orc', defaultMaxHp: 15, ac: 13, speed: 40, imageB64: expect.stringMatching(/^data:image\//) });
+  expect(errors).toEqual([]);
+});
+
+test('the monster library: a row per kind, click one to edit and save it, add an attack', async ({ browser }) => {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await signUp(page, 'Dana DM');
+  const cid = (await createCampaign(page, 'Library')).split('#/c/')[1];
+  await page.keyboard.press('m');
+  await expect(page.locator('.mon-list .help')).toHaveText('No NPCs yet.');
+  await page.locator('#monNew').click();
+  await page.locator('#monFile').setInputFiles({ name: 'orc.png', mimeType: 'image/png', buffer: testMapPng() });
+  await page.locator('.modal button.primary').click();
+  await page.locator('#monLabel').fill('Orc');
+  await page.locator('#monHp').fill('15');
+  await page.locator('#monAdd').click();
+  await expect(page.locator('.mon-row')).toHaveCount(1);
+  await expect(page.locator('.mon-open')).toContainText('Orc');
+  await expect(page.locator('.mon-open')).toContainText('15 HP · 0 attacks');
+  await page.locator('.mon-open').click();
+  await page.locator('#monLabel').fill('Orc chief');
+  await page.locator('#monHp').fill('30');
+  await page.locator('#monAc').fill('16');
+  await page.locator('#atkName').fill('Greataxe');
+  await page.locator('#atkRange').fill('5');
+  await page.locator('#atkAdd').click();
+  await expect(page.locator('.card-attacks li')).toContainText('Greataxe · 5 ft');
+  await expect(page.locator('#monLabel')).toHaveValue('Orc chief'); // typed, not saved yet: still there
+  await page.locator('#monSave').click();
+  await expect(page.locator('.mon-open')).toContainText('Orc chief');
+  await expect(page.locator('.mon-open')).toContainText('30 HP · AC 16 · 1 attack');
+  await expect.poll(async () => Object.values(await dbRead(`campaigns/${cid}/monsterLibrary`) || {})[0])
+    .toMatchObject({ label: 'Orc chief', defaultMaxHp: 30, ac: 16 });
+  await page.locator('[data-place]').click();
+  await expect(page.locator('.monster')).toHaveCount(1);
   expect(errors).toEqual([]);
 });

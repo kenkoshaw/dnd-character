@@ -44,7 +44,7 @@ export function combatants({ characters, monsters, library, mapId, roomOfChar })
   }
   const kinds = new Set(Object.values(monsters || {}).map(m => m?.libRef).filter(Boolean));
   for (const libRef of kinds)
-    list.push({ key: monsterKey(libRef), kind: 'monster', id: libRef, name: library?.[libRef]?.label || 'Monster' });
+    list.push({ key: monsterKey(libRef), kind: 'monster', id: libRef, name: library?.[libRef]?.label || 'NPC' });
   const rank = c => (c.kind === 'char' ? 0 : 1);
   return list.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
 }
@@ -123,7 +123,7 @@ export function monsterMove({ battle, mapId, monster, lib }) {
   const key = monsterKey(monster.libRef);
   if (!(battle.order || []).some(o => o.key === key)) return { free: true };
   const t = battle.turn;
-  const name = lib?.label || 'This monster';
+  const name = lib?.label || 'This NPC';
   if (t?.key !== key) return { locked: true, reason: `It isn't ${name}'s turn. End the battle to move it freely.` };
   return { left: moveBudget({ ...t, used: t.moved?.[monster.id] }, walkSpeed(lib)).left, n: t.n };
 }

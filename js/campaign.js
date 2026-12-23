@@ -356,7 +356,7 @@ function startUi(root, role) {
     if (handler) toolCleanups.push(ctx.world.registerHandler(handler));
     if (showOptions) rail.onToolChange(t => { if (t === name) showOptions(); });
   };
-  tool(null, '✋', 'V', 'Move', isDm ? 'Drag a monster to move it. Click any token to open its board. Drag the map to look around, scroll to zoom.'
+  tool(null, '✋', 'V', 'Move', isDm ? 'Drag an NPC to move it. Click any token to open its board. Drag the map to look around, scroll to zoom.'
     : 'Drag your character to move it. Click any token to open its board. Drag the map to look around, scroll to zoom.');
   if (isDm) {
     const fogTool = createFogTool(rail, viewport);
@@ -381,7 +381,7 @@ function startUi(root, role) {
     openMonsters = monsterTool.showPopover;
     toolCleanups.push(monsterTool.bindTokenMenus(viewport));
     const open = () => rail.togglePopover('monsters', () => monsterTool.showPopover());
-    rail.button('👾', { name: 'Monsters', text: 'Add a monster, place one on the map, or give it attacks.', keys: key('M', 'Monsters', open) }, open);
+    rail.button('👾', { name: 'NPCs', text: 'Add an NPC, place one on the map, or give it attacks.', keys: key('M', 'NPCs', open) }, open);
   }
 
   const openBoard = who => toggleBoard(rail, who, openMonsters);

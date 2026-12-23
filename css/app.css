@@ -85,8 +85,6 @@ button { cursor: pointer; }
 .popover button { padding: 6px 10px; border-radius: 6px; border: 0; background: #3a3a44; color: #ddd; margin: 4px 4px 0 0; }
 .popover button.primary { background: #4a72b0; color: #fff; }
 .popover button:disabled { opacity: .5; cursor: default; }
-.thumb-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.thumb-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; cursor: pointer; border: 1px solid #3a3a44; }
 
 .banner { position: fixed; top: 0; left: 0; right: 0; background: #b08030; color: #111; text-align: center; padding: 4px; z-index: 200; }
 .ctx-menu { position: fixed; background: #26262e; border: 1px solid #3a3a44; border-radius: 8px; z-index: 300; min-width: 140px; }
@@ -174,6 +172,16 @@ button { cursor: pointer; }
 #battle button.primary { background: #4a72b0; color: #fff; }
 #battle button:disabled { opacity: .5; cursor: default; }
 .token.turn { box-shadow: 0 0 0 3px #ffd23c, 0 0 14px 5px rgba(255, 210, 60, .7); }
+.mon-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.mon-row { display: flex; align-items: center; gap: 6px; }
+.popover .mon-row button { margin: 0; }
+.popover .mon-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 5px 8px; background: #1f1f26; border: 1px solid #3a3a44; text-align: left; }
+.popover .mon-open:hover { border-color: #4a72b0; }
+.mon-open img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; flex: none; background: #fff; }
+.mon-open span { min-width: 0; display: flex; flex-direction: column; }
+.mon-open b, .mon-open small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mon-open small { color: #999; font-size: 11px; }
+.popover .mon-title { margin-top: 14px; }
 .pic-row { display: flex; align-items: center; gap: 10px; }
 .pic-row img { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; flex: none; }
 .crop-size { display: flex; align-items: center; justify-content: space-between; min-height: 38px; font-size: 12px; color: #ddd; }

@@ -77,8 +77,8 @@ with HP tracking, live token movement with distance rulers.
   on D&D Beyond, then press **Resync**. The DM can resync anyone with ↻ in
   ⚙ Settings. Needs the one-off proxy setup in `docs/ddb-proxy-setup.md`.
 - Attacks: open your board (or, as the DM, a monster's), click an attack, aim
-  with the mouse and click to fire. Attacks are added per monster type in
-  👾 Monsters. The
+  with the mouse and click to fire. Attacks are added per NPC in
+  👾 NPCs (click one in the list to edit it). The
   line is solid to normal range and dashed to long range, counting 5 ft per
   square including diagonals; walls, fog (for players) and the first target
   stop it. Esc or right-click cancels. Everyone looking at that room sees the

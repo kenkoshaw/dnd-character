@@ -8,7 +8,7 @@ import { changeHp } from './hp.js';
 import { DEATH_LIFETIME_MS } from './fx/effects.js';
 
 const monsterPath = (mapId, id) => `campaigns/${ctx.cid}/maps/${mapId}/monsters/${id}`;
-const nameOf = m => ctx.monsterLib?.[m.libRef]?.label || 'monster';
+const nameOf = m => ctx.monsterLib?.[m.libRef]?.label || 'NPC';
 
 // change: points, negative for damage. At 0 it dies.
 export async function changeMonsterHp(id, change) {

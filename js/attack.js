@@ -73,7 +73,7 @@ export function aimProblem({ role, attacker, attackerMap, viewMapId }) {
   if (!role) return 'Pick a role first.';
   if (role.kind === 'char') {
     if (attacker?.kind !== 'char' || attacker.id !== role.charId) return 'You can only attack with your own character.';
-  } else if (attacker?.kind !== 'monster') return 'The DM attacks with monsters: click one.';
+  } else if (attacker?.kind !== 'monster') return 'The DM attacks with NPCs: click one.';
   if (!attackerMap) return 'That token is not on the map yet.';
   if (attackerMap !== viewMapId) return 'Your character is in another room. Open that room to attack.';
   return null;
