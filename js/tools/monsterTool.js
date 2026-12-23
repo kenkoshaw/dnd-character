@@ -42,7 +42,7 @@ export function createMonsterTool(rail, getLib) {
           showPopover(); // refresh grid
         } catch (e) { toast(e.message); }
       };
-    });
+    }, { side: 'right', name: 'monsters' });
   }
 
   // Attacks of one library entry (attacks/<key>: {name, range, long, effect}):
@@ -165,7 +165,7 @@ export function createMonsterTool(rail, getLib) {
             await store.patch(`campaigns/${ctx.cid}/monsterLibrary/${m.libRef}`, { defaultMaxHp: max });
           rail.closePopover();
         };
-      });
+      }, { side: 'right' });
     });
   }
 

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, mapPoint, dragMap, MAP, dbRead, dbPut, dbDelete } from './helpers.js';
+import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, mapPoint, dragMap, MAP, dbRead, dbPut, dbDelete, agree } from './helpers.js';
 
 const centre = (col, row) => ({ x: (col + 0.5) * MAP.cell, y: (row + 0.5) * MAP.cell });
 const DOT = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
@@ -8,12 +8,10 @@ const drag = (page, from, to) => dragMap(page, from, to, 24);
 
 test('battle: initiative, turn order, movement budget, undo, dash, confirm, end turn', async ({ browser }) => {
   const { dm, player, errors } = await openTwo(browser);
-  dm.on('dialog', d => d.accept());
   await signUp(dm, 'Dana DM');
   const link = await createCampaign(dm, 'Battle');
   const cid = link.split('#/c/')[1];
-  await dm.locator('#rail button[data-tool=fog].active').click(); // the wizard leaves the fog tool on
-  await expect(dm.locator('#rail button[data-tool].active')).toHaveCount(0);
+  await expect(dm.locator('#rail button[data-tool].active')).toHaveAttribute('data-tool', 'move'); // setup ends with fog painting off
   await signUp(player, 'Pat Player');
   await createCharacter(player, 'Thorn');
   await joinCampaign(player, link, 'Thorn');
@@ -37,7 +35,7 @@ test('battle: initiative, turn order, movement budget, undo, dash, confirm, end 
   for (const page of [dm, player]) await expect(page.locator('#battle')).toBeHidden();
 
   // ---- the DM starts a battle: everyone rolls initiative ----
-  await dm.locator('#rail button[title^="Battle"]').click();
+  await dm.getByRole('button', { name: 'Start battle' }).click();
   for (const page of [dm, player]) await expect(page.locator('#battle h3')).toHaveText(/roll initiative/);
   await expect(dm.locator('#battle li span')).toHaveText(['Thorn', 'Goblin', 'Ogre']);
   await expect(dm.locator('#battle li input')).toHaveCount(3);
@@ -160,6 +158,7 @@ test('battle: initiative, turn order, movement budget, undo, dash, confirm, end 
 
   // End battle: the panel goes and everyone moves freely
   await dm.locator('#battle [data-a=end]').click();
+  await agree(dm);
   for (const page of [dm, player]) await expect(page.locator('#battle')).toBeHidden();
   expect(await dbRead(`campaigns/${cid}/battle`)).toBeNull();
   await drag(player, centre(13, 8), centre(21, 8));

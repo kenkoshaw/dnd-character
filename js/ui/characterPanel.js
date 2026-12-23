@@ -3,6 +3,7 @@ import { ctx, toast } from '../campaign.js';
 import { charDataPath } from '../paths.js';
 import { cropCircle } from './cropper.js';
 import { esc } from './esc.js';
+import { askConfirm } from './ask.js';
 import { ddbEnabled, syncCharacter, setOverride, setAttackHidden, setRingColor, unlink } from '../ddbSync.js';
 import { effective, ago, attackText } from '../ddb.js';
 import { attackEffectsHtml, bindAttackEffects } from './attackEffects.js';
@@ -48,7 +49,7 @@ export function showCharacterPanel(rail, charId) {
     });
     bindAttackEffects(p, charId);
     if (ddbEnabled()) bindDdb(rail, p, charId, ch);
-  });
+  }, { side: 'right', name: 'character' });
 }
 
 function ddbSection(ch) {
@@ -95,7 +96,7 @@ function bindDdb(rail, p, charId, ch) {
   q('#ddbLinkBtn')?.addEventListener('click', e => runSync(e.target, q('#ddbLink').value));
   q('#ddbResync')?.addEventListener('click', e => runSync(e.target, ch.ddb.id));
   q('#ddbUnlink')?.addEventListener('click', async () => {
-    if (!confirm('Unlink from D&D Beyond? The health ring and synced numbers go away.')) return;
+    if (!await askConfirm('Unlink from D&D Beyond? The health ring and synced numbers go away.', { ok: 'Unlink' })) return;
     await unlink(ctx.cid, charId);
     reopen();
   });

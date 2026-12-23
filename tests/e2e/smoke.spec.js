@@ -41,7 +41,7 @@ test('sign-up, campaign setup, and a player joining by invite link', async ({ br
   }).toBeLessThan(3);
 
   // The DM's roster lists the player's character.
-  await dm.getByTitle('Settings').click();
+  await dm.getByRole('button', { name: 'Settings' }).click();
   await expect(dm.locator('.popover')).toContainText('Thorn');
 
   expect(errors).toEqual([]);

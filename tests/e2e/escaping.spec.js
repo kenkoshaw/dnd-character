@@ -36,14 +36,14 @@ test('stored values never run as HTML', async ({ browser }) => {
     await page.mouse.move(p.x + 200, p.y + 200);
   }
   // the player's own character panel shows the walk speed
-  await player.locator('#rail button[title="Edit character"]').click();
+  await player.getByRole('button', { name: 'Edit character' }).click();
   await expect(player.locator('#cpSpeed')).toBeVisible();
   await dm.waitForTimeout(300); // a broken image fires its error handler a moment after it is added
   expect(await ran(dm)).toBe('');
   expect(await ran(player)).toBe('');
 
   // the role picker lists your own characters with their picture and speed
-  await player.locator('#rail button[title^="Switch"]').click();
+  await player.getByRole('button', { name: 'Switch character' }).click();
   await expect(player.locator('.role-row', { hasText: 'Thorn' })).toContainText('onerror');
   await player.waitForTimeout(300);
   expect(await ran(player)).toBe('');

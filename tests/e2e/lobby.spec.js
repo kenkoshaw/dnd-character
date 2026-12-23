@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, testMapPng, charactersOf, MAP } from './helpers.js';
+import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, testMapPng, charactersOf, agree, MAP } from './helpers.js';
 
 const SHEET = JSON.parse(readFileSync(new URL('../fixtures/ddb/seth.json', import.meta.url)));
 // D&D Beyond is never called: the proxy's answer comes from the fixture.
@@ -109,9 +109,9 @@ test('opening a campaign: players go straight in as their own character, the own
   await dm.locator('.role-row', { hasText: 'Dungeon Master' }).click();
 
   // taken off the board by the DM: the player is asked, not walked back in
-  dm.on('dialog', d => d.accept());
-  await dm.getByTitle('Settings').click();
+  await dm.getByRole('button', { name: 'Settings' }).click();
   await dm.locator('.popover [data-a=del]').click();
+  await agree(dm);
   await expect(player.locator('.modal')).toContainText('Join this campaign');
   await player.waitForTimeout(400);
   await expect(player.locator('.modal')).toBeVisible();

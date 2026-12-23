@@ -18,6 +18,24 @@ export function strokeUpdates(mode, cellKeys, revealedSet) {
   return updates;
 }
 
+export const BRUSH_MAX = 15;
+export const clampBrush = n => Math.min(BRUSH_MAX, Math.max(1, Math.round(n) || 1));
+
+const WHEEL_STEP = 24; // px of trackpad swipe per brush size
+
+// Scrolling with the fog tool on sizes the brush. e: a wheel event's
+// {deltaX, deltaY, deltaMode}; rest: px left over from the last call.
+// inverted: "natural" scrolling, where swiping up reports a positive delta.
+// → { steps, rest }: how many sizes to grow (up) or shrink (down).
+export function brushWheel(e, rest, inverted) {
+  const up = e.deltaY * (inverted ? 1 : -1);
+  const isNotch = e.deltaMode !== 0 || (Math.abs(e.deltaY) >= 100 && e.deltaX === 0);
+  if (isNotch) return { steps: Math.sign(up), rest: 0 };
+  const total = rest + up;
+  const steps = Math.trunc(total / WHEEL_STEP);
+  return { steps, rest: total - steps * WHEEL_STEP };
+}
+
 // Every cell key overlapping a mapW x mapH image (for "reveal all").
 export function allCellKeys(grid, mapW, mapH) {
   const tl = cellOf(0, 0, grid);

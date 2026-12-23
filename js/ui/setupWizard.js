@@ -54,15 +54,13 @@ export function runSetup(rail) {
   }
 
   function stepFog() {
-    // Activate the fog tool first (its popover opens via the tool listener),
-    // then replace that popover with the wizard's instructions — tool stays on.
-    rail.setTool('fog', rail.rail.querySelector('button[data-tool="fog"]'));
+    if (rail.getTool() !== 'fog') rail.setTool('fog'); // before the popover: switching tools closes it
     rail.showPopover(p => {
       p.innerHTML = `<h3>Fog of war — step 3 of 3</h3>
         <p class="help">The map starts fully visible. Paint fog over anything the
         party shouldn't see yet: <b>press or drag</b> to hide squares; hold
         <b>Ctrl</b> (or ⌘) to reveal them again. You can change fog any time
-        during play with the ☁ tool.</p>
+        during play with the ☁ tool (press <b>F</b>).</p>
         <button class="primary" id="suDone">Finish setup</button>`;
       p.querySelector('#suDone').onclick = async () => {
         await store.write(`campaigns/${ctx.cid}/meta/setupDone`, true);
@@ -72,6 +70,7 @@ export function runSetup(rail) {
   }
 
   function share() {
+    rail.setTool(null); // start playing with the move tool, not still painting fog
     rail.showPopover(p => {
       p.innerHTML = `<h3>Invite your players</h3>
         <p class="help">Players sign in, open this link (or paste it into <b>Join a

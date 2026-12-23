@@ -167,6 +167,11 @@ const SOUNDS = {
   claw: (c, t) => {
     for (let i = 0; i < 3; i++) hiss(c, t, { kind: 'highpass', f0: 5000, f1: 3000, dur: 0.07, vol: 0.35, at: i * 0.075 });
   },
+  // map ping: two clear bell notes
+  ping: (c, t) => {
+    tone(c, t, { f0: 988, dur: 0.25, vol: 0.3 });
+    tone(c, t, { f0: 1480, dur: 0.5, vol: 0.3, at: 0.1 });
+  },
   // three different "ouch" thuds
   hit1: (c, t) => {
     hiss(c, t, { kind: 'lowpass', f0: 1800, f1: 600, dur: 0.12, vol: 0.6 });

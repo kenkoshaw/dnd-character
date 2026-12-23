@@ -11,9 +11,9 @@ test('walls: click toggles, a pull can turn, players see nothing, no doors', asy
   const { dm, player, errors } = await openTwo(browser);
   await signUp(dm, 'Dana DM');
   const link = await createCampaign(dm, 'Walls');
-  await expect(dm.locator('#rail [title="Doors"]')).toHaveCount(0);
+  await expect(dm.getByRole('button', { name: 'Doors' })).toHaveCount(0);
   await dm.locator('#rail [data-tool="wall"]').click();
-  await expect(dm.locator('.popover h3')).toHaveText('Walls');
+  await expect(dm.locator('#toolopts')).toContainText('Walls');
 
   // hover preview on the side a click would change
   const h = await mapPoint(dm, 425, 303);
@@ -62,6 +62,12 @@ test('walls: click toggles, a pull can turn, players see nothing, no doors', asy
   await dm.mouse.move(700, 600);
   await dm.waitForTimeout(300);
   expect(await walls(link)).toEqual(['v_10_8', 'v_4_6']);
+
+  // Remove all walls, and undo it
+  await dm.locator('#wallsClear').click();
+  await expect.poll(() => walls(link)).toEqual([]);
+  await dm.keyboard.press('Control+z');
+  await expect.poll(() => walls(link)).toEqual(['v_10_8', 'v_4_6']);
 
   // the player sees no walls
   await signUp(player, 'Pat Player');

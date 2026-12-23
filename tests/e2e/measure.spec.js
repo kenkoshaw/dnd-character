@@ -11,7 +11,7 @@ test('measure: a ruler in feet, shared live, gone on release', async ({ browser 
   await joinCampaign(player, link, 'Thorn');
 
   await player.locator('#rail [data-tool="measure"]').click();
-  await expect(player.locator('#viewport')).toHaveClass(/measuring/);
+  await expect(player.locator('#viewport')).toHaveAttribute('data-tool', 'measure');
   // from square (2,2) to square (8,5): 6 across, 3 down → 30 ft
   const a = await mapPoint(player, 110, 130), b = await mapPoint(player, 430, 260);
   await player.mouse.move(a.x, a.y);
@@ -42,7 +42,7 @@ test('measure: a ruler in feet, shared live, gone on release', async ({ browser 
 
   // off again: a drag pans and draws nothing; the token drag ruler is still green
   await player.locator('#rail [data-tool="measure"]').click();
-  await expect(player.locator('#viewport')).not.toHaveClass(/measuring/);
+  await expect(player.locator('#viewport')).not.toHaveAttribute('data-tool');
   await player.mouse.move(t.x, t.y); await player.mouse.down();
   await player.mouse.move(u.x, u.y, { steps: 5 });
   await expect(player.locator('#overlay line')).toHaveAttribute('stroke', '#52c46a');

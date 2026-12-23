@@ -1,6 +1,6 @@
 // The measure tool's ruler: press on the map and drag to read a distance.
 // It streams like a token drag (campaigns/<cid>/drags/<sessionId>), so
-// everyone with rulers on sees it, and it is gone on release.
+// everyone sees it, and it is gone on release.
 import { cellOf, cellRect } from './geometry.js';
 
 // The centre of the square a world point is in: both ends of the ruler snap

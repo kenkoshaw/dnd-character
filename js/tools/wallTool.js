@@ -1,6 +1,7 @@
 import { snapCorner, wallKeysBetween, pullAxis, pullEnd, nearestEdge, insideMap } from '../walls.js';
 import * as store from '../store.js';
-import { ctx } from '../campaign.js';
+import { ctx, toast } from '../campaign.js';
+import { recordMove } from '../moves.js';
 
 // DM-only. Two ways to work:
 // - Click a side of a square: a wall one square long goes up there, or comes
@@ -101,25 +102,22 @@ export function createWallTool(rail, viewport) {
     return true;
   }
 
-  function showPopover() {
-    rail.showPopover(p => {
-      p.innerHTML = `<h3>Walls</h3>
-        <p class="help"><b>Click</b> a side of a square to put a wall there, and
-        click it again to take it down: a closed door, then an open one.</p>
-        <p class="help">For a longer wall, press on a grid corner, hold and
-        <b>pull</b> across or down; you can change direction until you let go.
-        Hold <b>Ctrl</b> (or ⌘) while pressing to <b>erase</b> along the line instead.</p>
-        <p class="help">Only you see walls. They stop players' tokens and attacks.</p>
-        <button id="wallsClear">Remove all walls in this room</button>`;
+  function showOptions() {
+    rail.showOptions(p => {
+      p.innerHTML = '<b>Walls</b><button id="wallsClear">Remove all walls in this room</button>';
       p.querySelector('#wallsClear').onclick = () => {
-        if (confirm('Remove all walls in this room?'))
-          store.del(`campaigns/${ctx.cid}/maps/${ctx.viewMapId}/walls`);
+        if (!ctx.walls.size) return;
+        const base = `campaigns/${ctx.cid}/maps/${ctx.viewMapId}`;
+        const before = Object.fromEntries([...ctx.walls].map(k => [k, true]));
+        store.del(`${base}/walls`);
+        recordMove({ kind: 'restore', path: `${base}/walls`, needs: `${base}/grid`, value: before, label: 'removing the walls' });
+        toast('All walls in this room are gone. Ctrl+Z (⌘Z) undoes it.');
       };
     });
   }
 
   return {
-    pointerHandler, showPopover,
+    pointerHandler, showOptions,
     dispose: () => {
       viewport.removeEventListener('contextmenu', onContextMenu);
       viewport.removeEventListener('pointermove', onHover);

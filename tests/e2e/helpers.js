@@ -133,6 +133,12 @@ export async function createCampaign(page, name) {
   return link;
 }
 
+// Agree to the app's own question dialog.
+export async function agree(page) {
+  await page.locator('.ask [data-ask=ok]').click();
+  await expect(page.locator('.ask')).toHaveCount(0);
+}
+
 // Open an invite link and bring one of this account's free characters. With
 // only one there is nothing to pick: the app goes straight to the board.
 export async function joinCampaign(page, link, characterName) {

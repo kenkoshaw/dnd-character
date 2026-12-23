@@ -3,6 +3,7 @@
 import * as store from './store.js';
 import { ctx, fallbackRoom } from './campaign.js';
 import { roomOf } from './rooms.js';
+import { askConfirm } from './ui/ask.js';
 import { cellOf, cellKey } from './geometry.js';
 import {
   combatants, battleOrder, turnFor, nextTurn, parseKey, playerMove, walkSpeed,
@@ -52,8 +53,9 @@ export const startBattle = () =>
   store.write(path(), { mapId: ctx.viewMapId, phase: 'initiative' });
 
 // Ends the battle once the Dungeon Master confirms.
-export const askEndBattle = () =>
-  (confirm('End the battle? Everyone can move freely again.') ? store.del(path()) : Promise.resolve());
+export async function askEndBattle() {
+  if (await askConfirm('End the battle? Everyone can move freely again.', { ok: 'End battle' })) await store.del(path());
+}
 
 // From initiative to turns: fixes the order and starts round 1.
 export function beginTurns() {

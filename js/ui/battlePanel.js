@@ -1,16 +1,16 @@
-// The battle panel (top right, everyone): initiative entry while a battle is
+// The battle panel (right side, everyone): initiative entry while a battle is
 // starting, then the turn order with the buttons for whoever's turn it is.
 import { ctx, toast } from '../campaign.js';
 import { esc } from './esc.js';
 import { charKey, parseKey, initiativeOf, cleanInitiative, moveBudget, walkSpeed, INIT_MIN, INIT_MAX } from '../battle.js';
 import * as ops from '../battleOps.js';
 
-export function createBattlePanel() {
-  document.querySelector('#battle')?.remove();
+// onRender: called with every redraw (the top bar's battle button follows it).
+export function createBattlePanel({ onRender } = {}) {
   const el = document.createElement('div');
   el.id = 'battle';
   el.hidden = true;
-  document.body.appendChild(el);
+  document.querySelector('#side').prepend(el);
   let built = ''; // what the initiative form was last built for
 
   const isDm = () => ctx.role?.kind === 'dm';
@@ -24,6 +24,7 @@ export function createBattlePanel() {
   };
 
   function render() {
+    onRender?.();
     const b = ctx.battle;
     if (!b || !ctx.role) { el.hidden = true; el.innerHTML = ''; built = ''; return; }
     el.hidden = false;

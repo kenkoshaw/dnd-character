@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { strokeModeFor, strokeUpdates, allCellKeys, cellsBetween } from '../js/fogLogic.js';
+import { strokeModeFor, strokeUpdates, allCellKeys, cellsBetween, brushWheel, clampBrush } from '../js/fogLogic.js';
 
 test('strokeModeFor: press hides, Ctrl or ⌘ + press reveals', () => {
   assert.equal(strokeModeFor({ ctrlKey: false, metaKey: false }), 'addFog');
@@ -40,4 +40,26 @@ test('cellsBetween: a fast drag fills every cell on the way, both ends included'
     assert.equal(shallow[i].col - shallow[i - 1].col, 1);
     assert.ok(Math.abs(shallow[i].row - shallow[i - 1].row) <= 1);
   }
+});
+
+test('brushWheel: one size per mouse notch, up grows', () => {
+  const notch = dy => ({ deltaX: 0, deltaY: dy, deltaMode: 0 });
+  assert.deepEqual(brushWheel(notch(-120), 0, false), { steps: 1, rest: 0 });
+  assert.deepEqual(brushWheel(notch(120), 5, false), { steps: -1, rest: 0 });
+  assert.deepEqual(brushWheel({ deltaX: 0, deltaY: -3, deltaMode: 1 }, 0, false), { steps: 1, rest: 0 }); // Firefox: lines
+});
+
+test('brushWheel: a trackpad swipe adds up, and nothing is lost between events', () => {
+  let rest = 0, steps = 0;
+  for (let i = 0; i < 10; i++) {
+    const r = brushWheel({ deltaX: 0, deltaY: 6, deltaMode: 0 }, rest, true); // fingers up, natural scrolling
+    rest = r.rest; steps += r.steps;
+  }
+  assert.equal(steps, 2);
+  assert.equal(rest, 12);
+  assert.equal(brushWheel({ deltaX: 0, deltaY: -30, deltaMode: 0 }, 0, true).steps, -1);
+});
+
+test('clampBrush keeps 1 to 15', () => {
+  assert.deepEqual([0, 1, 7.4, 15, 99, NaN].map(clampBrush), [1, 1, 7, 15, 15, 1]);
 });

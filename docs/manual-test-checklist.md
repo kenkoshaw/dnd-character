@@ -30,7 +30,7 @@
 - [ ] DM ⚙ roster: Remove from campaign → player back to the Join dialog, character still in
       their lobby as Free; hide/unhide and ↻ still work
 - [ ] DM edits to a member (↻ resync) land; a second player can't move someone else's token
-- [ ] ⌂ Lobby leaves the board (no rail, tooltips or banner left behind)
+- [ ] ⌂ Lobby leaves the board (no buttons, tooltips or banner left behind)
 - [ ] Delete campaign from the lobby (type the name) → gone from the lobby; its
       members' characters show Free
 - [ ] Old campaign (made before accounts): banner "Claim as Dungeon Master" → you become DM;
@@ -50,7 +50,7 @@
       revealed square moves them (party split across rooms); fogged square shows why not
 - [ ] Ctrl/⌘+Z undoes your own last move (drag or Move here) and the view follows;
       a DM move pulls that player's view along; locking a room a player views sends them back
-- [ ] Battle: DM ⚔ → every window shows "roll initiative"; players can't move; a player
+- [ ] Battle: DM Start battle (top right, or B) → every window shows "roll initiative"; players can't move; a player
       types their own number, the DM the monsters' (one per kind); Begin battle is
       greyed out until everyone has one
 - [ ] Battle turns: highest initiative first, the token whose turn it is glows; on your
@@ -63,11 +63,15 @@
 - [ ] Old campaign (made before rooms) opens with its map as the only open room
 - [ ] Grid visible toggle + color/opacity sync to the player window
 - [ ] Player drag: live in DM window, blocked by fog, snaps back on fog drop
-- [ ] Ruler: shows both directions, red past walk speed, per-user toggle,
-      clears on release and on toggle-off; killed tab mid-drag leaves no ghost
+- [ ] Ruler: shows both directions, red past walk speed,
+      clears on release; killed tab mid-drag leaves no ghost
 - [ ] Fog: one fast drag across the map paints an unbroken line (no skipped squares), also diagonally
-- [ ] Fog: press/drag hides; Ctrl/⌘+press reveals (green preview); 15×15 brush;
+- [ ] Fog: press/drag hides; Ctrl/⌘+press reveals (green preview); brush up to 15×15;
       Mac Ctrl+click no context menu; player updates only on release; reveal all / hide all
+      act at once, and Ctrl/⌘+Z brings the old fog back
+- [ ] Fog brush size: slider, mouse wheel, two fingers, `[` `]` → the yellow square changes size while you do it and the zoom stays; pinch and Ctrl+wheel zoom; Space+drag and arrow keys move the map
+- [ ] HUD: tools left, battle/settings/sound/lobby top right, panels right; a hint shows on hover and goes on click; every key in the ? list works, none while typing or in a dialog; with any tool but Move on, tokens can't be dragged
+- [ ] Every question (delete, unlink, rename, end battle) is the app's own dialog, never a browser pop-up; Esc cancels
 - [ ] View can't pan off the map at any zoom; zoom-out stops at fit; window resize re-clamps
 - [ ] Character tokens nearly fill a square; ruler counts diagonals as 5 ft
 - [ ] Monsters: add PNG with HP, spawn at view center, copy (stays in bounds),
@@ -91,7 +95,7 @@
 - [ ] No Doors button in the rail; a room that had doors shows none
 - [ ] Walls are visible only to the DM; a player's drag stops before a wall, and Move here never routes through one
 - [ ] Tokens stay on the map picture: dragging past the edge slides along it instead of leaving the map
-- [ ] Attacks, aiming: own card attack button, ⚔ rail popover and a DM monster's "Attack: <name>" all start aim mode (crosshair cursor, line from the token to the pointer)
+- [ ] Attacks, aiming: own card attack button, the ⚔ panel (A) and a DM monster's "Attack: <name>" all start aim mode (crosshair cursor, line from the token to the pointer)
 - [ ] Aim line: solid to normal range, dashed to long range, label shows attack name · feet (· long range); 5 ft per square, diagonals included (a diagonal line reaches as many squares as a straight one)
 - [ ] Aim stops: at a wall, at the first hidden square (player), at the first monster the player can see; DM monster attacks ignore fog, stop at walls and at the first character; allies and the shooter never get a ring; the target gets a yellow ring
 - [ ] Aim controls: Esc and right-click cancel (no context menu, no monster menu); left click fires and leaves aim mode; no pan, no token drag and no monster HP panel while aiming; Mac Ctrl+click cancels
@@ -99,9 +103,9 @@
 - [ ] Firing: every window viewing that room sees the effect and hears its sound, then the target token shakes red and a hit sound plays; a window on another room sees and hears nothing; the DB node `campaigns/<cid>/fx/<id>` disappears after ~5 s (and at once if the firing tab is closed); reloading afterwards replays nothing
 - [ ] Effect choice: 🧝 panel "Attack effects" lists each attack (an unlinked character: Unarmed Strike) with a select; choice survives reload and Resync; the fired effect matches it; unchosen attacks use the default
 - [ ] Monster attacks: 👾 "Monster attacks": pick a monster, add (name, range, long, effect), remove; the right-click menu lists "Attack: <name>" and fires that effect; a 2×2 monster can hit a character standing next to it
-- [ ] Measure (📐, everyone): press and drag on the map → a blue dashed ruler from square to square with the distance in feet; other windows see it live (unless their 📏 is off); it goes on release and leaves nothing in `drags`; tokens do not move while 📐 is on; 📐 again switches it off
-- [ ] 🔊/🔇 rail button mutes your own browser only, and is remembered after reload
+- [ ] Measure (📏 or R, everyone): press and drag on the map → a blue dashed ruler from square to square with the distance in feet; other windows see it live; it goes on release and leaves nothing in `drags`; tokens do not move while it is on; Esc or V switches it off
+- [ ] 🔊/🔇 button mutes your own browser only, and is remembered after reload
 - [ ] Aiming leaves nothing behind: after firing/cancelling, no `#aim` element, no crosshair, and panning and token drag work again
-- [ ] Ping: press and hold on the map for half a second → a pin (upside-down teardrop) drops on that spot in your ring colour with your character's name, in every window looking at that room; it goes after 3 seconds
-- [ ] Ping: 📍 then one press on the map does the same and switches itself off; the DM's pin is yellow and says DM; a second ping from the same player replaces the first; a drag still pans without pinging
+- [ ] Ping: press P with the mouse on the map → a pin (upside-down teardrop) drops on that spot in your ring colour with your character's name, with a chime, in every window looking at that room; it goes after 1.5 seconds; over a panel P does nothing
+- [ ] Ping: on a touch screen, holding a finger on the map for half a second does the same; the DM's pin is yellow and says DM; a second ping from the same player replaces the first; a drag still pans without pinging
 - [ ] `node --test` green (Node ≥ 20)

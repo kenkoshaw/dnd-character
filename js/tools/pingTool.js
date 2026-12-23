@@ -7,10 +7,9 @@ import { pingEvent, PING_LIFETIME_MS, PING_COOLDOWN_MS, DM_PING_COLOR } from '..
 const HOLD_MS = 500;  // press this long without moving to ping
 const HOLD_SLOP_PX = 6;
 
-// Everyone can ping. Two ways:
-// - press and hold on the map for half a second (a drag pans as usual);
-// - the 📍 rail button, then one press on the map.
-// The pin shows for a few seconds to everyone looking at the room.
+// Everyone can ping: P pings where the mouse is. A touch screen has no P key,
+// so there a press held on the map for half a second does it.
+// The pin shows for a moment to everyone looking at the room.
 export function createPingTool(rail, viewport) {
   let lastSent = 0;
 
@@ -28,16 +27,15 @@ export function createPingTool(rail, viewport) {
     store.pushExpiring(`campaigns/${ctx.cid}/fx`, ev, PING_LIFETIME_MS).catch(err => toast(err.message));
   }
 
-  // Armed from the rail: the next press pings and disarms.
-  function pointerHandler(e) {
-    // rail !== ctx.rail: stale closure from a released role must self-disable
-    if (rail !== ctx.rail || rail.getTool() !== 'ping') return false;
-    send(ctx.world.toWorld(e));
-    rail.setTool('ping'); // toggles it off
-    return true;
-  }
+  // Where the mouse is on the map; null while it is over a panel or away.
+  let mouse = null;
+  const onMove = e => { mouse = { clientX: e.clientX, clientY: e.clientY }; };
+  const onLeave = () => { mouse = null; };
+  viewport.addEventListener('pointermove', onMove);
+  viewport.addEventListener('pointerleave', onLeave);
+  const pingAtMouse = () => { if (mouse) send(ctx.world.toWorld(mouse)); };
 
-  // Press and hold. Only watches: the press still pans or drags as usual.
+  // Press and hold (touch). Only watches: the press still pans or drags as usual.
   // Not while a tool, map setup or an attack aim owns the map, and not on a
   // token this role can drag (holding it still is the start of a drag).
   let hold = null;
@@ -53,7 +51,7 @@ export function createPingTool(rail, viewport) {
   const onDown = e => {
     if (hold) { endHold(); return; } // a second finger: a pinch, not a hold
     if (rail !== ctx.rail || !ctx.role || rail.getTool() || rail.hasExclusive()) return;
-    if (e.button !== 0 || e.ctrlKey || e.metaKey || viewport.classList.contains('aiming')) return;
+    if (e.pointerType !== 'touch' || e.button !== 0 || e.ctrlKey || e.metaKey || viewport.classList.contains('aiming')) return;
     const token = e.target.closest('.token');
     if (token && mine(token)) return;
     const at = ctx.world.toWorld(e);
@@ -68,11 +66,12 @@ export function createPingTool(rail, viewport) {
   viewport.addEventListener('pointerdown', onDown);
 
   return {
-    pointerHandler,
+    pingAtMouse,
     dispose: () => {
       endHold();
       viewport.removeEventListener('pointerdown', onDown);
-      viewport.classList.remove('pinging');
+      viewport.removeEventListener('pointermove', onMove);
+      viewport.removeEventListener('pointerleave', onLeave);
     },
   };
 }

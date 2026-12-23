@@ -44,13 +44,11 @@ export function showCharacterCard(rail, charId) {
       <dl class="card-stats">${rows.filter(Boolean).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
       ${SECTIONS.map(section).join('')}
       ${linked ? `<div class="help">From D&D Beyond · synced ${esc(ago(d.syncedAt))}</div>` : ''}
-      ${mine ? '<button id="cardEdit">Edit my character</button>' : ''}
-      <button id="cardClose">Close</button>`;
+      ${mine ? '<button id="cardEdit">Edit my character</button>' : ''}`;
     p.querySelectorAll('.card-attack').forEach(b => b.addEventListener('click', () => {
       rail.closePopover();
       ctx.startAttack?.({ kind: 'char', id: charId }, attackByKey.get(b.dataset.key));
     }));
     p.querySelector('#cardEdit')?.addEventListener('click', () => showCharacterPanel(rail, charId));
-    p.querySelector('#cardClose').addEventListener('click', () => rail.closePopover());
-  });
+  }, { side: 'right' });
 }
