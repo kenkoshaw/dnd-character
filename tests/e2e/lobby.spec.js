@@ -71,7 +71,7 @@ test('a synced character\'s board shows each attack\'s dice', async ({ browser }
   await player.keyboard.press('c');
   const attack = name => player.locator('.card-attack', { hasText: name });
   await expect(attack('Claws of Fury')).toHaveText('Claws of Fury · 1d6 · 5 ft');
-  await expect(attack('Acupuncture Needle')).toHaveText('Acupuncture Needle · 1d4 · 20 ft, up to 60 ft with disadvantage');
+  await expect(attack('Acupuncture Needle')).toHaveText('Acupuncture Needle · 1d4 · 20/60 ft');
   expect(errors).toEqual([]);
 });
 

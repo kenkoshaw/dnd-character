@@ -292,9 +292,8 @@ export function hpText(eff) {
 }
 
 const ACT_LABEL = { A: 'action', BA: 'bonus action', R: 'reaction', S: 'special' };
-// "5 ft", or "20 ft, up to 60 ft with disadvantage" for a sheet's "20/60": the
-// first number is the normal range, not a minimum.
-export const rangeText = a => `${a.range} ft${a.long ? `, up to ${a.long} ft with disadvantage` : ''}`;
+// "5 ft", or "20/60 ft": normal range / long range. The first is not a minimum.
+export const rangeText = a => `${a.long ? `${a.range}/${a.long}` : a.range} ft`;
 
 // "Fire Bolt · 1d10 · 120 ft · action" (caller escapes it). withAct false
 // leaves out "· action" where a heading already says it.
