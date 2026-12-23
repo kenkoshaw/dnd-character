@@ -2,6 +2,7 @@
 // Returns a function that tears down its subscriptions.
 import * as store from '../store.js';
 import { esc } from './esc.js';
+import { askConfirm, askText } from './ask.js';
 import { cropCircle } from './cropper.js';
 import { charDataPath } from '../paths.js';
 import { tokenImage, ago } from '../ddb.js';
@@ -108,11 +109,13 @@ export function showLobby(root, user) {
     try {
       if (action === 'open') location.hash = `#/c/${ch.campaign}`;
       if (action === 'edit') editCharacter(id);
-      if (action === 'leave' && confirm(`Take ${ch.name} out of ${row.dataset.campaignName}? Its place on that map is forgotten.`)) {
+      if (action === 'leave' && await askConfirm(
+        `Take ${ch.name} out of ${row.dataset.campaignName}? Its place on that map is forgotten.`, { ok: 'Leave campaign' })) {
         button.disabled = true;
         await leaveCampaign(id, ch.campaign);
       }
-      if (action === 'delete' && confirm(`Delete ${ch.name} for good? This can't be undone.`)) {
+      if (action === 'delete' && await askConfirm(
+        `Delete ${ch.name} for good? This can't be undone.`, { ok: 'Delete character', danger: true })) {
         button.disabled = true;
         await deleteCharacter(id, ch.campaign);
       }
@@ -184,7 +187,7 @@ export function showLobby(root, user) {
     m('#edLink')?.addEventListener('click', e => runSync(e.target, m('#edDdb').value));
     m('#edResync')?.addEventListener('click', e => runSync(e.target, ch.ddb.id));
     m('#edUnlink')?.addEventListener('click', async () => {
-      if (!confirm('Unlink from D&D Beyond? The health ring and synced numbers go away.')) return;
+      if (!await askConfirm('Unlink from D&D Beyond? The health ring and synced numbers go away.', { ok: 'Unlink' })) return;
       await unlink(null, id);
       editCharacter(id);
     });
@@ -208,8 +211,7 @@ export function showLobby(root, user) {
     const cid = button.closest('[data-cid]').dataset.cid;
     const name = campaigns[cid]?.name || '';
     if (button.dataset.a === 'open') { location.hash = `#/c/${cid}`; return; }
-    const typed = prompt(`This permanently deletes the campaign and everything in it.\nType the campaign name to confirm: ${name}`);
-    if (typed !== name) return;
+    if (!await askText('This permanently deletes the campaign and everything in it.', { match: name, ok: 'Delete campaign', danger: true })) return;
     button.disabled = true;
     const mine = Object.keys(chars).filter(id => chars[id].campaign === cid);
     try { await deleteCampaign(cid, mine); } catch (err) { button.disabled = false; note(err.message); }

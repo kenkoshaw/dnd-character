@@ -28,21 +28,28 @@ with HP tracking, live token movement with distance rulers.
 - Players open that link and go straight onto the board as their own character.
   They are asked only when several of their characters could be meant (or they
   have none yet). Only the campaign's owner is offered Dungeon Master, or one
-  of their own characters; ⌂ in the rail goes back to the lobby. In ⚙ Settings the DM
+  of their own characters; ⌂ (top right) goes back to the lobby. In ⚙ Settings the DM
   can hide a character or remove it from the campaign (it stays with its player).
 - DM: upload map → place two points on grid intersections (pan/zoom freely,
   a third click adjusts) → OK → fine-tune → set start tile. New maps start
   fully revealed with the grid hidden — press to paint fog on, Ctrl+press
   (⌘ on Mac) to reveal, and toggle the grid as you like. Walls (also for closed doors), monsters, and HP tracking live in the left rail.
+- The screen: tools on the left, battle and settings at the top right, panels on
+  the right. Hover a button to see what it does and its key; press **?** for
+  every shortcut. One tool is on at a time, and tokens can only be moved with
+  the Move tool (**V** or Esc).
+- Fog (**F**): the brush is a square you can size with the slider, the mouse
+  wheel, two fingers up or down, or **[** and **]**. Pinch or Ctrl+wheel zooms,
+  hold Space and drag to look around. *Reveal all* and *Hide all* act at once;
+  Ctrl/⌘+Z undoes them.
 - Rooms: each map is a room, shown as a tab along the top. The DM adds rooms
   with **＋** (one picture can be cropped into several), and unlocks a tab when
   the party gets there; players only see unlocked tabs. Right-click or
   Ctrl+click (⌘ on Mac) a revealed square → **Move here** moves your character,
   even into another room. Ctrl/⌘+Z undoes your own last move.
 - Players: drag your token (only within revealed squares — the label shows
-  distance in feet, 5 ft per square including diagonals, and turns red past your walk speed). The 📏 button toggles
-  rulers for yourself.
-- Battle: outside a fight everyone moves freely. The DM presses **⚔** to start
+  distance in feet, 5 ft per square including diagonals, and turns red past your walk speed).
+- Battle: outside a fight everyone moves freely. The DM presses **Start battle** (top right) to start
   a battle in the room on screen: each player types the initiative they
   rolled, the DM types one number per kind of monster, then **Begin battle**.
   The panel on the right shows the turn order. On your turn you may move up to
@@ -65,13 +72,13 @@ with HP tracking, live token movement with distance rulers.
   stop it. Esc or right-click cancels. Everyone looking at that room sees the
   effect and hears it, and the target shakes red. Nothing changes HP. Pick
   each attack's effect in the 🧝 panel; 🔊/🔇 mutes sound for yourself.
-- Ping: press and hold on the map for half a second (or press 📍, then the
-  map) to drop a pin there for 3 seconds. Everyone looking at that room sees
+- Ping: press **P** to drop a pin where your mouse is for 1.5 seconds, with a
+  chime (on a touch screen, hold a finger on the map). Everyone looking at that room sees
   it, in your health ring's colour with your character's name (yellow for the
   DM). Each player has one pin at a time: a new ping replaces the last.
-- Measure: press 📐, then press and drag on the map. A blue ruler shows the
-  distance in feet (a diagonal square counts 5 ft); everyone with rulers on
-  sees it, and it goes when you let go. Press 📐 again to switch it off.
+- Measure: press 📏 (**R**), then press and drag on the map. A blue ruler shows the
+  distance in feet (a diagonal square counts 5 ft); everyone
+  sees it, and it goes when you let go. Esc puts the ruler away.
 - Hover any token to see its HP; click a character's name there to see
   their stats and attacks.
 - Everything syncs live and persists — come back to the same URL next session.

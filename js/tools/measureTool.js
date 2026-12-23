@@ -5,10 +5,10 @@ import { cellCentre, measureDrag } from '../measure.js';
 
 const THROTTLE_MS = 100; // as token drags
 
-// Everyone has it (📐). While it is on, press on the map and drag: a ruler
+// Everyone has it (📏). While it is on, press on the map and drag: a ruler
 // runs from the square pressed to the square under the pointer and reads the
 // distance in feet. Others see it live; releasing removes it. The tool stays
-// on for the next measurement until its button is pressed again.
+// on for the next measurement until another tool, or Esc, takes over.
 export function createMeasureTool(rail, viewport) {
   function pointerHandler(e) {
     // rail !== ctx.rail: stale closure from a released role must self-disable
@@ -57,5 +57,5 @@ export function createMeasureTool(rail, viewport) {
     return true;
   }
 
-  return { pointerHandler, dispose: () => viewport.classList.remove('measuring') };
+  return { pointerHandler };
 }

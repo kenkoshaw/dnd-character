@@ -10,6 +10,8 @@ const history = createUndoStack(20);
 export const resetMoves = () => history.clear();
 
 // entry: {kind:'char', id, label, before:{room, x, y}} | {kind:'monster', mapId, id, label, before:{x, y}}
+//   | {kind:'restore', path, value, needs, label}   puts `value` back at `path`
+//     (fog, walls), if what it belongs to (path `needs`) is still there
 export const recordMove = entry => history.push(entry);
 
 // Put a character into `room` at (x, y), remembering where it was.
@@ -26,6 +28,12 @@ export async function moveCharacter(charId, room, x, y, cost = 0) {
 export async function undoLastMove() {
   const entry = history.pop();
   if (!entry) { toast('Nothing to undo.'); return; }
+  if (entry.kind === 'restore') {
+    if (await store.readOnce(entry.needs) === null) { toast(`Can't undo ${entry.label}: it is gone.`); return; }
+    await store.write(entry.path, entry.value);
+    toast(`Undid ${entry.label}.`);
+    return;
+  }
   // In a battle a player takes back only this turn's moves, and not once the
   // move is confirmed (a new turn empties the history: campaign.js).
   const battle = ctx.role?.kind === 'char' && entry.kind === 'char' ? myMove(entry.id) : { free: true };

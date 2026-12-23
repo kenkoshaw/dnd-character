@@ -1,9 +1,10 @@
 import { ctx } from '../campaign.js';
 import * as store from '../store.js';
+import { playSound } from '../fx/sounds.js';
 import { pingTimeLeft, pingColor, PING_NAME_MAX } from '../ping.js';
 
 const MIN_SCREEN_PX = 44; // a pin never looks smaller than this, however far out the zoom
-const FADE_MS = 400;
+const FADE_MS = 300;
 
 // A map pin (upside-down teardrop) whose tip is the pinged point.
 const PIN = `<svg viewBox="0 0 24 32" aria-hidden="true">
@@ -43,6 +44,7 @@ export function createPingLayer(worldEl) {
     node.innerHTML = `<i></i>${PIN}<span></span>`;
     node.querySelector('span').textContent = typeof ev.name === 'string' ? ev.name.slice(0, PING_NAME_MAX) : '';
     el.appendChild(node);
+    playSound('ping');
     live.set(ev.by, { node, timer: setTimeout(() => drop(ev.by), left) });
   }
 

@@ -1,8 +1,6 @@
 import { distanceFt } from '../geometry.js';
 import { ctx } from '../campaign.js';
 
-const rulerOn = () => localStorage.getItem('vtt_ruler') !== 'off';
-
 export function createOverlayLayer(worldEl) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.id = 'overlay';
@@ -13,16 +11,12 @@ export function createOverlayLayer(worldEl) {
     svg.setAttribute('height', ctx.mapSize.h);
   }
 
-  // rulers = [{startX, startY, x, y, speed|null, own?, measure?}]
-  // Your OWN drag always shows its ruler — it's core drag feedback. The 📏
-  // toggle only governs whether you also see other players' drags.
+  // rulers = [{startX, startY, x, y, speed|null, measure?}]
   function drawRulers(rulers) {
     sizeToMap();
     svg.innerHTML = '';
     if (!ctx.grid) return;
-    const showRemote = rulerOn();
     for (const r of rulers) {
-      if (!r.own && !showRemote) continue;
       const ft = distanceFt({ x: r.startX, y: r.startY }, { x: r.x, y: r.y }, ctx.grid);
       const over = r.speed != null && ft > r.speed;
       const color = over ? '#e05050' : r.measure ? '#6ab0ff' : '#52c46a'; // red past walk speed, blue for the measure tool, else green

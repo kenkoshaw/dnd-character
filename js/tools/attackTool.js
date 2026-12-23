@@ -40,6 +40,7 @@ export function createAttackTool(rail) {
     const problem = aimProblem({ role: ctx.role, attacker, attackerMap: me?.mapId ?? null, viewMapId: ctx.viewMapId });
     if (problem || !ctx.grid) { toast(problem || 'No map to aim on yet.'); return; }
     end();
+    if (rail.getTool()) rail.setTool(null); // one thing at a time on the map
     aim = { attacker, attack, mapId: ctx.viewMapId, last: null, frame: 0, svg: makeSvg(), off: [] };
     const on = (target, type, fn, opt) => { target.addEventListener(type, fn, opt); aim.off.push(() => target.removeEventListener(type, fn, opt)); };
     aim.off.push(ctx.world.registerHandler(onPointerDown));
@@ -181,7 +182,7 @@ export function createAttackTool(rail) {
     aim = null;
   }
 
-  // ⚔ rail button (players): my attacks as buttons.
+  // ⚔ top bar button (players): my attacks as buttons.
   function showPopover() {
     const charId = ctx.role?.kind === 'char' ? ctx.role.charId : null;
     const ch = ctx.characters?.[charId];
@@ -196,7 +197,7 @@ export function createAttackTool(rail) {
         rail.closePopover();
         start({ kind: 'char', id: charId }, list.find(a => a.key === b.dataset.key));
       }));
-    });
+    }, { side: 'right', name: 'attack' });
   }
 
   return { start, cancel: end, showPopover, dispose: end };

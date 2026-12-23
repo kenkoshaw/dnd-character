@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, dbRead, charactersOf, signedUpNames, PASSWORD } from './helpers.js';
+import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, dbRead, charactersOf, signedUpNames, PASSWORD, agree } from './helpers.js';
 
 test('account: rename, then delete with everything in it', async ({ browser }) => {
   const { dm, player, errors } = await openTwo(browser);
@@ -31,13 +31,13 @@ test('account: rename, then delete with everything in it', async ({ browser }) =
   await expect(dm.locator('#lbName')).toHaveText('Dana the Great');
 
   // ---- delete: a wrong password deletes nothing ----
-  dm.on('dialog', d => d.accept());
   await dm.locator('#lbAccount').click();
   await dm.locator('#acDelete').click();
   await expect(dm.locator('#acErr')).toHaveText('Enter your password to confirm.');
   await dm.locator('#acPw').fill('not-the-password');
   expect(await dm.locator('#acDelete').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(168, 58, 58)');
   await dm.locator('#acDelete').click();
+  await agree(dm);
   await expect(dm.locator('#acErr')).toHaveText('Wrong email or password.');
   expect((await dbRead(`campaigns/${cid}/meta`)).name).toBe('Doomed Campaign');
   expect(await dbRead(`users/${dmUid}/name`)).toBe('Dana the Great');
@@ -45,6 +45,7 @@ test('account: rename, then delete with everything in it', async ({ browser }) =
   // ---- delete: the right password removes everything and signs out ----
   await dm.locator('#acPw').fill(PASSWORD);
   await dm.locator('#acDelete').click();
+  await agree(dm);
   await expect(dm.locator('#auEmail')).toBeVisible(); // back on the sign-in screen
   await expect(dm.locator('.toast')).toContainText('deleted');
   expect(await dbRead(`users/${dmUid}`)).toBeNull();

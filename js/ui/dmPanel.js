@@ -1,6 +1,7 @@
 import * as store from '../store.js';
 import { ctx, toast } from '../campaign.js';
 import { esc } from './esc.js';
+import { askConfirm, askText } from './ask.js';
 import { ddbEnabled, syncCharacter } from '../ddbSync.js';
 import { deleteCampaign } from '../accountOps.js';
 import { addInviteLink } from './inviteLink.js';
@@ -43,9 +44,9 @@ export function showDmPanel(rail) {
       };
       // Removes the token; the character stays in its owner's account (a
       // character made before accounts has nowhere else, so it is deleted).
-      row.querySelector('[data-a=del]').onclick = () => {
-        if (confirm(ch.owner ? `Remove ${ch.name} from this campaign? The character stays with its player.`
-          : `Remove ${ch.name}? Nobody has claimed this character, so it is deleted.`)) {
+      row.querySelector('[data-a=del]').onclick = async () => {
+        if (await askConfirm(ch.owner ? `Remove ${ch.name} from this campaign? The character stays with its player.`
+          : `Remove ${ch.name}? Nobody has claimed this character, so it is deleted.`, { ok: 'Remove' })) {
           store.del(`campaigns/${ctx.cid}/characters/${id}`);
           row.remove();
         }
@@ -60,12 +61,11 @@ export function showDmPanel(rail) {
       <button id="delCampaign" style="background:#7a2a2a;color:#fff">Delete campaign</button>`;
     danger.querySelector('#delCampaign').onclick = async () => {
       const meta = await store.readOnce(`campaigns/${ctx.cid}/meta`);
-      const typed = prompt(`This permanently deletes ALL campaign data from Firebase.\nType the campaign name to confirm: ${meta.name}`);
-      if (typed === meta.name) {
+      if (await askText('This permanently deletes the campaign and everything in it.', { match: meta.name, ok: 'Delete campaign', danger: true })) {
         await deleteCampaign(ctx.cid); // also its entry in my lobby
         location.hash = '#/';
       }
     };
     p.appendChild(danger);
-  });
+  }, { side: 'right', name: 'settings' });
 }

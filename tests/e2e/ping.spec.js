@@ -1,18 +1,16 @@
 import { test, expect } from '@playwright/test';
 import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, mapPoint, dbRead, dbPut } from './helpers.js';
 
-const hold = async (page, x, y) => {
+const pingAt = async (page, x, y) => {
   const p = await mapPoint(page, x, y);
   await page.mouse.move(p.x, p.y);
-  await page.mouse.down();
-  await page.waitForTimeout(650);
-  await page.mouse.up();
+  await page.keyboard.press('p');
 };
 const pinTip = async page => page.locator('.ping').first().evaluate(el => {
   const r = el.getBoundingClientRect(); return { x: r.left, y: r.top };
 });
 
-test('ping: hold or rail button, seen by others, one per player, short', async ({ browser }) => {
+test('ping: P at the mouse, seen by others, one per player, short', async ({ browser }) => {
   const { dm, player, errors } = await openTwo(browser);
   await signUp(dm, 'Dana DM');
   const link = await createCampaign(dm, 'Ping');
@@ -24,16 +22,17 @@ test('ping: hold or rail button, seen by others, one per player, short', async (
   await dbPut(`characters/${charId}/ringColor`, '#3366ff');
   await player.waitForTimeout(300);
 
-  // a drag (pan) is not a ping
+  // there is no ping button, a held press is not a ping, and neither is P over a panel
+  await expect(player.getByRole('button', { name: /ping/i })).toHaveCount(0);
   const a = await mapPoint(player, 300, 300);
-  await player.mouse.move(a.x, a.y); await player.mouse.down();
-  await player.mouse.move(a.x + 40, a.y + 10, { steps: 4 }); await player.waitForTimeout(650); await player.mouse.up();
+  await player.mouse.move(a.x, a.y); await player.mouse.down(); await player.waitForTimeout(650); await player.mouse.up();
+  await player.locator('#topbar').hover();
+  await player.keyboard.press('p');
+  await player.waitForTimeout(200);
   await expect(player.locator('.ping')).toHaveCount(0);
-  await player.mouse.move(a.x + 40, a.y + 10); await player.mouse.down();
-  await player.mouse.move(a.x, a.y, { steps: 4 }); await player.mouse.up(); // pan back
 
-  // the player holds on the map: both windows show Thorn's blue pin on that spot
-  await hold(player, 700, 300);
+  // the player presses P: both windows show Thorn's blue pin on that spot
+  await pingAt(player, 700, 300);
   for (const page of [player, dm]) {
     await expect(page.locator('.ping')).toHaveCount(1);
     await expect(page.locator('.ping span')).toHaveText('Thorn');
@@ -44,25 +43,21 @@ test('ping: hold or rail button, seen by others, one per player, short', async (
   }
 
   // a second ping from the same player replaces the first
-  await player.waitForTimeout(500);
-  await hold(player, 400, 500);
+  await player.waitForTimeout(550); // the pause between two pings
+  await pingAt(player, 400, 500);
   await expect(dm.locator('.ping')).toHaveCount(1);
   const want2 = await mapPoint(dm, 400, 500);
   await expect.poll(async () => Math.abs((await pinTip(dm)).x - want2.x)).toBeLessThan(1.5);
 
-  // the DM pings from the rail button: the player sees two pins, the DM's in yellow
-  await dm.locator('#rail [data-tool="ping"]').click();
-  await expect(dm.locator('#viewport')).toHaveClass(/pinging/);
-  const d = await mapPoint(dm, 900, 200);
-  await dm.mouse.click(d.x, d.y);
-  await expect(dm.locator('#viewport')).not.toHaveClass(/pinging/);
+  // the DM pings too: the player sees two pins, the DM's in yellow
+  await pingAt(dm, 900, 200);
   await expect(player.locator('.ping')).toHaveCount(2);
   await expect(player.locator('.ping span', { hasText: 'DM' })).toHaveCount(1);
   const colours = await player.locator('.ping').evaluateAll(els => els.map(el => el.style.getPropertyValue('--ping-color')).sort());
   expect(colours).toEqual(['#3366ff', '#ffd23c']);
 
-  // short: all gone a few seconds later, and nothing left in the database
-  await player.waitForTimeout(3300);
+  // short: all gone 1.5 seconds later, and nothing left in the database
+  await player.waitForTimeout(1800);
   await expect(player.locator('.ping')).toHaveCount(0);
   await expect(dm.locator('.ping')).toHaveCount(0);
   expect(await dbRead(`campaigns/${cid}/fx`)).toBeNull();

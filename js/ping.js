@@ -1,9 +1,9 @@
-// Map pings: a player marks a spot for a few seconds and everyone looking at
+// Map pings: a player marks a spot for a moment and everyone looking at
 // that room sees a pin there. Pings travel as one-shot events on the same
 // stream as attack effects (campaigns/<cid>/fx), told apart by kind: 'ping'.
 
-export const PING_LIFETIME_MS = 3000; // how long a pin shows; the sender deletes its event after this
-export const PING_COOLDOWN_MS = 1000; // one browser may not ping more often than this
+export const PING_LIFETIME_MS = 1500; // how long a pin shows; the sender deletes its event after this
+export const PING_COOLDOWN_MS = 500;  // one browser may not ping more often than this
 export const DM_PING_COLOR = '#ffd23c';
 export const PING_NAME_MAX = 40;
 const DEFAULT_COLOR = '#52c46a';      // the health ring's default green

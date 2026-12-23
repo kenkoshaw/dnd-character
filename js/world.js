@@ -10,6 +10,7 @@ export function createWorld(viewport, getMapSize) {
   const view = { panX: 40, panY: 40, zoom: 0.4 };
   const handlers = [];
   let panPointer = null;
+  let panHeld = false; // Space is down: a press pans, whatever tool is on
   // Every pan/zoom goes through apply(), so clamping here covers drag pan,
   // trackpad pan, wheel/pinch zoom and fitTo alike.
   const apply = () => {
@@ -65,6 +66,7 @@ export function createWorld(viewport, getMapSize) {
 
   viewport.addEventListener('pointerdown', e => {
     if (e.button === 2 && !e.ctrlKey) return; // right-click → context menus; Mac Ctrl+click → tools
+    if (panHeld || e.button === 1) { e.preventDefault(); startPan(e); return; }
     for (const h of handlers) if (h(e)) return;
     startPan(e);
   });
@@ -94,6 +96,8 @@ export function createWorld(viewport, getMapSize) {
 
   return {
     el, view, fitTo,
+    panBy: (dx, dy) => { view.panX += dx; view.panY += dy; apply(); },
+    holdToPan: on => { panHeld = on; viewport.classList.toggle('panning', on); },
     registerHandler: fn => {
       handlers.unshift(fn); // later registrations take priority
       return () => {

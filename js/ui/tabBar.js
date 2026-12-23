@@ -5,6 +5,7 @@ import { createRoom, setRoomUnlocked, renameRoom, reorderRooms, deleteRoom } fro
 import { openRoomCropper } from './rectCropper.js';
 import { openCalibration } from '../tools/calibrate.js';
 import { esc } from './esc.js';
+import { askText } from './ask.js';
 
 // Tabs along the top, one per room this role can see. Players: unlocked
 // rooms only, with a dot on their character's room. DM: every room (🔒 =
@@ -109,13 +110,13 @@ export function createTabBar(rail) {
       try {
         if (a === 'lock') await setRoomUnlocked(ctx.cid, r.id, !r.unlocked);
         if (a === 'rename') {
-          const name = prompt('Room name', r.name)?.trim();
+          const name = await askText('Room name', { value: r.name, ok: 'Rename' });
           if (name) await renameRoom(ctx.cid, r.id, name);
         }
         if (a === 'grid') await calibrate(r.id);
         if (a === 'delete') {
-          const typed = prompt(`Delete "${r.name}" with its fog, walls and monsters? Type the room name to confirm.`);
-          if (typed === r.name) toast(await deleteRoom(ctx.cid, r.id));
+          const sure = await askText(`Delete "${r.name}" with its fog, walls and monsters?`, { match: r.name, ok: 'Delete room', danger: true });
+          if (sure) toast(await deleteRoom(ctx.cid, r.id));
         }
       } catch (err) { toast(err.message); }
     };

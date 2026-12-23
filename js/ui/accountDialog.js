@@ -1,6 +1,7 @@
 // "Account" in the lobby: change your display name, or delete the account
 // with everything in it.
 import { esc } from './esc.js';
+import { askConfirm } from './ask.js';
 import { authMessage, cleanDisplayName } from '../accounts.js';
 import { renameAccount, deleteAccount } from '../accountOps.js';
 
@@ -53,7 +54,7 @@ export function showAccountDialog(parent, { name, characterCount, campaignCount,
     err.textContent = '';
     const password = m('#acPw').value;
     if (!password) { err.textContent = 'Enter your password to confirm.'; return; }
-    if (!confirm('Delete your account and everything in it for good?')) return;
+    if (!await askConfirm('Delete your account and everything in it for good?', { ok: 'Delete everything', danger: true })) return;
     modal.querySelectorAll('button, input').forEach(el => { el.disabled = true; });
     m('#acDelete').textContent = 'Deleting…';
     try {

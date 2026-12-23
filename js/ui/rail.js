@@ -1,14 +1,29 @@
-// Floating left tool rail. DM: fog/walls/monsters/settings + ruler. Player: ruler only
-// (character panel button added in Task 16). Tool buttons toggle; popovers mount beside.
-export function createRail(role) {
-  document.querySelector('#rail')?.remove();
-  document.querySelectorAll('.popover').forEach(x => x.remove()); // orphans from a prior rail
-  const rail = document.createElement('div');
-  rail.id = 'rail';
-  document.body.appendChild(rail);
+import { bindHint, hideHint } from './hint.js';
 
-  let activeTool = null;           // 'fog' | 'wall' | null
-  let openPopover = null;
+// The HUD around the map:
+//   #rail      left: the tools. One is on at a time; "move" is on when no other is.
+//   #topbar    top right: battle, settings, sound, leaving
+//   #side      right, under the top bar: the battle panel and the open panel
+//   #toolopts  bottom: the few controls of the tool that is on
+// Panels (.popover) open on the right, except map setup's, which stays on the
+// left so the whole map can be clicked.
+export function createRail(role) {
+  document.querySelectorAll('#rail, #topbar, #side, #toolopts, .popover').forEach(x => x.remove()); // a prior role's
+  hideHint();
+  const add = (id, tag = 'div') => {
+    const el = document.createElement(tag);
+    el.id = id;
+    document.body.appendChild(el);
+    return el;
+  };
+  const rail = add('rail');
+  const topbar = add('topbar');
+  const side = add('side');
+  const viewport = document.querySelector('#viewport');
+
+  let activeTool = null;           // 'fog' | 'wall' | 'measure' | null (move)
+  const popovers = {};             // side → { el, name }: 'left' (map setup) and 'right'
+  let options = null;
   const toolListeners = [];
 
   // One exclusive interaction (e.g. calibration) may hold the world's clicks;
@@ -18,38 +33,96 @@ export function createRail(role) {
   function clearExclusive(closeFn) { if (exclusiveClose === closeFn) exclusiveClose = null; }
   function closeExclusive() { const f = exclusiveClose; exclusiveClose = null; f?.(); }
 
-  function button(icon, title, onClick) {
+  // hint: {name, text, keys} shown on hover. bar: 'left' (tools) | 'top'
+  function button(label, hint, onClick, bar = 'left') {
     const b = document.createElement('button');
-    b.textContent = icon; b.title = title;
-    b.onclick = () => onClick(b);
-    rail.appendChild(b);
+    b.textContent = label;
+    bindHint(b, hint, bar === 'left' ? 'right' : 'below');
+    b.onclick = e => {
+      if (e.detail) b.blur(); // a mouse click must not leave Space or Enter pressing it again
+      onClick(b);
+    };
+    (bar === 'left' ? rail : topbar).appendChild(b);
     return b;
   }
 
-  function setTool(name, btn) {
+  // A button that switches a tool on and off. name null: the move tool.
+  function toolButton(name, icon, hint) {
+    const b = button(icon, hint, () => setTool(name));
+    b.dataset.tool = name ?? 'move';
+    b.classList.toggle('active', activeTool === name);
+    return b;
+  }
+
+  // Switches to a tool; the same one again, or null, goes back to moving.
+  function setTool(name) {
     closeExclusive();
     activeTool = activeTool === name ? null : name;
-    rail.querySelectorAll('button[data-tool]').forEach(x => x.classList.remove('active'));
-    if (activeTool) btn.classList.add('active');
-    closePopover();
+    rail.querySelectorAll('button[data-tool]').forEach(x =>
+      x.classList.toggle('active', x.dataset.tool === (activeTool ?? 'move')));
+    if (activeTool) viewport.dataset.tool = activeTool; else delete viewport.dataset.tool;
+    closePopover('right');
+    options?.remove();
+    options = null;
     toolListeners.forEach(fn => fn(activeTool));
   }
 
-  function showPopover(buildFn) {
-    closePopover();
-    openPopover = document.createElement('div');
-    openPopover.className = 'popover';
-    document.body.appendChild(openPopover);
-    buildFn(openPopover);
+  // The strip at the bottom while a tool is on.
+  function showOptions(buildFn) {
+    options?.remove();
+    options = add('toolopts');
+    buildFn(options);
+    const done = document.createElement('button');
+    done.textContent = 'Done';
+    done.onclick = () => setTool(null);
+    options.appendChild(done);
   }
-  function closePopover() { openPopover?.remove(); openPopover = null; }
+
+  // name: lets togglePopover close the panel its own button opened.
+  function showPopover(buildFn, { side: where = 'left', name = null } = {}) {
+    closePopover(where);
+    const el = document.createElement('div');
+    el.className = 'popover';
+    popovers[where] = { el, name };
+    (where === 'right' ? side : document.body).appendChild(el);
+    buildFn(el);
+    if (where === 'right') {
+      const close = document.createElement('button');
+      close.className = 'popover-close';
+      close.textContent = '✕';
+      close.setAttribute('aria-label', 'Close');
+      close.onclick = () => closePopover('right');
+      el.prepend(close);
+    }
+  }
+  // where: only that side's panel; left out: both.
+  function closePopover(where) {
+    for (const s of where ? [where] : Object.keys(popovers)) { popovers[s]?.el.remove(); delete popovers[s]; }
+  }
+  // Buttons and hotkeys: open the named panel, or close it when it is open.
+  function togglePopover(name, open) {
+    if (popovers.right?.name === name) closePopover('right'); else open();
+  }
+
+  // Esc: the tool first, then the open panel (map setup stays).
+  function escape() {
+    if (activeTool) setTool(null);
+    else closePopover('right');
+  }
 
   return {
-    rail, button, setTool, showPopover, closePopover,
+    button, toolButton, setTool, showOptions, showPopover, closePopover, togglePopover, escape,
     setExclusive, clearExclusive, closeExclusive,
     hasExclusive: () => Boolean(exclusiveClose),
     getTool: () => activeTool,
     onToolChange: fn => toolListeners.push(fn),
     isDm: role.kind === 'dm',
+    dispose: () => {
+      [rail, topbar, side].forEach(el => el.remove());
+      options?.remove();
+      closePopover();
+      hideHint();
+      delete viewport.dataset.tool;
+    },
   };
 }

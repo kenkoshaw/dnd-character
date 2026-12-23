@@ -29,6 +29,7 @@ import { createTabBar } from './ui/tabBar.js';
 import { ensureRoomIndex } from './roomOps.js';
 import { bindMoveHere } from './ui/moveHere.js';
 import { bindUndoKey, resetMoves } from './moves.js';
+import { bindHotkeys, shortcutsHtml } from './ui/hotkeys.js';
 import { createMemberWatcher } from './accounts.js';
 import { claimCampaign } from './accountOps.js';
 import { setLegacyCheck } from './paths.js';
@@ -102,7 +103,7 @@ export function enterCampaign(root, cid, meta) {
     ev?.kind === 'ping' ? ctx.layers.pings.show(ev) : ctx.layers.fx.play(ev)));
 
   // Drag rulers: my own in-flight drag (via the tokenLayer hook) merged with
-  // other sessions' streamed drags; each viewer's ruler toggle gates rendering.
+  // other sessions' streamed drags.
   let remoteDrags = {};
   let myDrag = null;
   const redrawRulers = () => {
@@ -117,7 +118,6 @@ export function enterCampaign(root, cid, meta) {
       startX: myDrag.start.x, startY: myDrag.start.y,
       x: myDrag.current.x, y: myDrag.current.y, speed: myDrag.speed ?? null,
       measure: Boolean(myDrag.measure),
-      own: true, // own drag ruler always shows, whatever the 📏 toggle says
     });
     ctx.layers.overlay.drawRulers(rulers);
   };
@@ -237,7 +237,8 @@ export function closeCampaign() {
   ctx.rail?.closeExclusive?.();
   toolCleanups.forEach(f => f());
   toolCleanups = [];
-  document.querySelectorAll('#rail, .popover, .tooltip, .banner, .claim-banner, .ctx-menu')
+  ctx.rail?.dispose();
+  document.querySelectorAll('.tooltip, .banner, .claim-banner, .ctx-menu')
     .forEach(el => el.remove());
   Object.assign(ctx, { cid: null, role: null, meta: null, rail: null, tabBar: null, characters: {}, board: null,
     chooseView: null, setView: null, onDragUpdate: null, refreshRolePopup: null });
@@ -333,56 +334,95 @@ function startUi(root, role) {
   const attackTool = createAttackTool(rail);
   ctx.startAttack = attackTool.start; // character card, ⚔ button and monster menu
   toolCleanups.push(attackTool.dispose, () => { if (ctx.startAttack === attackTool.start) ctx.startAttack = null; });
-  const battlePanel = createBattlePanel();
-  ctx.battlePanel = battlePanel;
-  toolCleanups.push(() => { battlePanel.dispose(); if (ctx.battlePanel === battlePanel) ctx.battlePanel = null; });
-  battlePanel.render();
-  if (role.kind === 'dm') {
-    rail.button('☁', 'Fog of war', b => rail.setTool('fog', b)).dataset.tool = 'fog';      // handler Task 12
-    rail.button('🧱', 'Walls', b => rail.setTool('wall', b)).dataset.tool = 'wall';
+  rail.onToolChange(attackTool.cancel); // picking a tool stops an aim
+  const viewport = document.querySelector('#viewport');
+  const isDm = role.kind === 'dm';
+  // Everything with a key: also what the ? list shows, in this order.
+  const keys = [];
+  const key = (k, label, run) => { keys.push({ key: k, label, run }); return k; };
+
+  // ---- left: tools ----
+  const tool = (name, icon, k, title, text, handler, showOptions) => {
+    rail.toolButton(name, icon, { name: title, text, keys: key(k, title, () => { if (rail.getTool() !== name) rail.setTool(name); }) });
+    if (handler) toolCleanups.push(ctx.world.registerHandler(handler));
+    if (showOptions) rail.onToolChange(t => { if (t === name) showOptions(); });
+  };
+  tool(null, '✋', 'V', 'Move', isDm ? 'Drag a monster to move it. Drag the map to look around, scroll to zoom.'
+    : 'Drag your character to move it. Drag the map to look around, scroll to zoom.');
+  if (isDm) {
+    const fogTool = createFogTool(rail, viewport);
+    toolCleanups.push(fogTool.dispose);
+    rail.onToolChange(t => { if (t !== 'fog') fogTool.hidePreview(); });
+    tool('fog', '☁', 'F', 'Fog of war', 'Press or drag to hide squares; hold Ctrl (⌘) to reveal them. '
+      + 'Scroll, swipe with two fingers, or press [ and ] to change the brush size. Pinch or Ctrl+scroll zooms; hold Space and drag to look around.',
+    fogTool.pointerHandler, fogTool.showOptions);
+    const wallTool = createWallTool(rail, viewport);
+    toolCleanups.push(wallTool.dispose);
+    rail.onToolChange(t => { if (t !== 'wall') ctx.layers.walls.hidePreview(); });
+    tool('wall', '🧱', 'W', 'Walls', 'Click a side of a square to put up a wall, and again to take it down, like a door. '
+      + 'Press on a corner and pull for a long wall; hold Ctrl (⌘) to erase along the line. Only you see walls; they stop tokens and attacks.',
+    wallTool.pointerHandler, wallTool.showOptions);
+  }
+  const measureTool = createMeasureTool(rail, viewport);
+  tool('measure', '📏', 'R', 'Ruler', 'Press and drag on the map to measure a distance in feet. Everyone sees it while you drag.',
+    measureTool.pointerHandler);
+  if (isDm) {
     const monsterTool = createMonsterTool(rail, () => ctx.monsterLib);
-    toolCleanups.push(monsterTool.bindTokenMenus(document.querySelector('#viewport')));
-    rail.button('👾', 'Monsters', () => monsterTool.showPopover());
-    rail.button('⚙', 'Settings', () => showDmPanel(rail));
-    rail.button('⚔', 'Battle: start (or end) a battle in this room', () => {
+    toolCleanups.push(monsterTool.bindTokenMenus(viewport));
+    const open = () => rail.togglePopover('monsters', monsterTool.showPopover);
+    rail.button('👾', { name: 'Monsters', text: 'Add a monster, place one on the map, or give it attacks.', keys: key('M', 'Monsters', open) }, open);
+  }
+
+  // ---- top right: battle, panels, leaving ----
+  const top = (label, hint, run) => rail.button(label, hint, run, 'top');
+  let battleButton = null;
+  if (isDm) {
+    const toggleBattle = () => {
       if (ctx.battle) askEndBattle().catch(err => toast(err.message));
       else if (!ctx.viewMapId || !ctx.grid) toast('Open a room with a map first.');
       else startBattle().catch(err => toast(err.message));
-    });
-    const fogTool = createFogTool(rail, document.querySelector('#viewport'));
-    toolCleanups.push(ctx.world.registerHandler(e => fogTool.pointerHandler(e)));
-    toolCleanups.push(fogTool.dispose);
-    rail.onToolChange(t => { if (t === 'fog') fogTool.showPopover(); else fogTool.hidePreview(); });
-    const wallTool = createWallTool(rail, document.querySelector('#viewport'));
-    toolCleanups.push(ctx.world.registerHandler(e => wallTool.pointerHandler(e)));
-    toolCleanups.push(wallTool.dispose);
-    rail.onToolChange(t => { if (t === 'wall') wallTool.showPopover(); else ctx.layers.walls.hidePreview(); });
+    };
+    battleButton = top('', { name: 'Battle', text: 'Start a battle in the room on screen, or end the one going on.',
+      keys: key('B', 'Start or end a battle', toggleBattle) }, toggleBattle);
+    battleButton.id = 'battleBtn';
+    const settings = () => rail.togglePopover('settings', () => showDmPanel(rail));
+    top('⚙', { name: 'Settings', text: 'Invite link, characters, deleting the campaign.', keys: key('S', 'Settings', settings) }, settings);
+  } else {
+    const character = () => rail.togglePopover('character', () => showCharacterPanel(rail, role.charId));
+    top('🧝', { name: 'Edit character', text: 'Your name, picture, D&D Beyond link and attack effects.', keys: key('C', 'Edit character', character) }, character);
+    const attack = () => rail.togglePopover('attack', attackTool.showPopover);
+    top('⚔', { name: 'Attack', text: 'Pick one of your attacks, then aim on the map.', keys: key('A', 'Attack', attack) }, attack);
   }
-  if (role.kind === 'char')
-    rail.button('🧝', 'Edit character', () => showCharacterPanel(rail, role.charId));
-  if (role.kind === 'char') rail.button('⚔', 'Attack', () => attackTool.showPopover());
-  const pingTool = createPingTool(rail, document.querySelector('#viewport'));
-  toolCleanups.push(ctx.world.registerHandler(e => pingTool.pointerHandler(e)), pingTool.dispose);
-  rail.button('📍', 'Ping: then click the map (or just press and hold on the map)', b => rail.setTool('ping', b))
-    .dataset.tool = 'ping';
-  rail.onToolChange(t => document.querySelector('#viewport').classList.toggle('pinging', t === 'ping'));
-  const rulerBtn = rail.button('📏', 'Ruler on/off', b => {             // used from Task 13
-    const on = localStorage.getItem('vtt_ruler') !== 'off';
-    localStorage.setItem('vtt_ruler', on ? 'off' : 'on');
-    b.classList.toggle('active', !on);
-    ctx.layers.overlay?.drawRulers([]); // clear immediately; next event redraws if on
-  });
-  rulerBtn.classList.toggle('active', localStorage.getItem('vtt_ruler') !== 'off');
-  const measureTool = createMeasureTool(rail, document.querySelector('#viewport'));
-  toolCleanups.push(ctx.world.registerHandler(e => measureTool.pointerHandler(e)), measureTool.dispose);
-  rail.button('📐', 'Measure: press and drag on the map', b => rail.setTool('measure', b)).dataset.tool = 'measure';
-  rail.onToolChange(t => document.querySelector('#viewport').classList.toggle('measuring', t === 'measure'));
-  rail.button(isMuted() ? '🔇' : '🔊', 'Sound on/off', b => {
+  top(isMuted() ? '🔇' : '🔊', { name: 'Sound', text: 'Sound on or off, for you only.' }, b => {
     setMuted(!isMuted());
     b.textContent = isMuted() ? '🔇' : '🔊';
   });
-  rail.button('⏏', ctx.meta?.owner === ctx.uid ? 'Switch role' : 'Switch to another of your characters', () => switchRole(root));
-  rail.button('⌂', 'Lobby', () => { location.hash = '#/'; });
+  const pingTool = createPingTool(rail, viewport);
+  toolCleanups.push(pingTool.dispose);
+  key('P', 'Ping where the mouse is', pingTool.pingAtMouse);
+  const shortcuts = () => rail.togglePopover('shortcuts', () => rail.showPopover(p => {
+    p.innerHTML = shortcutsHtml(keys, [
+      ...(isDm ? [['[ ]', 'Fog brush smaller or bigger'], ['Ctrl/⌘', 'Reveal fog or erase walls (hold)']] : []),
+      ['Ctrl/⌘ Z', 'Undo your last move'], ['Arrows', 'Move the map'], ['Space', 'Drag the map with any tool (hold)'],
+      ['Esc', 'Put the tool away, close the panel'],
+    ]);
+  }, { side: 'right', name: 'shortcuts' }));
+  top('?', { name: 'Shortcuts', text: 'Every keyboard shortcut.', keys: key('?', 'This list', shortcuts) }, shortcuts);
+  top('⏏', { name: ctx.meta?.owner === ctx.uid ? 'Switch role' : 'Switch character', text: 'Play as another of your own characters.' }, () => switchRole(root));
+  top('⌂', { name: 'Lobby', text: 'Back to your characters and campaigns.' }, () => { location.hash = '#/'; });
+  toolCleanups.push(bindHotkeys(rail, viewport, keys));
+
+  const battlePanel = createBattlePanel({
+    onRender: () => {
+      if (!battleButton) return;
+      battleButton.textContent = ctx.battle ? '⚔ End battle' : '⚔ Start battle';
+      battleButton.setAttribute('aria-label', ctx.battle ? 'End battle' : 'Start battle');
+      battleButton.classList.toggle('active', Boolean(ctx.battle));
+    },
+  });
+  ctx.battlePanel = battlePanel;
+  toolCleanups.push(() => { battlePanel.dispose(); if (ctx.battlePanel === battlePanel) ctx.battlePanel = null; });
+  battlePanel.render();
 }
 
 export function toast(msg) {
