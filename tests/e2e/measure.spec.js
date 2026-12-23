@@ -12,19 +12,19 @@ test('measure: a ruler in feet, shared live, gone on release', async ({ browser 
 
   await player.locator('#rail [data-tool="measure"]').click();
   await expect(player.locator('#viewport')).toHaveAttribute('data-tool', 'measure');
-  // from square (2,2) to square (8,5): 6 across, 3 down → 30 ft
+  // 320 by 130 px at 50 px per 5 ft: 34.5 ft straight, whatever the squares
   const a = await mapPoint(player, 110, 130), b = await mapPoint(player, 430, 260);
   await player.mouse.move(a.x, a.y);
   await player.mouse.down();
   await player.mouse.move(b.x, b.y, { steps: 8 });
   await player.waitForTimeout(250);
   for (const page of [player, dm]) {
-    await expect(page.locator('#overlay text')).toHaveText('30 ft');
+    await expect(page.locator('#overlay text')).toHaveText('35 ft');
     await expect(page.locator('#overlay line')).toHaveAttribute('stroke', '#6ab0ff');
-    // both ends on cell centres
+    // both ends where the pointer was, not on square centres
     const line = page.locator('#overlay line');
     const ends = await line.evaluate(l => ['x1', 'y1', 'x2', 'y2'].map(k => Number(l.getAttribute(k))));
-    ends.forEach((v, i) => expect(Math.abs(v - [125, 125, 425, 275][i])).toBeLessThan(2));
+    ends.forEach((v, i) => expect(Math.abs(v - [110, 130, 430, 260][i])).toBeLessThan(2));
   }
   await player.mouse.up();
   for (const page of [player, dm]) await expect(page.locator('#overlay line')).toHaveCount(0);

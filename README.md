@@ -95,7 +95,7 @@ with HP tracking, live token movement with distance rulers.
   it, in your health ring's colour with your character's name (yellow for the
   DM). Each player has one pin at a time: a new ping replaces the last.
 - Measure: press 📏 (**R**), then press and drag on the map. A blue ruler shows the
-  distance in feet (a diagonal square counts 5 ft); everyone
+  straight-line distance to the nearest foot, from any point to any point; everyone
   sees it, and it goes when you let go. Esc puts the ruler away.
 - Hover any token to see its name, and its health if you may.
 - Everything syncs live and persists — come back to the same URL next session.

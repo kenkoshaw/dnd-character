@@ -1,22 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cellCentre, measureDrag } from '../js/measure.js';
-import { distanceFt } from '../js/geometry.js';
+import { straightFt, measureDrag } from '../js/measure.js';
 
-// Cell (col,row) spans x 10+50·col .. 60+50·col, y 20+50·row .. 70+50·row.
-const grid = { cellPx: 50, offX: 10, offY: 20 };
+const grid = { cellPx: 50, offX: 10, offY: 20 }; // 5 ft per 50 px
 
-test('cellCentre: the middle of the square the point is in, offsets and negatives included', () => {
-  assert.deepEqual(cellCentre({ x: 11, y: 21 }, grid), { x: 35, y: 45 });
-  assert.deepEqual(cellCentre({ x: 59, y: 69 }, grid), { x: 35, y: 45 });
-  assert.deepEqual(cellCentre({ x: 160, y: 120 }, grid), { x: 185, y: 145 }); // on a grid line: the square after it
-  assert.deepEqual(cellCentre({ x: 5, y: 5 }, grid), { x: -15, y: -5 });     // left of and above the grid origin
-});
-
-test('a ruler between two cell centres reads whole squares, diagonals as 5 ft', () => {
-  const a = cellCentre({ x: 12, y: 22 }, grid), b = cellCentre({ x: 205, y: 130 }, grid);
-  assert.equal(distanceFt(a, b, grid), 15); // 3 across, 2 down
-  assert.equal(distanceFt(a, a, grid), 0);
+test('straightFt: the straight distance to the nearest foot, not whole squares', () => {
+  assert.equal(straightFt({ x: 12, y: 22 }, { x: 82, y: 22 }, grid), 7);   // inside and past one square
+  assert.equal(straightFt({ x: 0, y: 0 }, { x: 150, y: 200 }, grid), 25);  // 15 by 20 ft
+  assert.equal(straightFt({ x: 35, y: 45 }, { x: 85, y: 95 }, grid), 7);   // one square diagonally
+  assert.equal(straightFt({ x: 85, y: 95 }, { x: 35, y: 45 }, grid), 7);   // direction doesn't matter
+  assert.equal(straightFt({ x: 12, y: 22 }, { x: 12, y: 22 }, grid), 0);
 });
 
 test('measureDrag: the streamed record, marked as a measurement', () => {

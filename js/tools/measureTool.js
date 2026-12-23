@@ -1,21 +1,21 @@
 import * as store from '../store.js';
 import { ctx } from '../campaign.js';
 import { sessionId } from '../session.js';
-import { cellCentre, measureDrag } from '../measure.js';
+import { measureDrag } from '../measure.js';
 
 const THROTTLE_MS = 100; // as token drags
 
 // Everyone has it (📏). While it is on, press on the map and drag: a ruler
-// runs from the square pressed to the square under the pointer and reads the
-// distance in feet. Others see it live; releasing removes it. The tool stays
+// runs from the point pressed to the pointer, free of the grid, and reads the
+// straight distance in feet. Others see it live; releasing removes it. The tool stays
 // on for the next measurement until another tool, or Esc, takes over.
 export function createMeasureTool(rail, viewport) {
   function pointerHandler(e) {
     // rail !== ctx.rail: stale closure from a released role must self-disable
     if (rail !== ctx.rail || rail.getTool() !== 'measure' || !ctx.grid || !ctx.viewMapId) return false;
-    const grid = ctx.grid, mapId = ctx.viewMapId;
+    const mapId = ctx.viewMapId;
     const path = `campaigns/${ctx.cid}/drags/${sessionId}`;
-    const start = cellCentre(ctx.world.toWorld(e), grid);
+    const start = ctx.world.toWorld(e);
     let lastWrite = 0;
     let pending = null; // timer for the newest end not yet sent
     // Presence cleanup: a killed tab mid-measure must not leave a ghost ruler.
@@ -25,7 +25,7 @@ export function createMeasureTool(rail, viewport) {
 
     const move = ev => {
       if (ev.pointerId !== e.pointerId) return;
-      const current = cellCentre(ctx.world.toWorld(ev), grid);
+      const current = ctx.world.toWorld(ev);
       ctx.onDragUpdate?.({ start, current, measure: true, active: true });
       // At most one write per THROTTLE_MS, and the last position always goes
       // out: nothing follows a pointer held still to correct a stale ruler.
