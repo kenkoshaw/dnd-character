@@ -1,5 +1,6 @@
 // Pushing a token away from whoever hit it. Pure: no DOM, no Firebase.
 // Spaces as in geometry.js: world px, grid = { cellPx, offX, offY }.
+import { CHARACTER_SIZE } from './geometry.js';
 import { insideMap, advanceTo, wallClearance } from './walls.js';
 
 export const MAX_PUSH_FT = 60;
@@ -41,18 +42,19 @@ const overlaps = (a, b, cellPx) => {
 // Pushes a token square by square, straight away from `from`, until the
 // distance is used up, a wall stops it (part of a square on, if there is room)
 // or the next square is off the map or taken by another token.
-//   target  {x, y, size}; others [{x, y, size}] (size in squares)
+//   target  {x, y, size, kind?}; others [{x, y, size}] (size in squares)
 //   mapSize {w, h}; walls: Set of edge keys
 // → {x, y, ft} where it ends up and how far that was
 export function pushedTo({ from, target, ft, grid, mapSize, walls, others = [] }) {
   const size = target.size || 1;
+  const width = size * grid.cellPx * (target.kind === 'char' ? CHARACTER_SIZE : 1); // as drawn
   const dir = pushDirection(from, target);
   let at = { x: target.x, y: target.y }, moved = 0;
   // Already standing on each other: not in the way.
   const inWay = others.filter(o => !overlaps({ ...at, size }, o, grid.cellPx));
   for (let left = cleanPush(ft); dir && left > 0; left -= 5) {
     const next = { x: at.x + dir.dx * grid.cellPx, y: at.y + dir.dy * grid.cellPx };
-    const stop = advanceTo(at, next, wallClearance(size * grid.cellPx), walls, grid);
+    const stop = advanceTo(at, next, wallClearance(width), walls, grid);
     const gone = Math.hypot(stop.x - at.x, stop.y - at.y);
     const blocked = gone < 1
       || bodyPoints(stop, size, grid.cellPx).some(p => !insideMap(p.x, p.y, grid, mapSize.w, mapSize.h))

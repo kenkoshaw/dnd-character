@@ -1,4 +1,4 @@
-import { cellRect, cellOf, cellKey, clampToRevealed, distanceFt } from '../geometry.js';
+import { cellRect, cellOf, cellKey, clampToRevealed, distanceFt, CHARACTER_SIZE } from '../geometry.js';
 import * as store from '../store.js';
 import { sessionId } from '../session.js';
 import { ctx, fallbackRoom, toast } from '../campaign.js';
@@ -101,7 +101,7 @@ export function createTokenLayer(worldEl) {
     for (const child of [...charsEl.children]) if (child !== keep) child.remove();
     if (!ctx.grid) return;
     // One Small/Medium creature per 5 ft square (5e SRD), with a small gap.
-    const size = ctx.grid.cellPx * 0.9;
+    const size = ctx.grid.cellPx * CHARACTER_SIZE;
     for (const [id, ch] of Object.entries(chars || {})) {
       if (ch.hidden || id === draggingId) continue;
       if (roomOf(ch, fallbackRoom()) !== ctx.viewMapId) continue; // in another room

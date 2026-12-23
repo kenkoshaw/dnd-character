@@ -142,7 +142,7 @@ export function segmentBlocked(p1, p2, walls, grid) {
 // ---- a token's body ----
 
 // A wall may overlap a token by this much of the token's width.
-const OVERLAP = 0.1;
+const OVERLAP = 0.05;
 // How close a token's centre may come to a wall. width: the token's, world px.
 export const wallClearance = width => width * (0.5 - OVERLAP);
 

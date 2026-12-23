@@ -47,13 +47,18 @@ test('pushedTo: straight away from the attacker, square by square', () => {
 });
 
 test('pushedTo: stops at a wall, the map edge and another token', () => {
-  assert.deepEqual(push(cell(4, 5), cell(5, 5), 20, { walls: new Set(['v_7_5']) }), [6, 5, 5.5]); // on to the wall
-  // a wall right beside the target: it still goes the bit that is left (5 px here)
+  assert.deepEqual(push(cell(4, 5), cell(5, 5), 20, { walls: new Set(['v_7_5']) }), [6, 5, 5.2]); // on to the wall
+  // a wall right beside the target: it still goes the bit that is left (2.5 px here)
   const nudged = pushedTo({ from: cell(4, 5), target: cell(5, 5), ft: 10, grid, mapSize, walls: new Set(['v_6_5']) });
-  assert.deepEqual([Math.round(nudged.x), nudged.y, nudged.ft], [280, 275, 0.5]);
+  assert.deepEqual([Math.round(nudged.x), nudged.y, nudged.ft], [277, 275, 0.2]);
   assert.deepEqual(push(cell(17, 5), cell(18, 5), 20), [19, 5, 5]);
   assert.deepEqual(push(cell(4, 5), cell(5, 5), 20, { others: [cell(8, 5)] }), [7, 5, 10]);
   assert.deepEqual(push(cell(4, 5), cell(5, 5), 10, { others: [cell(5, 5)] }), [7, 5, 10]); // stacked at the start
+});
+
+test('pushedTo: a character stops where dragging it would, by its drawn width', () => {
+  const r = pushedTo({ from: cell(4, 5), target: { ...cell(5, 5), kind: 'char' }, ft: 10, grid, mapSize, walls: new Set(['v_6_5']) });
+  assert.equal(Math.round(r.x * 10) / 10, 279.7); // 0.9 × 50 px wide: 20.25 px short of the wall
 });
 
 test('pushedTo: a 2×2 token is stopped by a wall in front of either half', () => {
@@ -61,7 +66,7 @@ test('pushedTo: a 2×2 token is stopped by a wall in front of either half', () =
   const from = { x: 100, y: 300 };
   const go = walls => pushedTo({ from, target: big, ft: 10, grid, mapSize, walls: new Set(walls) }).ft;
   assert.equal(go([]), 10);
-  assert.equal(go(['v_8_5']), 6);  // upper half
-  assert.equal(go(['v_8_6']), 6);  // lower half
-  assert.equal(go(['h_7_6']), 1);  // a wall that would run through its middle
+  assert.equal(go(['v_8_5']), 5.5);  // upper half
+  assert.equal(go(['v_8_6']), 5.5);  // lower half
+  assert.equal(go(['h_7_6']), 0.5);  // a wall that would run through its middle
 });
