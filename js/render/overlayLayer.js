@@ -1,4 +1,5 @@
 import { distanceFt } from '../geometry.js';
+import { straightFt } from '../measure.js';
 import { ctx } from '../campaign.js';
 
 export function createOverlayLayer(worldEl) {
@@ -17,7 +18,7 @@ export function createOverlayLayer(worldEl) {
     svg.innerHTML = '';
     if (!ctx.grid) return;
     for (const r of rulers) {
-      const ft = distanceFt({ x: r.startX, y: r.startY }, { x: r.x, y: r.y }, ctx.grid);
+      const ft = (r.measure ? straightFt : distanceFt)({ x: r.startX, y: r.startY }, { x: r.x, y: r.y }, ctx.grid);
       const over = r.speed != null && ft > r.speed;
       const color = over ? '#e05050' : r.measure ? '#6ab0ff' : '#52c46a'; // red past walk speed, blue for the measure tool, else green
       const z = ctx.world.view.zoom;
