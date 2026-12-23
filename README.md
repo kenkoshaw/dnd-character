@@ -34,6 +34,8 @@ with HP tracking, live token movement with distance rulers.
   a third click adjusts) → OK → fine-tune → set start tile. New maps start
   fully revealed with the grid hidden — press to paint fog on, Ctrl+press
   (⌘ on Mac) to reveal, and toggle the grid as you like. Walls (also for closed doors), monsters, and HP tracking live in the left rail.
+  A wall stops a token at its edge: it can overlap a tenth of the token's width,
+  and a dragged token slides along it. A 2×2 monster needs a gap two squares wide.
 - The screen: tools on the left, battle and settings at the top right, panels on
   the right. Hover a button to see what it does and its key; press **?** for
   every shortcut. One tool is on at a time, and tokens can only be moved with
@@ -94,7 +96,8 @@ with HP tracking, live token movement with distance rulers.
   effect and hears it, and the target shakes red. No attack changes HP. Pick
   each attack's effect in the 🧝 panel; 🔊/🔇 mutes sound for yourself.
 - Knockback: an attack marked "push 10 ft" moves its target straight away from
-  the attacker, until a wall, the map edge or another token stops it. The
+  the attacker, until a wall, the map edge or another token stops it. Against
+  a wall it goes as far as it fits, even part of a square. The
   distance comes from your D&D Beyond sheet (press **Resync** once for a
   character linked before this existed) or from the box beside the attack in
   the 🧝 panel. Everyone also has **Shove** (5 ft). The board doesn't know if
