@@ -135,6 +135,20 @@ test('monster health: typed points, never past the maximum, and death at 0', asy
   expect(errors).toEqual([]);
 });
 
+test('walls stop a monster the DM drags outside a battle; it can go round', async ({ browser }) => {
+  const { dm, errors, cid, mapId, monsterAt } = await table(browser, 'Monster walls', { g1: [9, 6] });
+  await dbPut(`campaigns/${cid}/maps/${mapId}/walls/v_11_6`, true); // between squares 10 and 11 of row 6
+  await expect(dm.locator('#walls path').first()).toHaveAttribute('d', /M/);
+  await dragMap(dm, centre(9, 6), centre(13, 6));
+  await expect.poll(() => monsterAt('g1')).toEqual([10, 6]);
+  // round the end of the wall
+  await dragMap(dm, centre(10, 6), centre(10, 8));
+  await expect.poll(() => monsterAt('g1')).toEqual([10, 8]);
+  await dragMap(dm, centre(10, 8), centre(13, 8));
+  await expect.poll(() => monsterAt('g1')).toEqual([13, 8]);
+  expect(errors).toEqual([]);
+});
+
 test('knockback: a shove moves the target, a wall stops it, monsters push too', async ({ browser }) => {
   const { dm, player, errors, cid, mapId, charId, monsterAt, charAt } = await table(browser, 'Knockback', { g1: [9, 6] });
   const shove = async (col, row) => {
