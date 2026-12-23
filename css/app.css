@@ -85,8 +85,6 @@ button { cursor: pointer; }
 .popover button { padding: 6px 10px; border-radius: 6px; border: 0; background: #3a3a44; color: #ddd; margin: 4px 4px 0 0; }
 .popover button.primary { background: #4a72b0; color: #fff; }
 .popover button:disabled { opacity: .5; cursor: default; }
-.thumb-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.thumb-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; cursor: pointer; border: 1px solid #3a3a44; }
 
 .banner { position: fixed; top: 0; left: 0; right: 0; background: #b08030; color: #111; text-align: center; padding: 4px; z-index: 200; }
 .ctx-menu { position: fixed; background: #26262e; border: 1px solid #3a3a44; border-radius: 8px; z-index: 300; min-width: 140px; }

@@ -28,7 +28,6 @@ export function createMonsterTool(rail, getLib) {
     if (library()[libId]) editView(libId); else listView();
   }
 
-  // Every monster kind with its picture and name. Click one to edit it.
   function listView() {
     panel(p => {
       const rows = Object.entries(library()).map(([id, lib]) => {

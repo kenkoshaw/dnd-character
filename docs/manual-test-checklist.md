@@ -74,7 +74,7 @@
 - [ ] Every question (delete, unlink, rename, end battle) is the app's own dialog, never a browser pop-up; Esc cancels
 - [ ] View can't pan off the map at any zoom; zoom-out stops at fit; window resize re-clamps
 - [ ] Character tokens nearly fill a square; ruler counts diagonals as 5 ft
-- [ ] NPCs (👾 or M): the panel lists each kind with its picture, name, HP, armour class and attack count; "Add NPC" opens its own form (picture cropped to a circle, HP, armour class, speed); click a kind to edit and Save it; "Place" spawns one at
+- [ ] NPCs (👾 or M): the panel lists each kind with its picture, name, HP, armour class and attack count; "Add NPC" opens its own form (picture cropped to a circle, HP, armour class, speed); click a kind to edit and Save it; adding or removing one of its attacks there keeps unsaved details; "Place" spawns one at
       view center, copy (stays in bounds), kill, remove quietly, resize ¼/1×1/2×2, fog culling
       for players; every monster has a thick black ring, with red health on it only when shown to players
 - [ ] Monster board (DM): Damage/Heal by a typed amount, `+5`/`-5` and Enter; never above max; at 0 it
@@ -107,7 +107,7 @@
 - [ ] Aim refusals: a player can't aim another character (only your own board has buttons); your character in another room → toast "in another room"; DM sees "No attacks" hint on a monster with none
 - [ ] Firing: every window viewing that room sees the effect and hears its sound, then the target token shakes red and a hit sound plays; a window on another room sees and hears nothing; the DB node `campaigns/<cid>/fx/<id>` disappears after ~5 s (and at once if the firing tab is closed); reloading afterwards replays nothing
 - [ ] Effect choice: 🧝 panel "Attack effects and pushes" lists each attack (an unlinked character: Unarmed Strike and Shove) with a select; choice survives reload and Resync; the fired effect matches it; unchosen attacks use the default
-- [ ] NPC attacks: 👾, click an NPC, "Attacks": add (name, range, long, push, effect), remove, without losing unsaved details above; the right-click menu lists "Attack: <name>" and fires that effect; a 2×2 monster can hit a character standing next to it
+- [ ] Monster attacks: 👾 "Monster attacks": pick a monster, add (name, range, long, push, effect), remove; the right-click menu lists "Attack: <name>" and fires that effect; a 2×2 monster can hit a character standing next to it
 - [ ] Measure (📏 or R, everyone): press and drag on the map → a blue dashed ruler from square to square with the distance in feet; other windows see it live; it goes on release and leaves nothing in `drags`; tokens do not move while it is on; Esc or V switches it off
 - [ ] 🔊/🔇 button mutes your own browser only, and is remembered after reload
 - [ ] Aiming leaves nothing behind: after firing/cancelling, no `#aim` element, no crosshair, and panning and token drag work again
