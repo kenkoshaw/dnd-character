@@ -1,7 +1,7 @@
 import * as store from '../store.js';
 import { ctx, toast } from '../campaign.js';
 import { cropCircle } from '../ui/cropper.js';
-import { screenToWorld } from '../geometry.js';
+import { holdToken } from './placeTool.js';
 import { killMonster } from '../monsterOps.js';
 import { esc } from '../ui/esc.js';
 import { EFFECTS } from '../fx/effects.js';
@@ -18,7 +18,8 @@ const fieldsHtml = lib => `
   <label for="monSpeed">Walk speed (ft)</label><input id="monSpeed" type="number" min="0" step="5" placeholder="30" value="${esc(lib?.speed ?? '')}">`;
 
 // getLib: () => current monster library object (campaign.js owns the subscription)
-export function createMonsterTool(rail, getLib) {
+// stopAim: ends an attack being aimed, before a token goes on the pointer
+export function createMonsterTool(rail, getLib, stopAim) {
   const library = () => getLib() || {};
   const libPath = libId => `campaigns/${ctx.cid}/monsterLibrary/${libId}`;
   const panel = build => rail.showPopover(build, { side: 'right', name: 'monsters' });
@@ -36,13 +37,13 @@ export function createMonsterTool(rail, getLib) {
         return `<div class="mon-row">
           <button class="mon-open" data-open="${esc(id)}" title="Edit ${esc(lib.label)}"><img src="${esc(lib.imageB64)}" alt="">
             <span><b>${esc(lib.label)}</b><small>${esc(facts)}</small></span></button>
-          <button data-place="${esc(id)}" title="Place one on the map">Place</button></div>`;
+          <button data-place="${esc(id)}" title="Pick one up, then click the map to place it">Place</button></div>`;
       }).join('');
       p.innerHTML = `<h3>NPCs</h3>
         <div class="mon-list">${rows || '<div class="help">No NPCs yet.</div>'}</div>
         <button class="primary" id="monNew">Add NPC</button>`;
       p.querySelectorAll('[data-open]').forEach(b => b.onclick = () => editView(b.dataset.open));
-      p.querySelectorAll('[data-place]').forEach(b => b.onclick = () => spawn(b.dataset.place, library()[b.dataset.place]));
+      p.querySelectorAll('[data-place]').forEach(b => b.onclick = () => place(b.dataset.place));
       p.querySelector('#monNew').onclick = newView;
     });
   }
@@ -112,7 +113,7 @@ export function createMonsterTool(rail, getLib) {
         <h3 class="mon-title">Attacks</h3><div id="monAttacks"></div>`;
       backButton(p);
       const picture = bindPicture(p);
-      p.querySelector('#monPlace').onclick = () => spawn(libId, library()[libId] || lib);
+      p.querySelector('#monPlace').onclick = () => place(libId);
       p.querySelector('#monSave').onclick = async () => {
         const fields = readFields(p);
         if (!fields) return;
@@ -148,15 +149,20 @@ export function createMonsterTool(rail, getLib) {
     });
   }
 
-  // Spawn at the center of the DM's current view, clamped to map bounds.
-  function spawn(libId, lib) {
-    if (!ctx.viewMapId) { toast('No active map.'); return; }
-    const vp = document.querySelector('#viewport').getBoundingClientRect();
-    const c = screenToWorld(vp.width / 2, vp.height / 2, ctx.world.view);
-    const x = Math.max(0, Math.min(ctx.mapSize.w, c.x));
-    const y = Math.max(0, Math.min(ctx.mapSize.h, c.y));
-    store.write(`campaigns/${ctx.cid}/maps/${ctx.viewMapId}/monsters/${crypto.randomUUID().replaceAll('-', '')}`,
-      { libRef: libId, size: 1, x, y, hp: { cur: lib.defaultMaxHp, max: lib.defaultMaxHp }, hpVisible: false });
+  // The token goes on the pointer; a click on the map puts one there, in the
+  // room on screen at that moment.
+  function place(libId) {
+    const lib = library()[libId];
+    if (!lib) return;
+    stopAim();
+    holdToken(rail, {
+      label: lib.label, image: lib.imageB64,
+      onPlace: ({ x, y }) => {
+        const maxHp = library()[libId]?.defaultMaxHp ?? lib.defaultMaxHp;
+        store.write(`campaigns/${ctx.cid}/maps/${ctx.viewMapId}/monsters/${crypto.randomUUID().replaceAll('-', '')}`,
+          { libRef: libId, size: 1, x, y, hp: { cur: maxHp, max: maxHp }, hpVisible: false }).catch(e => toast(e.message));
+      },
+    });
   }
 
   // Right-click menu (DM only). A plain click opens the token's board.

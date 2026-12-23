@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   screenToWorld, worldToScreen, cellOf, cellKey, parseCellKey, cellRect,
-  distanceFt, clampView, calibrate, clampToRevealed,
+  distanceFt, clampView, calibrate, clampToRevealed, squareCentre,
 } from '../js/geometry.js';
 
 const view = { panX: 100, panY: 50, zoom: 2 };
@@ -24,6 +24,13 @@ test('cellOf maps world px to grid cell', () => {
 test('cellKey round-trips', () => {
   assert.equal(cellKey(3, -2), '3_-2');
   assert.deepEqual(parseCellKey('3_-2'), { col: 3, row: -2 });
+});
+
+test('squareCentre: any point in a square gives that square\'s centre', () => {
+  assert.deepEqual(squareCentre(10, 20, grid), { x: 35, y: 45 });
+  assert.deepEqual(squareCentre(59.9, 69.9, grid), { x: 35, y: 45 });
+  assert.deepEqual(squareCentre(60, 69.9, grid), { x: 85, y: 45 });
+  assert.deepEqual(squareCentre(9, 20, grid), { x: -15, y: 45 }); // left of offset
 });
 
 test('cellRect returns world-px rect', () => {

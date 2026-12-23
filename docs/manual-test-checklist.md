@@ -74,9 +74,11 @@
 - [ ] Every question (delete, unlink, rename, end battle) is the app's own dialog, never a browser pop-up; Esc cancels
 - [ ] View can't pan off the map at any zoom; zoom-out stops at fit; window resize re-clamps
 - [ ] Character tokens nearly fill a square; ruler counts diagonals as 5 ft
-- [ ] NPCs (👾 or M): the panel lists each kind with its picture, name, HP, armour class and attack count; "Add NPC" opens its own form (picture cropped to a circle, HP, armour class, speed); click a kind to edit and Save it; adding or removing one of its attacks there keeps unsaved details; "Place" spawns one at
-      view center, copy (stays in bounds), kill, remove quietly, resize ¼/1×1/2×2, fog culling
+- [ ] NPCs (👾 or M): the panel lists each kind with its picture, name, HP, armour class and attack count; "Add NPC" opens its own form (picture cropped to a circle, HP, armour class, speed); click a kind to edit and Save it; adding or removing one of its attacks there keeps unsaved details; copy (stays in bounds), kill, remove quietly, resize ¼/1×1/2×2, fog culling
       for players; every monster has a thick black ring, with red health on it only when shown to players
+- [ ] NPCs, "Place": the token is on the pointer with the square under it outlined; a click puts one in the middle of
+      that square and the panel stays open; Esc, right-click or picking a tool puts it away and places nothing; off the
+      map says so; zooming keeps it on the pointer; on a touch screen press shows it, moving moves it, lifting places it
 - [ ] Monster board (DM): Damage/Heal by a typed amount, `+5`/`-5` and Enter; never above max; at 0 it
       dies: skull, sound, gone in every window; Ctrl/⌘+Z brings it back; max health also updates future copies
 - [ ] DM: pressing on a character and dragging pans the map; "Move to…" then a click places it, Esc cancels

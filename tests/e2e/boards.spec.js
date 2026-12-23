@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, clickMap, dragMap, testMapPng, MAP, dbRead, dbPut } from './helpers.js';
+import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, clickMap, mapPoint, dragMap, testMapPng, MAP, dbRead, dbPut } from './helpers.js';
 
 const centre = (col, row) => ({ x: (col + 0.5) * MAP.cell, y: (row + 0.5) * MAP.cell });
 const click = (page, col, row) => clickMap(page, centre(col, row).x, centre(col, row).y);
@@ -233,6 +233,80 @@ test('the monster library: a row per kind, click one to edit and save it, add an
   await expect.poll(async () => Object.values(await dbRead(`campaigns/${cid}/monsterLibrary`) || {})[0])
     .toMatchObject({ label: 'Orc chief', defaultMaxHp: 30, ac: 16 });
   await page.locator('[data-place]').click();
+  await clickMap(page, 625, 425);
   await expect(page.locator('.monster')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('Place: the token follows the pointer until a click puts it on a square', async ({ browser }) => {
+  const { dm, errors, cid, mapId } = await table(browser, 'Placing', {});
+  const placed = async () => Object.values(await dbRead(`campaigns/${cid}/maps/${mapId}/monsters`) || {});
+  const held = dm.locator('.place-token'), square = dm.locator('.place-square');
+  const pointAt = async (x, y) => { const p = await mapPoint(dm, x, y); await dm.mouse.move(p.x, p.y); return p; };
+  const middle = async locator => { const b = await locator.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+  const near = (a, b) => { expect(a.x).toBeCloseTo(b.x, 0); expect(a.y).toBeCloseTo(b.y, 0); };
+  const pickUp = () => dm.locator('[data-place=gob]').click();
+
+  await dm.keyboard.press('m');
+  await pickUp();
+  expect(await placed()).toEqual([]); // nothing is placed yet
+  const pointer = await pointAt(610, 435); // square 12,8, away from its centre
+  await expect(held).toBeVisible();
+  near(await middle(held), pointer);
+  near(await middle(square), await mapPoint(dm, 625, 425));
+
+  // zooming under a still pointer keeps it there
+  await dm.mouse.wheel(0, -300);
+  await expect.poll(async () => Math.round((await middle(held)).x - pointer.x)).toBe(0);
+
+  // Esc and right-click put it away; a tool takes over
+  await dm.keyboard.press('Escape');
+  await expect(held).toHaveCount(0);
+  await expect(dm.locator('.mon-list')).toBeVisible(); // the panel stays for the next one
+  await pickUp();
+  await pointAt(610, 435);
+  await dm.mouse.click(pointer.x, pointer.y, { button: 'right' });
+  await expect(held).toHaveCount(0);
+  await expect(dm.locator('.ctx-menu')).toHaveCount(0);
+  await pickUp();
+  await dm.locator('#rail [data-tool=measure]').click();
+  await expect(held).toHaveCount(0);
+  await dm.keyboard.press('Escape');
+  expect(await placed()).toEqual([]);
+
+  // a click places one, in the middle of the square, and only one
+  await dm.keyboard.press('m');
+  await pickUp();
+  await clickMap(dm, 610, 435);
+  await expect(dm.locator('.token.monster')).toHaveCount(1);
+  await expect(held).toHaveCount(0);
+  await clickMap(dm, 410, 435);
+  await expect.poll(async () => (await placed()).length).toBe(1);
+  const [gob] = await placed();
+  expect(gob).toMatchObject({ libRef: 'gob', size: 1, hp: { cur: 7, max: 7 }, hpVisible: false });
+  expect(gob.x).toBeCloseTo(625, 0);
+  expect(gob.y).toBeCloseTo(425, 0);
+
+  // off the map (zoomed out, there is a strip beside it): nothing is placed
+  await dm.mouse.move(600, 400);
+  await dm.mouse.wheel(0, 2000);
+  await pickUp();
+  await dm.mouse.click(85, 650);
+  await expect(dm.locator('.toast', { hasText: 'off the map' })).toBeVisible();
+  await expect(held).toHaveCount(0);
+
+  // touch: press shows it, moving the finger moves it, lifting places it
+  await pickUp();
+  const cdp = await dm.context().newCDPSession(dm);
+  const touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
+  await touch('touchStart', await mapPoint(dm, 325, 325));
+  await expect(held).toBeVisible();
+  const lift = await mapPoint(dm, 440, 210);
+  await touch('touchMove', lift);
+  await expect.poll(async () => Math.round((await middle(held)).x - lift.x)).toBe(0);
+  expect((await placed()).length).toBe(1);
+  await touch('touchEnd');
+  await expect.poll(async () => (await placed()).map(m => [Math.round(m.x), Math.round(m.y)]).sort()).toEqual([[425, 225], [625, 425]]);
+  await expect(held).toHaveCount(0);
   expect(errors).toEqual([]);
 });
