@@ -98,7 +98,7 @@
 - [ ] Walls (DM 🧱): press on a grid corner, hold, pull → a thick red line snaps to the grid corners and is saved on release; swinging the pointer from across to down mid-pull turns the wall, and it ends straight; Esc or letting go outside the window saves nothing
 - [ ] Walls: clicking a side of a square puts a one-square wall there, clicking it again takes it down (a door closing and opening); the hover preview is dashed white over a wall that a click would remove
 - [ ] No Doors button in the rail; a room that had doors shows none
-- [ ] Walls are visible only to the DM; a player's drag stops before a wall, and Move here never routes through one
+- [ ] Walls are visible only to the DM; a player's drag stops before a wall, and so does the DM's drag of a monster, in and out of battle; Move here never routes through one
 - [ ] Tokens stay on the map picture: dragging past the edge slides along it instead of leaving the map
 - [ ] Attacks, aiming: an attack on your own board (C), an attack on a monster's board (DM) and its right-click "Attack: <name>" all start aim mode (crosshair cursor, line from the token to the pointer)
 - [ ] Aim line: solid to normal range, dashed to long range, label shows attack name · feet (· long range); 5 ft per square, diagonals included (a diagonal line reaches as many squares as a straight one)

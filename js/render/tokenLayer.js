@@ -259,12 +259,10 @@ export function createTokenLayer(worldEl) {
           w = clampIntoMap(w.x, w.y, ctx.grid, ctx.mapSize.w, ctx.mapSize.h);
         w = clampToRevealed(w.x, w.y, last, ctx.grid, ctx.revealed);
       }
-      if (!isDm || feetLeft !== null) { // the DM's monsters: only on their turn in a battle
-        // Walls refuse a step like fog does: stay at the last allowed point.
-        if (segmentBlocked(last, w, ctx.walls, ctx.grid)) w = { x: last.x, y: last.y };
-        // Out of movement: stay at the last point within it.
-        if (feetLeft !== null && distanceFt(start, w, ctx.grid) > feetLeft) w = { x: last.x, y: last.y };
-      }
+      // Walls refuse a step, the DM's monsters too: stay at the last allowed point.
+      if (segmentBlocked(last, w, ctx.walls, ctx.grid)) w = { x: last.x, y: last.y };
+      // Out of movement: stay at the last point within it.
+      if (feetLeft !== null && distanceFt(start, w, ctx.grid) > feetLeft) w = { x: last.x, y: last.y };
       last = w;
       el.style.left = `${w.x - el.offsetWidth / 2}px`;
       el.style.top = `${w.y - el.offsetHeight / 2}px`;
