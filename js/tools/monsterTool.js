@@ -9,89 +9,144 @@ import { cleanMonsterAttack, monsterAttackList, newAttackKey } from '../attack.j
 
 const effectOptions = selected => EFFECTS.map(e => `<option value="${e.id}"${e.id === selected ? ' selected' : ''}>${esc(e.label)}</option>`).join('');
 
+// The fields a monster kind has, for the edit and the new-monster views.
+const fieldsHtml = lib => `
+  <div class="pic-row"><img id="monPic" alt="" ${lib?.imageB64 ? `src="${esc(lib.imageB64)}"` : 'hidden'}><input id="monFile" type="file" accept="image/*" aria-label="Picture"></div>
+  <label for="monLabel">Name</label><input id="monLabel" maxlength="40" value="${esc(lib?.label ?? '')}">
+  <label for="monHp">Max health</label><input id="monHp" type="number" min="1" value="${esc(lib?.defaultMaxHp ?? '')}">
+  <label for="monAc">Armour class (optional)</label><input id="monAc" type="number" min="0" value="${esc(lib?.ac ?? '')}">
+  <label for="monSpeed">Walk speed (ft)</label><input id="monSpeed" type="number" min="0" step="5" placeholder="30" value="${esc(lib?.speed ?? '')}">`;
+
 // getLib: () => current monster library object (campaign.js owns the subscription)
 export function createMonsterTool(rail, getLib) {
   const library = () => getLib() || {};
-  let attackLibId = null; // library entry whose attacks the popover is editing
+  const libPath = libId => `campaigns/${ctx.cid}/monsterLibrary/${libId}`;
+  const panel = build => rail.showPopover(build, { side: 'right', name: 'monsters' });
 
-  // libId: the kind whose attacks to show (the token board's "Edit attacks")
+  // libId: open straight at that kind (the token board's "Edit attacks")
   function showPopover(libId) {
-    if (library()[libId]) attackLibId = libId;
-    let picture = null; // the new monster's, cropped to a circle
-    rail.showPopover(p => {
-      p.innerHTML = `<h3>Monsters</h3><div class="thumb-grid" id="monGrid"></div>
-        <div id="monAttacks"></div>
-        <h3 style="margin-top:14px">New monster</h3>
-        <div class="pic-row"><img id="monPic" alt="" hidden><input id="monFile" type="file" accept="image/*" aria-label="Picture"></div>
-        <input id="monLabel" placeholder="Monster name" maxlength="40">
-        <input id="monHp" type="number" placeholder="Max HP" min="1">
-        <input id="monAc" type="number" placeholder="Armour class (optional)" min="0">
-        <input id="monSpeed" type="number" placeholder="Walk speed: 30 ft" min="0" step="5">
-        <button class="primary" id="monAdd">Add to library</button>`;
-      const grid = p.querySelector('#monGrid');
-      for (const [libId, lib] of Object.entries(library())) {
-        const img = document.createElement('img');
-        img.src = lib.imageB64;
-        img.title = `${lib.label} (${lib.defaultMaxHp} HP) — click to place`;
-        img.onclick = () => spawn(libId, lib);
-        grid.appendChild(img);
-      }
-      attacksSection(p.querySelector('#monAttacks'));
-      p.querySelector('#monFile').onchange = async e => {
-        const file = e.target.files[0];
-        e.target.value = '';
-        if (!file) return;
-        try {
-          picture = (await cropCircle(file)) || picture; // cancelled: keep what was there
-        } catch (err) { toast(err.message); }
-        const img = p.querySelector('#monPic');
-        img.hidden = !picture;
-        if (picture) img.src = picture;
-      };
-      p.querySelector('#monAdd').onclick = async () => {
-        const label = p.querySelector('#monLabel').value.trim();
-        const maxHp = Number(p.querySelector('#monHp').value);
-        if (!picture || !label || !(maxHp > 0)) { toast('Picture, name and max HP required.'); return; }
-        const number = sel => { const v = p.querySelector(sel).value; return v === '' ? null : Math.max(0, Math.round(Number(v)) || 0); };
-        try {
-          await store.write(`campaigns/${ctx.cid}/monsterLibrary/${crypto.randomUUID().replaceAll('-', '')}`,
-            { imageB64: picture, label, defaultMaxHp: maxHp, ac: number('#monAc'), speed: number('#monSpeed') });
-          showPopover(); // refresh grid
-        } catch (e) { toast(e.message); }
-      };
-    }, { side: 'right', name: 'monsters' });
+    if (library()[libId]) editView(libId); else listView();
   }
 
-  // Attacks of one library entry (attacks/<key>: {name, range, long, effect}):
-  // the DM picks the monster, then adds or removes attacks.
-  function attacksSection(box) {
-    const entries = Object.entries(library());
-    if (!entries.length) return;
-    if (!library()[attackLibId]) attackLibId = entries[0][0];
-    const libId = attackLibId;
-    const base = `campaigns/${ctx.cid}/monsterLibrary/${libId}/attacks`;
-    box.innerHTML = `<h3 style="margin-top:14px">Monster attacks</h3>
-      <select id="atkMon">${entries.map(([id, l]) => `<option value="${esc(id)}"${id === libId ? ' selected' : ''}>${esc(l.label)}</option>`).join('')}</select>
-      <ul class="card-attacks">${monsterAttackList(library()[libId]).map(a =>
-        `<li>${esc(a.name)} · ${a.long ? `${a.range}/${a.long}` : a.range} ft${a.push ? ` · push ${a.push} ft` : ''} · ${esc(EFFECTS.find(e => e.id === a.effect)?.label || '')} <button data-rm="${esc(a.key)}" title="Remove">✕</button></li>`).join('')
-        || '<li class="help">No attacks yet.</li>'}</ul>
-      <input id="atkName" placeholder="Attack name">
-      <input id="atkRange" type="number" min="5" step="5" placeholder="Range (ft)">
-      <input id="atkLong" type="number" min="5" step="5" placeholder="Long range (ft, optional)">
-      <input id="atkPush" type="number" min="0" step="5" placeholder="Pushes the target (ft, optional)">
-      <select id="atkFx">${effectOptions('')}</select>
-      <button id="atkAdd">Add attack</button>`;
-    box.querySelector('#atkMon').onchange = e => { attackLibId = e.target.value; showPopover(); };
-    box.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => {
-      await store.del(`${base}/${b.dataset.rm}`);
-      showPopover();
+  // Every monster kind with its picture and name. Click one to edit it.
+  function listView() {
+    panel(p => {
+      const rows = Object.entries(library()).map(([id, lib]) => {
+        const n = monsterAttackList(lib).length;
+        const facts = [`${lib.defaultMaxHp} HP`, lib.ac != null ? `AC ${lib.ac}` : '', `${n} attack${n === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
+        return `<div class="mon-row">
+          <button class="mon-open" data-open="${esc(id)}" title="Edit ${esc(lib.label)}"><img src="${esc(lib.imageB64)}" alt="">
+            <span><b>${esc(lib.label)}</b><small>${esc(facts)}</small></span></button>
+          <button data-place="${esc(id)}" title="Place one on the map">Place</button></div>`;
+      }).join('');
+      p.innerHTML = `<h3>Monsters</h3>
+        <div class="mon-list">${rows || '<div class="help">No monsters yet.</div>'}</div>
+        <button class="primary" id="monNew">Add monster</button>`;
+      p.querySelectorAll('[data-open]').forEach(b => b.onclick = () => editView(b.dataset.open));
+      p.querySelectorAll('[data-place]').forEach(b => b.onclick = () => spawn(b.dataset.place, library()[b.dataset.place]));
+      p.querySelector('#monNew').onclick = newView;
     });
-    box.querySelector('#atkAdd').onclick = async () => {
-      const q = sel => box.querySelector(sel).value;
-      const attack = cleanMonsterAttack({ name: q('#atkName'), range: q('#atkRange'), long: q('#atkLong'), effect: q('#atkFx'), push: q('#atkPush') });
-      if (!attack) { toast('Attack needs a name and a range of at least 5 ft.'); return; }
-      try { await store.write(`${base}/${newAttackKey()}`, attack); showPopover(); } catch (e) { toast(e.message); }
+  }
+
+  // Wires the picture input; returns a getter for the newly cropped picture
+  // (null: not changed).
+  function bindPicture(p) {
+    let picture = null;
+    p.querySelector('#monFile').onchange = async e => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      try {
+        picture = (await cropCircle(file)) || picture; // cancelled: keep what was there
+      } catch (err) { toast(err.message); }
+      if (!picture) return;
+      const img = p.querySelector('#monPic');
+      img.hidden = false;
+      img.src = picture;
     };
+    return () => picture;
+  }
+
+  // The form as {label, defaultMaxHp, ac, speed}, or null (with a toast) when
+  // the name or max health is missing.
+  function readFields(p) {
+    const label = p.querySelector('#monLabel').value.trim();
+    const maxHp = Math.round(Number(p.querySelector('#monHp').value));
+    if (!label || !(maxHp > 0)) { toast('It needs a name and a max health.'); return null; }
+    const number = sel => { const v = p.querySelector(sel).value; return v === '' ? null : Math.max(0, Math.round(Number(v)) || 0); };
+    return { label, defaultMaxHp: maxHp, ac: number('#monAc'), speed: number('#monSpeed') };
+  }
+
+  const backButton = p => { p.querySelector('#monBack').onclick = listView; };
+
+  function newView() {
+    panel(p => {
+      p.innerHTML = `<button id="monBack">← Monsters</button><h3 class="mon-title">New monster</h3>
+        ${fieldsHtml(null)}
+        <button class="primary" id="monAdd">Add to library</button>`;
+      backButton(p);
+      const picture = bindPicture(p);
+      p.querySelector('#monAdd').onclick = async () => {
+        if (!picture()) { toast('It needs a picture.'); return; }
+        const fields = readFields(p);
+        if (!fields) return;
+        const libId = crypto.randomUUID().replaceAll('-', '');
+        try {
+          await store.write(libPath(libId), { imageB64: picture(), ...fields });
+          listView();
+        } catch (e) { toast(e.message); }
+      };
+    });
+  }
+
+  // One kind: its details (Save writes them) and its attacks
+  // (attacks/<key>: {name, range, long, effect, push?}, written as they change).
+  function editView(libId) {
+    const lib = library()[libId];
+    if (!lib) { listView(); return; }
+    const base = `${libPath(libId)}/attacks`;
+    panel(p => {
+      p.innerHTML = `<button id="monBack">← Monsters</button><h3 class="mon-title">${esc(lib.label)}</h3>
+        ${fieldsHtml(lib)}
+        <div class="help">Max health applies to the ones you place from now on.</div>
+        <button class="primary" id="monSave">Save</button><button id="monPlace">Place on map</button>
+        <h3 class="mon-title">Attacks</h3><div id="monAttacks"></div>`;
+      backButton(p);
+      const picture = bindPicture(p);
+      p.querySelector('#monPlace').onclick = () => spawn(libId, library()[libId] || lib);
+      p.querySelector('#monSave').onclick = async () => {
+        const fields = readFields(p);
+        if (!fields) return;
+        try {
+          await store.patch(libPath(libId), { ...fields, ...(picture() ? { imageB64: picture() } : {}) });
+          toast('Saved.');
+          listView();
+        } catch (e) { toast(e.message); }
+      };
+      // Drawn apart from the details, so adding or removing an attack keeps
+      // what is typed there and not yet saved.
+      const box = p.querySelector('#monAttacks');
+      const drawAttacks = () => {
+        box.innerHTML = `<ul class="card-attacks">${monsterAttackList(library()[libId]).map(a =>
+          `<li>${esc(a.name)} · ${a.long ? `${a.range}/${a.long}` : a.range} ft${a.push ? ` · push ${a.push} ft` : ''} · ${esc(EFFECTS.find(e => e.id === a.effect)?.label || '')} <button data-rm="${esc(a.key)}" title="Remove">✕</button></li>`).join('')
+          || '<li class="help">No attacks yet.</li>'}</ul>
+        <input id="atkName" placeholder="Attack name" maxlength="40">
+        <input id="atkRange" type="number" min="5" step="5" placeholder="Range (ft)">
+        <input id="atkLong" type="number" min="5" step="5" placeholder="Long range (ft, optional)">
+        <input id="atkPush" type="number" min="0" step="5" placeholder="Pushes the target (ft, optional)">
+        <select id="atkFx">${effectOptions('')}</select>
+        <button id="atkAdd">Add attack</button>`;
+        const attempt = promise => promise.then(drawAttacks, e => toast(e.message));
+        box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => attempt(store.del(`${base}/${b.dataset.rm}`)));
+        box.querySelector('#atkAdd').onclick = () => {
+          const q = sel => box.querySelector(sel).value;
+          const attack = cleanMonsterAttack({ name: q('#atkName'), range: q('#atkRange'), long: q('#atkLong'), effect: q('#atkFx'), push: q('#atkPush') });
+          if (!attack) { toast('Attack needs a name and a range of at least 5 ft.'); return; }
+          attempt(store.write(`${base}/${newAttackKey()}`, attack));
+        };
+      };
+      drawAttacks();
+    });
   }
 
   // Spawn at the center of the DM's current view, clamped to map bounds.
