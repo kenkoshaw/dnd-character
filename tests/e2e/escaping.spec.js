@@ -42,10 +42,8 @@ test('stored values never run as HTML', async ({ browser }) => {
   expect(await ran(dm)).toBe('');
   expect(await ran(player)).toBe('');
 
-  // the role picker lists your own characters with their picture and speed:
-  // forget the remembered role and open the campaign again
-  await player.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
-  await player.reload();
+  // the role picker lists your own characters with their picture and speed
+  await player.locator('#rail button[title^="Switch"]').click();
   await expect(player.locator('.role-row', { hasText: 'Thorn' })).toContainText('onerror');
   await player.waitForTimeout(300);
   expect(await ran(player)).toBe('');

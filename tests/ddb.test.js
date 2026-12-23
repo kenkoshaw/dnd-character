@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   parseCharacterId, abilityScores, hitPoints, walkSpeed, jump, attacks, actionList, boardAttacks, summarize, effective, ago,
-  syncUpdates, overrideUpdates, avatarUrl, tokenImage, attackText, hpText,
+  syncUpdates, overrideUpdates, newCharacterSheetUpdates, avatarUrl, tokenImage, attackText, hpText,
 } from '../js/ddb.js';
 
 const fixture = name => JSON.parse(readFileSync(new URL(`./fixtures/ddb/${name}.json`, import.meta.url))).data;
@@ -187,4 +187,17 @@ test('syncUpdates stores ddb/actions as a map with order; failed or missing acti
   assert.deepEqual(Object.keys(u['ddb/actions']), list.map(a => a.key));
   assert.deepEqual(u['ddb/actions']['a-74185'], { name: 'Flurry of Blows', act: 'BA', attack: 'a-74185', order: list.findIndex(a => a.key === 'a-74185') });
   assert.equal('ddb/actions' in syncUpdates({}, { ...summarize(seth), actions: undefined }, '1', 1), false);
+});
+
+test('newCharacterSheetUpdates: values changed before creating become overrides', () => {
+  const s = summarize(seth);
+  const same = newCharacterSheetUpdates(s, '1', { walk: 35, hpMax: 38 }, 5);
+  assert.equal(same.speed, 35);
+  assert.equal(Object.keys(same).some(k => k.startsWith('ddb/overrides')), false);
+  const changed = newCharacterSheetUpdates(s, '1', { walk: 40, hpMax: 45 }, 5);
+  assert.equal(changed.speed, 40);
+  assert.equal(changed['ddb/walk'], 35);
+  assert.equal(changed['ddb/overrides/walk'], 40);
+  assert.equal(changed['ddb/overrides/hpMax'], 45);
+  assert.equal('ddb/overrides/hpMax' in newCharacterSheetUpdates(s, '1', { walk: 35, hpMax: NaN }, 5), false); // box left empty
 });

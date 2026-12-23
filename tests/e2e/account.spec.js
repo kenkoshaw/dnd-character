@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, dbRead, signedUpNames, PASSWORD } from './helpers.js';
+import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, dbRead, charactersOf, signedUpNames, PASSWORD } from './helpers.js';
 
 test('account: rename, then delete with everything in it', async ({ browser }) => {
   const { dm, player, errors } = await openTwo(browser);
@@ -50,7 +50,8 @@ test('account: rename, then delete with everything in it', async ({ browser }) =
   expect(await dbRead(`users/${dmUid}`)).toBeNull();
   expect(await dbRead(`campaigns/${cid}`)).toBeNull();
   const chars = Object.values(await dbRead('characters') || {});
-  expect(chars.map(c => c.name)).toEqual(['Thorn']); // only the player's character is left
+  expect(chars.filter(c => c.owner === dmUid)).toEqual([]);
+  expect((await charactersOf(player)).map(c => c.name)).toEqual(['Thorn']); // the player's character is left
   const names = await signedUpNames();
   expect(names).toContain('Pat Player');
   expect(names).not.toContain('Dana the Great');

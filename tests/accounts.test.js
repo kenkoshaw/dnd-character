@@ -4,7 +4,7 @@ import {
   mergeCharacters, createMemberWatcher, isDangling, newCharacterDoc, joinUpdate, leaveUpdate,
   deleteCharacterUpdate, claimCharacterUpdate, claimCampaignUpdate, createCampaignUpdate,
   deleteCampaignUpdate, roleChoices, joinOptions, unownedIds, parseInvite, authMessage, placeholderImage,
-  renameUpdate, cleanDisplayName,
+  renameUpdate, cleanDisplayName, directRole,
 } from '../js/accounts.js';
 
 test('mergeCharacters: board record plus character doc, one object per character', () => {
@@ -202,4 +202,23 @@ test('renameUpdate: my profile, and the owner name on each campaign I run', () =
     'campaigns/c1/meta/ownerName': 'Dana',
     'campaigns/c2/meta/ownerName': 'Dana',
   });
+});
+
+test('directRole: players are their own character, only the owner is asked', () => {
+  const none = { isOwner: false, roles: [], hidden: [], options: [], unowned: [], remembered: null, mayJoin: true };
+  const dm = { kind: 'dm' }, a = { kind: 'char', charId: 'a' }, b = { kind: 'char', charId: 'b' };
+  const free = id => ({ id, free: true });
+  assert.deepEqual(directRole({ ...none, roles: [a] }), { enter: a });
+  assert.deepEqual(directRole({ ...none, roles: [a], options: [free('z')], unowned: ['old'] }), { enter: a });
+  assert.equal(directRole({ ...none, roles: [a, b] }), null);
+  assert.deepEqual(directRole({ ...none, roles: [a, b], remembered: 'b' }), { enter: b });
+  assert.deepEqual(directRole({ ...none, options: [free('z'), { id: 'y', free: false }] }), { join: 'z' });
+  assert.equal(directRole({ ...none, options: [free('z')], mayJoin: false }), null); // just removed by the DM
+  assert.equal(directRole({ ...none, options: [free('z'), free('y')] }), null);
+  assert.equal(directRole({ ...none, options: [free('z')], hidden: [a] }), null);
+  assert.equal(directRole({ ...none, options: [free('z')], unowned: ['old'] }), null); // may want to claim it
+  assert.equal(directRole(none), null);
+  assert.deepEqual(directRole({ ...none, isOwner: true, roles: [dm] }), { enter: dm });
+  assert.equal(directRole({ ...none, isOwner: true, roles: [dm, a], remembered: 'a' }), null);
+  assert.equal(directRole({ ...none, isOwner: true, roles: [dm], options: [free('z')] }), null);
 });

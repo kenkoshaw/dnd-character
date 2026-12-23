@@ -279,6 +279,17 @@ export function syncUpdates(prev, summary, id, now = Date.now()) {
   return updates;
 }
 
+// A character created from a sheet. What the player changed on the way
+// (typed: {walk, hpMax}) is kept as an override, so a resync can't undo it.
+export function newCharacterSheetUpdates(summary, id, typed, now = Date.now()) {
+  const overrides = {};
+  if (typed.walk !== summary.walk) overrides.walk = typed.walk;
+  if (summary.hp && typed.hpMax > 0 && typed.hpMax !== summary.hp.max) overrides.hpMax = Math.round(typed.hpMax);
+  const updates = syncUpdates({ overrides }, summary, id, now);
+  for (const [field, value] of Object.entries(overrides)) updates[`ddb/overrides/${field}`] = value;
+  return updates;
+}
+
 // A player typed into (or cleared) an override box. Empty → back to synced.
 export function overrideUpdates(ddb, field, raw) {
   const text = String(raw ?? '').trim();

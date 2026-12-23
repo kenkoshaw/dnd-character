@@ -20,11 +20,15 @@ with HP tracking, live token movement with distance rulers.
   **Account** (top right) changes your display name, or deletes your account
   with your characters and the campaigns you run, after you enter your password.
 - Creating a campaign makes you its Dungeon Master and walks you through setup:
-  upload a map, calibrate its grid, paint fog of war, then share the invite
+  upload a map (drag across the picture to crop it), calibrate its grid, paint fog of war, then share the invite
   link it shows at the end.
-- Players open that link and join with one of their free characters (or make
-  one in the lobby first). The DM picks between Dungeon Master and their own
-  characters there; ⌂ in the rail goes back to the lobby. In ⚙ Settings the DM
+- **New character** asks whether to sync from a D&D Beyond sheet. Say yes and
+  the name, picture, walk speed and HP are filled in for you to check and
+  change; skip and you fill them in yourself.
+- Players open that link and go straight onto the board as their own character.
+  They are asked only when several of their characters could be meant (or they
+  have none yet). Only the campaign's owner is offered Dungeon Master, or one
+  of their own characters; ⌂ in the rail goes back to the lobby. In ⚙ Settings the DM
   can hide a character or remove it from the campaign (it stays with its player).
 - DM: upload map → place two points on grid intersections (pan/zoom freely,
   a third click adjusts) → OK → fine-tune → set start tile. New maps start

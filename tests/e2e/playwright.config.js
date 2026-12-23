@@ -11,7 +11,8 @@ export default defineConfig({
   testDir: '.',
   testMatch: '*.spec.js',
   timeout: 60_000,
-  workers: 1, // one emulator database: tests must not overlap
+  fullyParallel: true, // one emulator database, but every test makes its own accounts and campaigns
+  workers: 4,
   reporter: 'list',
   use: {
     baseURL: `http://localhost:${port}`,

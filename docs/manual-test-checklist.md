@@ -10,18 +10,23 @@
       deletes nothing; the right one deletes your characters, your campaigns and your profile, returns
       to the sign-in screen, and the old email and password no longer sign in; another player's
       character that was in one of those campaigns shows as Free in their lobby
-- [ ] New character: name + picture + speed; name + D&D Beyond link only (name and
-      portrait come from D&D Beyond); name only → letter placeholder picture
+- [ ] New character: "Sync from your D&D Beyond sheet?" → Yes fills in name, picture, speed and HP,
+      all editable, and a changed speed or HP survives Resync; Skip → blank form; name only →
+      letter placeholder picture; nothing is stored until Create
 - [ ] Edit (name, speed, picture, D&D Beyond link/resync/unlink) and Delete (confirm) in the lobby
 - [ ] Create campaign in the lobby → opens it and runs the guided setup (owner only)
 - [ ] New campaign runs guided setup: upload → crop → calibrate → fog → share link (copy works)
 - [ ] Reload after the crop, before finishing setup → step 1 offers "Continue with the already-uploaded map", which opens grid calibration; a brand-new campaign shows no such button
 - [ ] Invite link opened while signed out → sign in → lands in that campaign
 - [ ] Join by pasting the link or the bare code in the lobby
-- [ ] Join dialog: free characters join (token spawns on the start tile); a character in
+- [ ] Opening a campaign: a player with one character goes straight onto the board; the owner is
+      asked (Dungeon Master or their own character); nobody is ever offered someone else's character
+- [ ] Crop a room: drag across the picture draws the box (outside goes dark), edges and corners
+      resize it, dragging inside moves it, "Use the whole picture" resets; only the box is saved
+- [ ] Join dialog (several free characters): free characters join (token spawns on the start tile); a character in
       another campaign is greyed with "In <name>: leave it first"
 - [ ] Lobby shows "In <campaign>" with Open and Leave; Leave frees it; it can join another
-- [ ] Only the owner sees "Dungeon Master" in the role picker; ⏏ shows for the owner, or a player with two characters here
+- [ ] Only the owner sees "Dungeon Master" in the role picker; ⏏ opens it for everyone
 - [ ] DM ⚙ roster: Remove from campaign → player back to the Join dialog, character still in
       their lobby as Free; hide/unhide and ↻ still work
 - [ ] DM edits to a member (↻ resync) land; a second player can't move someone else's token
