@@ -80,7 +80,10 @@ with HP tracking, live token movement with distance rulers.
   on D&D Beyond, then press **Resync**. The DM can resync anyone with ↻ in
   ⚙ Settings. Needs the one-off proxy setup in `docs/ddb-proxy-setup.md`.
 - Attacks: open your board (or, as the DM, a monster's), click an attack, aim
-  with the mouse and click to fire. Attacks are added per NPC in
+  with the mouse and click to fire. Each attack synced from
+  D&D Beyond shows its damage dice (such as 1d8) so you can compare them;
+  bonuses are not included (press **Resync** once for a character linked before
+  this existed). Attacks are added per NPC in
   👾 NPCs (click one in the list to edit it). The
   line is solid to normal range and dashed to long range, counting 5 ft per
   square including diagonals. A weapon's "20/60" means 20 ft normally and up to

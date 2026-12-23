@@ -149,7 +149,21 @@
      },
      {
       "definition": {
-       "id": 227
+       "id": 227,
+       "name": "Martial Arts"
+      },
+      "levelScale": {
+       "id": 2,
+       "level": 5,
+       "description": "d6",
+       "dice": {
+        "diceCount": 1,
+        "diceValue": 6,
+        "diceMultiplier": null,
+        "fixedValue": null,
+        "diceString": "1d6"
+       },
+       "fixedValue": null
       }
      },
      {
@@ -528,7 +542,15 @@
        "name": "Nick"
       }
      ],
-     "grantedModifiers": []
+     "grantedModifiers": [],
+     "damage": {
+      "diceCount": 1,
+      "diceValue": 4,
+      "diceMultiplier": null,
+      "fixedValue": null,
+      "diceString": "1d4"
+     },
+     "isMonkWeapon": true
     }
    },
    {
@@ -557,7 +579,15 @@
        "name": "Vex"
       }
      ],
-     "grantedModifiers": []
+     "grantedModifiers": [],
+     "damage": {
+      "diceCount": 1,
+      "diceValue": 4,
+      "diceMultiplier": null,
+      "fixedValue": null,
+      "diceString": "1d4"
+     },
+     "isMonkWeapon": false
     }
    },
    {
@@ -624,7 +654,9 @@
      },
      "activation": {
       "activationType": 3
-     }
+     },
+     "dice": null,
+     "isMartialArts": true
     },
     {
      "id": "12886678",
@@ -640,7 +672,9 @@
      },
      "activation": {
       "activationType": 3
-     }
+     },
+     "dice": null,
+     "isMartialArts": true
     },
     {
      "id": "1024",
@@ -656,7 +690,9 @@
      },
      "activation": {
       "activationType": 8
-     }
+     },
+     "dice": null,
+     "isMartialArts": false
     },
     {
      "id": "74185",
@@ -672,7 +708,9 @@
      },
      "activation": {
       "activationType": 3
-     }
+     },
+     "dice": null,
+     "isMartialArts": true
     },
     {
      "id": "74188",
@@ -688,7 +726,9 @@
      },
      "activation": {
       "activationType": 3
-     }
+     },
+     "dice": null,
+     "isMartialArts": false
     },
     {
      "id": "74189",
@@ -704,7 +744,9 @@
      },
      "activation": {
       "activationType": 3
-     }
+     },
+     "dice": null,
+     "isMartialArts": false
     },
     {
      "id": "53365",
@@ -720,7 +762,15 @@
      },
      "activation": {
       "activationType": 4
-     }
+     },
+     "dice": {
+      "diceCount": 1,
+      "diceValue": 10,
+      "diceMultiplier": null,
+      "fixedValue": 5,
+      "diceString": "1d10 + 5"
+     },
+     "isMartialArts": true
     },
     {
      "id": "53609",
@@ -736,7 +786,9 @@
      },
      "activation": {
       "activationType": 4
-     }
+     },
+     "dice": null,
+     "isMartialArts": true
     },
     {
      "id": "53366",
@@ -752,7 +804,9 @@
      },
      "activation": {
       "activationType": 4
-     }
+     },
+     "dice": null,
+     "isMartialArts": false
     },
     {
      "id": "53367",
@@ -768,7 +822,9 @@
      },
      "activation": {
       "activationType": 8
-     }
+     },
+     "dice": null,
+     "isMartialArts": false
     },
     {
      "id": "53375",
@@ -784,7 +840,9 @@
      },
      "activation": {
       "activationType": 8
-     }
+     },
+     "dice": null,
+     "isMartialArts": false
     },
     {
      "id": "2437974",
@@ -800,7 +858,9 @@
      },
      "activation": {
       "activationType": 8
-     }
+     },
+     "dice": null,
+     "isMartialArts": false
     },
     {
      "id": "2438001",
@@ -816,7 +876,9 @@
      },
      "activation": {
       "activationType": 1
-     }
+     },
+     "dice": null,
+     "isMartialArts": false
     },
     {
      "id": "2438003",
@@ -832,7 +894,9 @@
      },
      "activation": {
       "activationType": 8
-     }
+     },
+     "dice": null,
+     "isMartialArts": false
     }
    ],
    "background": [],

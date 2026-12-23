@@ -57,6 +57,24 @@ test('new character: sync fills the form in, changes stick; skip starts blank', 
   expect(plain.ddb).toBeUndefined();
 });
 
+test('a synced character\'s board shows each attack\'s dice', async ({ browser }) => {
+  const { dm, player, errors } = await openTwo(browser);
+  await answerSheets(player);
+  await signUp(dm, 'Dana DM');
+  await signUp(player, 'Pat Player');
+  await player.locator('#lbNew').click();
+  await player.locator('#ncDdb').fill('103738151');
+  await player.locator('#ncSync').click();
+  await player.locator('#ncCreate').click();
+  await expect(player.locator('#lbChars .lobby-item')).toHaveCount(1);
+  await joinCampaign(player, await createCampaign(dm, 'Dice'), 'Seth');
+  await player.keyboard.press('c');
+  const attack = name => player.locator('.card-attack', { hasText: name });
+  await expect(attack('Claws of Fury')).toHaveText('Claws of Fury · 1d6 · 5 ft');
+  await expect(attack('Acupuncture Needle')).toHaveText('Acupuncture Needle · 1d4 · 20 ft, up to 60 ft with disadvantage');
+  expect(errors).toEqual([]);
+});
+
 test('map crop: dragging on the picture draws the room, and only that part is saved', async ({ page }) => {
   await signUp(page, 'Dana DM');
   await page.locator('#lbCampName').fill('Crop');

@@ -104,14 +104,50 @@ export function jump(strength) {
 
 const hasDamage = definition => (definition.modifiers || []).some(m => m.type === 'damage');
 
-// §6. Returns [{ key, name, range, long, act, save, push? }] in sheet order.
+// "1d8" from one of the sheet's dice, without any bonus; '' when it has none.
+const diceText = d => (d?.diceCount && d?.diceValue ? `${d.diceCount}d${d.diceValue}` : '');
+const averageRoll = text => { const [count, sides] = text.split('d').map(Number); return count * (sides + 1) / 2 || 0; };
+const bigger = (a, b) => (averageRoll(b) > averageRoll(a) ? b : a);
+
+// The Martial Arts die a monk may use instead of a smaller one; '' for anyone
+// else, and in armour or with a shield.
+function martialArtsDice(c) {
+  if (c.inventory.some(i => i.equipped && i.definition.armorTypeId)) return '';
+  const feature = (c.classes || []).flatMap(k => k.classFeatures || []).find(f => f.definition?.name === 'Martial Arts');
+  return diceText(feature?.levelScale?.dice);
+}
+
+// "1d6", or "1d6 (1d8 two-handed)" for a versatile weapon.
+function weaponDice(d, martial) {
+  const best = dice => (d.isMonkWeapon && dice ? bigger(dice, martial) : dice);
+  const one = best(diceText(d.damage));
+  const ignored = (d.grantedModifiers || []).some(m => m.type === 'ignore-weapon-property' && m.subType === 'versatile');
+  const versatile = !ignored && (d.properties || []).find(p => p.name === 'Versatile')?.notes;
+  const two = /^\d+d\d+$/.test(versatile || '') ? best(versatile) : '';
+  return one && two && two !== one ? `${one} (${two} two-handed)` : one;
+}
+
+// A cantrip's dice at the character's level; any other spell's at its own
+// level. Equal dice are a choice of damage type, so they count once.
+function spellDice(d, level) {
+  const dice = (d.modifiers || []).filter(m => m.type === 'damage').map(m => {
+    const steps = d.level === 0 ? m.atHigherLevels?.higherLevelDefinitions || [] : [];
+    return steps.filter(s => s.level <= level).map(s => diceText(s.dice)).reduce(bigger, diceText(m.die));
+  });
+  return [...new Set(dice.filter(Boolean))].join(' + ');
+}
+
+// §6. Returns [{ key, name, range, long, act, save, push?, dice? }] in sheet order.
 // push: feet it pushes the target away; left out when it doesn't.
+// dice: the damage dice as text, without bonuses; left out when the sheet has none.
 export function attacks(c) {
   const renames = new Map((c.characterValues || []).filter(v => v.typeId === 8).map(v => [String(v.valueId), v.value]));
   const nameOf = (id, fallback) => renames.get(String(id)) || fallback;
   const list = [];
-  const add = (key, name, range, long, act, save = false, push = 0) =>
-    list.push({ key, name, range, long: long || null, act, save, ...(push ? { push } : {}) });
+  const add = (key, name, range, long, act, { dice, save = false, push = 0 } = {}) =>
+    list.push({ key, name, range, long: long || null, act, save, ...(push ? { push } : {}), ...(dice ? { dice } : {}) });
+  const martial = martialArtsDice(c);
+  const level = sum((c.classes || []).map(k => num(k.level)));
   const repelling = (c.options?.class || []).some(o => o.definition?.name === 'Repelling Blast');
 
   for (const item of c.inventory) {
@@ -121,15 +157,15 @@ export function attacks(c) {
     const reach = (d.properties || []).some(p => p.name === 'Reach') && range === 5 ? 5 : 0;
     const long = d.longRange && d.longRange !== d.range ? d.longRange + reach : null;
     const push = (d.properties || []).some(p => p.name === 'Push') ? 10 : 0; // the weapon mastery
-    add(`w-${item.id}`, nameOf(item.id, d.name), range + reach, long, 'A', false, push);
+    add(`w-${item.id}`, nameOf(item.id, d.name), range + reach, long, 'A', { dice: weaponDice(d, martial), push });
   }
-  add('u-1', nameOf(1, 'Unarmed Strike'), 5, null, 'A');
+  add('u-1', nameOf(1, 'Unarmed Strike'), 5, null, 'A', { dice: martial });
   for (const actions of Object.values(c.actions || {})) {
     for (const a of actions || []) {
       const push = pushFeet(a.description) || pushFeet(a.snippet);
       if (a.attackTypeRange !== 1 && a.attackTypeRange !== 2 && !push) continue;
       const long = a.range?.longRange && a.range.longRange !== a.range.range ? a.range.longRange : null;
-      add(`a-${a.id}`, nameOf(a.id, a.name), a.range?.range || 5, long, ACTIVATION[a.activation?.activationType] || 'S', false, push);
+      add(`a-${a.id}`, nameOf(a.id, a.name), a.range?.range || 5, long, ACTIVATION[a.activation?.activationType] || 'S', { dice: diceText(a.dice) || (a.isMartialArts ? martial : ''), push });
     }
   }
   const spells = [
@@ -146,7 +182,7 @@ export function attacks(c) {
     const range = r.origin === 'Ranged' ? r.rangeValue : r.origin === 'Touch' ? 5 : r.origin === 'Self' ? r.rangeValue : null;
     if (!range) continue;
     const activation = s.activation?.activationType ?? d.activation?.activationType;
-    add(`s-${d.id}`, nameOf(d.id, d.name), range, null, ACTIVATION[activation] || 'S', save, push);
+    add(`s-${d.id}`, nameOf(d.id, d.name), range, null, ACTIVATION[activation] || 'S', { dice: spellDice(d, level), save, push });
   }
   return list;
 }
@@ -260,10 +296,10 @@ const ACT_LABEL = { A: 'action', BA: 'bonus action', R: 'reaction', S: 'special'
 // first number is the normal range, not a minimum.
 export const rangeText = a => `${a.range} ft${a.long ? `, up to ${a.long} ft with disadvantage` : ''}`;
 
-// "Fire Bolt · 120 ft · action" (caller escapes it). withAct false
+// "Fire Bolt · 1d10 · 120 ft · action" (caller escapes it). withAct false
 // leaves out "· action" where a heading already says it.
 export function attackText(a, withAct = true) {
-  return `${a.name} · ${rangeText(a)}${withAct ? ` · ${ACT_LABEL[a.act] || ''}` : ''}${a.save ? ' · save' : ''}${a.push ? ` · push ${a.push} ft` : ''}`;
+  return `${a.name}${a.dice ? ` · ${a.dice}` : ''} · ${rangeText(a)}${withAct ? ` · ${ACT_LABEL[a.act] || ''}` : ''}${a.save ? ' · save' : ''}${a.push ? ` · push ${a.push} ft` : ''}`;
 }
 
 export function ago(then, now = Date.now()) {
