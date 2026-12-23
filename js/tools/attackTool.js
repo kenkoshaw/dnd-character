@@ -109,7 +109,7 @@ export function createAttackTool(rail) {
     if (hit) set(ring, { cx: hit.x, cy: hit.y, r: hit.r + 5 / z, 'stroke-width': 3 / z });
     else ring.style.display = 'none';
     set(label, { x: r.end.x + 14 / z, y: r.end.y - 14 / z, 'font-size': 18 / z, 'stroke-width': 3 / z });
-    label.textContent = `${aim.attack.name} · ${r.ft} ft${r.longRange ? ' · long range' : ''}${hit && aim.attack.push ? ` · push ${aim.attack.push} ft` : ''}`;
+    label.textContent = `${aim.attack.name} · ${r.ft} ft${r.longRange ? ' · long range: disadvantage' : ''}${hit && aim.attack.push ? ` · push ${aim.attack.push} ft` : ''}`;
   }
 
   // Mouse: a press fires (left button) or is swallowed: no pan, no token drag.

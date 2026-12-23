@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, clickMap, dragMap, testMapPng, MAP, dbRead, dbPut } from './helpers.js';
+import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, clickMap, mapPoint, dragMap, testMapPng, MAP, dbRead, dbPut } from './helpers.js';
 
 const centre = (col, row) => ({ x: (col + 0.5) * MAP.cell, y: (row + 0.5) * MAP.cell });
 const click = (page, col, row) => clickMap(page, centre(col, row).x, centre(col, row).y);
@@ -234,5 +234,34 @@ test('the monster library: a row per kind, click one to edit and save it, add an
     .toMatchObject({ label: 'Orc chief', defaultMaxHp: 30, ac: 16 });
   await page.locator('[data-place]').click();
   await expect(page.locator('.monster')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('a 20/60 attack: 20 ft is not a minimum, and past it the label says disadvantage', async ({ browser }) => {
+  const { dm, player, errors, cid } = await table(browser, 'Ranges', { near: [9, 6], far: [16, 6] }); // Thorn is at 8,6
+  await dbPut(`campaigns/${cid}/monsterLibrary/gob/attacks/k2`, { name: 'Dagger', range: 20, long: 60, effect: 'arrow' });
+  const dagger = dm.locator('.card-attack', { hasText: 'Dagger' });
+  const label = dm.locator('#aim text'), ring = dm.locator('#aim circle');
+  const pointAt = async (col, row) => { const p = await mapPoint(dm, centre(col, row).x, centre(col, row).y); await dm.mouse.move(p.x, p.y); };
+
+  // 8 squares away: long range; 3 squares: normal range
+  await click(dm, 16, 6);
+  await expect(dagger).toHaveText('Dagger · 20 ft, up to 60 ft with disadvantage');
+  await dagger.click();
+  await pointAt(13, 6);
+  await expect(label).toHaveText('Dagger · 15 ft');
+  await pointAt(16, 12);
+  await expect(label).toHaveText('Dagger · 30 ft · long range: disadvantage');
+  await dm.keyboard.press('Escape');
+
+  // right beside the target: it aims and fires
+  await click(dm, 9, 6);
+  await dagger.click();
+  await pointAt(8, 6);
+  await expect(label).toHaveText('Dagger · 5 ft');
+  await expect(ring).toBeVisible();
+  await click(dm, 8, 6);
+  await expect(dm.locator('#aim')).toHaveCount(0);
+  await expect(player.locator('.token.hit')).toHaveCount(1);
   expect(errors).toEqual([]);
 });

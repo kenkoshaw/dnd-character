@@ -80,7 +80,10 @@ with HP tracking, live token movement with distance rulers.
   with the mouse and click to fire. Attacks are added per NPC in
   👾 NPCs (click one in the list to edit it). The
   line is solid to normal range and dashed to long range, counting 5 ft per
-  square including diagonals; walls, fog (for players) and the first target
+  square including diagonals. A weapon's "20/60" means 20 ft normally and up to
+  60 ft with disadvantage; 20 is not a minimum, so closer targets are fine
+  (D&D also gives disadvantage on a ranged attack with an enemy within 5 ft,
+  which the board doesn't point out). Walls, fog (for players) and the first target
   stop it. Esc or right-click cancels. Everyone looking at that room sees the
   effect and hears it, and the target shakes red. No attack changes HP. Pick
   each attack's effect in the 🧝 panel; 🔊/🔇 mutes sound for yourself.

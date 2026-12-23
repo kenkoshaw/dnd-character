@@ -6,6 +6,7 @@ import { killMonster } from '../monsterOps.js';
 import { esc } from '../ui/esc.js';
 import { EFFECTS } from '../fx/effects.js';
 import { cleanMonsterAttack, monsterAttackList, newAttackKey } from '../attack.js';
+import { rangeText } from '../ddb.js';
 
 const effectOptions = selected => EFFECTS.map(e => `<option value="${e.id}"${e.id === selected ? ' selected' : ''}>${esc(e.label)}</option>`).join('');
 
@@ -127,10 +128,10 @@ export function createMonsterTool(rail, getLib) {
       const box = p.querySelector('#monAttacks');
       const drawAttacks = () => {
         box.innerHTML = `<ul class="card-attacks">${monsterAttackList(library()[libId]).map(a =>
-          `<li>${esc(a.name)} · ${a.long ? `${a.range}/${a.long}` : a.range} ft${a.push ? ` · push ${a.push} ft` : ''} · ${esc(EFFECTS.find(e => e.id === a.effect)?.label || '')} <button data-rm="${esc(a.key)}" title="Remove">✕</button></li>`).join('')
+          `<li>${esc(a.name)} · ${rangeText(a)}${a.push ? ` · push ${a.push} ft` : ''} · ${esc(EFFECTS.find(e => e.id === a.effect)?.label || '')} <button data-rm="${esc(a.key)}" title="Remove">✕</button></li>`).join('')
           || '<li class="help">No attacks yet.</li>'}</ul>
         <input id="atkName" placeholder="Attack name" maxlength="40">
-        <input id="atkRange" type="number" min="5" step="5" placeholder="Range (ft)">
+        <input id="atkRange" type="number" min="5" step="5" placeholder="Normal range (ft)">
         <input id="atkLong" type="number" min="5" step="5" placeholder="Long range (ft, optional)">
         <input id="atkPush" type="number" min="0" step="5" placeholder="Pushes the target (ft, optional)">
         <select id="atkFx">${effectOptions('')}</select>
