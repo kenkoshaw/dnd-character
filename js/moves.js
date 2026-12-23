@@ -9,9 +9,9 @@ const history = createUndoStack(20);
 
 export const resetMoves = () => history.clear();
 
-// entry: {kind:'char', id, label, before:{room, x, y}} | {kind:'monster', mapId, id, label, before:{x, y}}
+// entry: {kind:'char', id, label, before:{room, x, y}} | {kind:'monster', mapId, id, label, before:{x, y}, cost, turn}
 //   | {kind:'restore', path, value, needs, label}   puts `value` back at `path`
-//     (fog, walls), if what it belongs to (path `needs`) is still there
+//     (fog, walls, a monster or its health), if what it belongs to (path `needs`) is still there
 export const recordMove = entry => history.push(entry);
 
 // Put a character into `room` at (x, y), remembering where it was.
@@ -46,7 +46,10 @@ export async function undoLastMove() {
     : Boolean(await store.readOnce(path));
   if (!ok) { toast(`Can't undo: ${entry.label} or its room is gone or locked.`); return; }
   await store.patch(path, value);
-  if (entry.cost && !battle.free) await spendMove(-entry.cost);
+  // A monster's move gives its feet back only while that turn is still on.
+  if (entry.kind === 'monster') {
+    if (entry.cost && entry.turn === ctx.battle?.turn?.n) await spendMove(-entry.cost, entry.id);
+  } else if (entry.cost && !battle.free) await spendMove(-entry.cost);
   toast(`Undid move of ${entry.label}.`);
 }
 

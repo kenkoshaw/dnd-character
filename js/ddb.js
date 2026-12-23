@@ -1,6 +1,7 @@
 // Turns D&D Beyond character JSON into the few numbers the board uses.
 // Every rule, and the evidence for it, is in docs/ddb-calculations.md.
 // Pure: no DOM, no Firebase, so node --test covers it.
+import { cleanPush, pushFeet } from './knockback.js';
 
 const ABILITIES = ['strength', 'dexterity', 'constitution', 'intelligence', 'wisdom', 'charisma']; // DDB stat ids 1–6
 const ACTIVATION = { 1: 'A', 3: 'BA', 4: 'R' }; // anything else is 'S' (special)
@@ -103,12 +104,15 @@ export function jump(strength) {
 
 const hasDamage = definition => (definition.modifiers || []).some(m => m.type === 'damage');
 
-// §6. Returns [{ key, name, range, long, act, save }] in sheet order.
+// §6. Returns [{ key, name, range, long, act, save, push? }] in sheet order.
+// push: feet it pushes the target away; left out when it doesn't.
 export function attacks(c) {
   const renames = new Map((c.characterValues || []).filter(v => v.typeId === 8).map(v => [String(v.valueId), v.value]));
   const nameOf = (id, fallback) => renames.get(String(id)) || fallback;
   const list = [];
-  const add = (key, name, range, long, act, save = false) => list.push({ key, name, range, long: long || null, act, save });
+  const add = (key, name, range, long, act, save = false, push = 0) =>
+    list.push({ key, name, range, long: long || null, act, save, ...(push ? { push } : {}) });
+  const repelling = (c.options?.class || []).some(o => o.definition?.name === 'Repelling Blast');
 
   for (const item of c.inventory) {
     const d = item.definition;
@@ -116,14 +120,16 @@ export function attacks(c) {
     const range = d.range || 5;
     const reach = (d.properties || []).some(p => p.name === 'Reach') && range === 5 ? 5 : 0;
     const long = d.longRange && d.longRange !== d.range ? d.longRange + reach : null;
-    add(`w-${item.id}`, nameOf(item.id, d.name), range + reach, long, 'A');
+    const push = (d.properties || []).some(p => p.name === 'Push') ? 10 : 0; // the weapon mastery
+    add(`w-${item.id}`, nameOf(item.id, d.name), range + reach, long, 'A', false, push);
   }
   add('u-1', nameOf(1, 'Unarmed Strike'), 5, null, 'A');
   for (const actions of Object.values(c.actions || {})) {
     for (const a of actions || []) {
-      if (a.attackTypeRange !== 1 && a.attackTypeRange !== 2) continue;
+      const push = pushFeet(a.description) || pushFeet(a.snippet);
+      if (a.attackTypeRange !== 1 && a.attackTypeRange !== 2 && !push) continue;
       const long = a.range?.longRange && a.range.longRange !== a.range.range ? a.range.longRange : null;
-      add(`a-${a.id}`, nameOf(a.id, a.name), a.range?.range || 5, long, ACTIVATION[a.activation?.activationType] || 'S');
+      add(`a-${a.id}`, nameOf(a.id, a.name), a.range?.range || 5, long, ACTIVATION[a.activation?.activationType] || 'S', false, push);
     }
   }
   const spells = [
@@ -133,13 +139,14 @@ export function attacks(c) {
   for (const { s, fromClass } of spells) {
     const d = s.definition;
     const save = !d.requiresAttackRoll && d.requiresSavingThrow && hasDamage(d);
-    if (!d.requiresAttackRoll && !save) continue;
+    const push = pushFeet(d.description) || (repelling && d.name === 'Eldritch Blast' ? 10 : 0);
+    if (!d.requiresAttackRoll && !save && !push) continue;
     if (fromClass && !(d.level === 0 || s.prepared || s.alwaysPrepared)) continue;
     const r = d.range || {};
     const range = r.origin === 'Ranged' ? r.rangeValue : r.origin === 'Touch' ? 5 : r.origin === 'Self' ? r.rangeValue : null;
     if (!range) continue;
     const activation = s.activation?.activationType ?? d.activation?.activationType;
-    add(`s-${d.id}`, nameOf(d.id, d.name), range, null, ACTIVATION[activation] || 'S', save);
+    add(`s-${d.id}`, nameOf(d.id, d.name), range, null, ACTIVATION[activation] || 'S', save, push);
   }
   return list;
 }
@@ -176,6 +183,20 @@ export function boardAttacks(ch) {
     .filter(([key]) => !ch.ddb.hiddenAttacks?.[key])
     .sort(([, a], [, b]) => a.order - b.order)
     .map(([key, { order, ...attack }]) => ({ key, ...attack }));
+}
+
+// Anyone can shove: 5 ft, to a creature next to them.
+export const SHOVE = Object.freeze({ key: 'shove', name: 'Shove', range: 5, long: null, act: 'A', save: true, push: 5 });
+
+// Everything a character can aim at a target: its attacks, with the pushes
+// the player set themselves (attackPush/<key>, feet; 0 = none), and a shove.
+export function boardActions(ch) {
+  return [...boardAttacks(ch), SHOVE].map(a => {
+    const own = ch?.attackPush?.[a.key];
+    if (!Number.isFinite(own)) return a;
+    const { push, ...rest } = a;
+    return cleanPush(own) ? { ...rest, push: cleanPush(own) } : rest;
+  });
 }
 
 // The character's D&D Beyond portrait, or null. Only DDB's own avatar host is
@@ -238,7 +259,7 @@ const ACT_LABEL = { A: 'action', BA: 'bonus action', R: 'reaction', S: 'special'
 // "Acupuncture Needle · 20/60 ft · action" (caller escapes it). withAct false
 // leaves out "· action" where a heading already says it.
 export function attackText(a, withAct = true) {
-  return `${a.name} · ${a.long ? `${a.range}/${a.long}` : a.range} ft${withAct ? ` · ${ACT_LABEL[a.act] || ''}` : ''}${a.save ? ' · save' : ''}`;
+  return `${a.name} · ${a.long ? `${a.range}/${a.long}` : a.range} ft${withAct ? ` · ${ACT_LABEL[a.act] || ''}` : ''}${a.save ? ' · save' : ''}${a.push ? ` · push ${a.push} ft` : ''}`;
 }
 
 export function ago(then, now = Date.now()) {

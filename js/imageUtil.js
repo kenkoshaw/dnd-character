@@ -52,11 +52,3 @@ function compressMap(src) {
   }
   throw new Error('Could not compress map under 2 MB.');
 }
-
-// Token/monster: 128px WebP. (Safari lacks WebP toDataURL and silently emits
-// PNG instead — acceptable: alpha preserved, payload bounded by the 128px cap.)
-export async function processTokenImage(file) {
-  if (file.size > MAX_SOURCE_BYTES) throw new Error('Image larger than 8 MB — please resize it first.');
-  const img = await loadImage(file);
-  return encode(img, 128, 'image/webp', 0.9);
-}

@@ -47,7 +47,7 @@ button { cursor: pointer; }
   }
 }
 .token .hp-ring { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.token.linked img { position: absolute; inset: 4%; width: 92%; height: 92%; border-radius: 50%; }
+.token.linked img, .token.monster img { position: absolute; inset: 8%; width: 84%; height: 84%; border-radius: 50%; } /* inside the ring (hpRing.js) */
 #overlay { pointer-events: none; overflow: visible; z-index: 10; }
 #fx { width: 0; height: 0; pointer-events: none; z-index: 8; }
 #aim { pointer-events: none; overflow: visible; z-index: 11; }
@@ -69,8 +69,7 @@ button { cursor: pointer; }
 #walls .wall-preview { stroke: #ffc46b; stroke-width: 6; opacity: .9; }
 #walls .wall-preview.erase { stroke: #fff; stroke-dasharray: 6 8; }
 #walls .wall-dot { fill: #ffc46b; }
-.tooltip { position: fixed; background: rgba(10,10,14,.9); padding: 4px 8px; border-radius: 4px; font-size: 12px; white-space: nowrap; z-index: 20; }
-.tooltip .tip-name { background: none; border: 0; padding: 0; color: #8ab4ff; font: inherit; text-decoration: underline; cursor: pointer; }
+.tooltip { position: fixed; background: rgba(10,10,14,.9); padding: 4px 8px; border-radius: 4px; font-size: 12px; white-space: nowrap; z-index: 20; pointer-events: none; }
 .hpbar { height: 5px; background: #444; border-radius: 3px; margin-top: 3px; }
 .hpbar > div { height: 100%; background: #b04a4a; border-radius: 3px; }
 
@@ -213,3 +212,20 @@ body:has(#toolopts) .toast { bottom: 76px; }
 .modal-backdrop.ask { z-index: 120; }
 .ask-buttons { display: flex; gap: 8px; margin-top: 14px; }
 .modal .ask-buttons button { margin: 0; padding: 9px 16px; border-radius: 6px; }
+/* the board of a token (tokenBoard.js) and its token on the map */
+.token.selected { outline: 3px solid #6ab0ff; outline-offset: 2px; }
+.board .hpbar { height: 8px; margin: 0 0 8px; border-radius: 4px; }
+.board .hpbar > div { border-radius: 4px; }
+.hp-change { display: flex; gap: 6px; margin: 8px 0; }
+.popover .hp-change input { flex: 1; min-width: 0; margin: 0; }
+.popover .hp-change button { margin: 0; }
+.popover label.check { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+.popover label.check input { width: auto; margin: 0; }
+.board details { margin: 10px 0; }
+.board summary { cursor: pointer; color: #8ab4ff; font-size: 13px; }
+.popover button.danger { background: #a83a3a; color: #fff; }
+.fx-row { display: grid; grid-template-columns: 1fr 64px; gap: 6px; }
+/* a monster dying (fx/effects.js) */
+.dying { position: absolute; }
+.dying img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.dying span { position: absolute; inset: 0; display: grid; place-items: center; line-height: 1; }

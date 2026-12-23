@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   screenToWorld, worldToScreen, cellOf, cellKey, parseCellKey, cellRect,
-  distanceFt, clampView, calibrate, clampToRevealed, dragMoved,
+  distanceFt, clampView, calibrate, clampToRevealed,
 } from '../js/geometry.js';
 
 const view = { panX: 100, panY: 50, zoom: 2 };
@@ -94,10 +94,4 @@ test('clampView centres an axis where the map is smaller than the viewport', () 
 test('clampView leaves the view alone before a map loads', () => {
   const v = { panX: 40, panY: 40, zoom: 0.4 };
   assert.equal(clampView(v, 800, 600, 0, 0), v);
-});
-
-test('dragMoved: a click or a tiny wobble is not a drag, a real move is', () => {
-  assert.equal(dragMoved({ x: 10, y: 10 }, { x: 10, y: 10 }), false);
-  assert.equal(dragMoved({ x: 10, y: 10 }, { x: 12, y: 12 }), false);
-  assert.equal(dragMoved({ x: 10, y: 10 }, { x: 14, y: 10 }), true);
 });

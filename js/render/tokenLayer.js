@@ -1,19 +1,22 @@
-import { cellRect, cellOf, cellKey, clampToRevealed, distanceFt, dragMoved } from '../geometry.js';
+import { cellRect, cellOf, cellKey, clampToRevealed, distanceFt } from '../geometry.js';
 import * as store from '../store.js';
 import { sessionId } from '../session.js';
 import { ctx, fallbackRoom, toast } from '../campaign.js';
 import { roomOf, moveUpdate } from '../rooms.js';
 import { recordMove } from '../moves.js';
-import { myMove, spendMove } from '../battleOps.js';
-import { charKey, monsterKey } from '../battle.js';
+import { myMove, monsterMoveNow, spendMove } from '../battleOps.js';
+import { charKey, monsterKey, walkSpeed } from '../battle.js';
 import { insideMap, clampIntoMap, segmentBlocked } from '../walls.js';
 import { esc } from '../ui/esc.js';
-import { ringSvg } from '../hpRing.js';
+import { ringSvg, enemyRingSvg } from '../hpRing.js';
 import { effective, tokenImage, hpText } from '../ddb.js';
-import { showCharacterCard } from '../ui/characterCard.js';
 import { resumeHit } from '../fx/effects.js';
 
 const THROTTLE_MS = 100;
+const CLICK_SLOP_PX = 5;     // a press that moves further than this is a drag
+const HOLD_MS = 500;         // on a touch screen a longer press is a ping (pingTool.js)
+const SLIDE_MS = 320;        // a pushed token gliding to its new square
+const SLIDE_WAIT_MS = 4000;  // how long after the hit its move may arrive
 
 export function createTokenLayer(worldEl) {
   const monstersEl = document.createElement('div');
@@ -27,24 +30,63 @@ export function createTokenLayer(worldEl) {
   tooltip.className = 'tooltip';
   tooltip.style.display = 'none';
   document.body.appendChild(tooltip);
-  // The tooltip sits beside its token and stays open while the pointer is on
-  // either, so a character's name in it can be clicked.
   let tipOwner = null;
   let hideTimer = null;
   let pointer = { x: -1, y: -1 };
   addEventListener('pointermove', e => { pointer = { x: e.clientX, y: e.clientY }; }, { passive: true });
-  tooltip.addEventListener('mouseenter', () => clearTimeout(hideTimer));
-  tooltip.addEventListener('mouseleave', hideTipSoon);
-  tooltip.addEventListener('click', e => {
-    const id = e.target.closest('[data-card]')?.dataset.card;
-    if (!id) return;
-    hideTip();
-    showCharacterCard(ctx.rail, id);
-  });
   // Panning, zooming and dragging move tokens away from a tooltip.
   const viewport = document.querySelector('#viewport') || document;
   viewport.addEventListener('pointerdown', () => hideTip());
   viewport.addEventListener('wheel', () => hideTip(), { passive: true });
+
+  // A plain click on a token opens its board (tokenBoard.js); moving first is
+  // a drag. Judged here, from press to release, because a press can also pan
+  // the map or be replaced by a redraw. Not while a tool or an aim has the map.
+  let press = null;
+  viewport.addEventListener('pointerdown', e => {
+    press = null;
+    const el = e.target.closest?.('.token');
+    if (!el || e.button !== 0 || e.ctrlKey || e.metaKey || viewport.classList.contains('aiming')
+      || !ctx.role || ctx.rail?.getTool() || ctx.rail?.hasExclusive()) return;
+    press = { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now(), who: whoIs(el) };
+  }, true);
+  viewport.addEventListener('pointerup', e => {
+    const p = press;
+    press = null;
+    if (!p || p.id !== e.pointerId || Math.hypot(e.clientX - p.x, e.clientY - p.y) > CLICK_SLOP_PX) return;
+    if (e.pointerType === 'touch' && performance.now() - p.at > HOLD_MS) return;
+    ctx.openBoard?.(p.who);
+  }, true);
+  const whoIs = el => (el.dataset.charId ? { kind: 'char', id: el.dataset.charId } : { kind: 'monster', id: el.dataset.monsterId });
+  const elementOf = who => worldEl.querySelector(`[data-${who.kind === 'char' ? 'char' : 'monster'}-id="${CSS.escape(who.id)}"]`);
+
+  // The token whose board is open.
+  let selected = null;
+  function select(who) {
+    if (selected) elementOf(selected)?.classList.remove('selected');
+    selected = who;
+    if (who) elementOf(who)?.classList.add('selected');
+  }
+
+  // A pushed token glides to its new square: expectSlide when the hit lands,
+  // then the next change of its position starts the slide, which carries on
+  // when a redraw replaces the element.
+  const lastAt = new Map(); // key → {mapId, x, y}
+  const slides = new Map(); // key → {until} waiting, or {dx, dy, from} running
+  const expectSlide = (kind, id) => slides.set(`${kind}:${id}`, { until: performance.now() + SLIDE_WAIT_MS });
+  function placed(el, key, x, y) {
+    const before = lastAt.get(key), now = performance.now();
+    lastAt.set(key, { mapId: ctx.viewMapId, x, y });
+    let s = slides.get(key);
+    if (!s) return;
+    if (s.until && before?.mapId === ctx.viewMapId && (before.x !== x || before.y !== y)) {
+      if (now < s.until) slides.set(key, s = { dx: before.x - x, dy: before.y - y, from: now });
+    }
+    if (s.until ? now > s.until : now - s.from > SLIDE_MS) { slides.delete(key); return; }
+    if (s.until) return;
+    el.animate([{ translate: `${s.dx}px ${s.dy}px` }, { translate: '0px 0px' }], { duration: SLIDE_MS, easing: 'ease-out' })
+      .currentTime = now - s.from;
+  }
 
   // While I drag a token, my own throttled writes echo back through the
   // characters subscription; a naive full re-render would destroy the element
@@ -71,15 +113,16 @@ export function createTokenLayer(worldEl) {
       const eff = linked ? effective(ch.ddb) : null;
       el.className = linked ? 'token linked' : 'token';
       if (ctx.battle?.turn?.key === charKey(id)) el.classList.add('turn');
+      if (selected?.kind === 'char' && selected.id === id) el.classList.add('selected');
       el.dataset.charId = id;
       el.style.cssText = `width:${size}px;height:${size}px;left:${pos.x - size / 2}px;top:${pos.y - size / 2}px`;
       el.innerHTML = `<img src="${esc(tokenImage(ch))}" draggable="false">${linked ? ringSvg(eff.hpCur, eff.hpMax, ch.ringColor) : ''}`;
-      // The name opens the character card (stats and attacks) for anyone.
-      el.tipHtml = () => `<button class="tip-name" data-card="${esc(id)}">${esc(ch.name)}</button>${linked ? ` · ${esc(hpText(eff))}` : ''}`;
+      el.tipHtml = () => `${esc(ch.name)}${linked ? ` · ${esc(hpText(eff))}` : ''}`;
       el.addEventListener('mouseenter', () => showTip(el));
       el.addEventListener('mouseleave', hideTipSoon);
       resumeHit(el, `char:${id}`); // a rebuild must not cut a running hit shake short
       charsEl.appendChild(el);
+      placed(el, `char:${id}`, pos.x, pos.y);
     }
     refreshTip();
   }
@@ -120,9 +163,10 @@ export function createTokenLayer(worldEl) {
       const el = document.createElement('div');
       el.className = 'token monster';
       if (ctx.battle?.turn?.key === monsterKey(m.libRef)) el.classList.add('turn');
+      if (selected?.kind === 'monster' && selected.id === id) el.classList.add('selected');
       el.dataset.monsterId = id;
       el.style.cssText = `width:${side}px;height:${side}px;left:${m.x - side / 2}px;top:${m.y - side / 2}px`;
-      el.innerHTML = `<img src="${esc(lib.imageB64)}" draggable="false">`;
+      el.innerHTML = `<img src="${esc(lib.imageB64)}" draggable="false">${enemyRingSvg(m.hpVisible ? m.hp : null)}`;
       el.tipHtml = () => {
         if (!(isDm || m.hpVisible)) return esc(lib.label);
         const pct = Math.max(0, Math.min(100, (m.hp.cur / m.hp.max) * 100));
@@ -132,6 +176,7 @@ export function createTokenLayer(worldEl) {
       el.addEventListener('mouseleave', hideTipSoon);
       resumeHit(el, `monster:${id}`);
       monstersEl.appendChild(el);
+      placed(el, `monster:${id}`, m.x, m.y);
     }
     refreshTip();
   }
@@ -145,7 +190,7 @@ export function createTokenLayer(worldEl) {
     tooltip.style.left = `${r.right + 4}px`;
     tooltip.style.top = `${r.top + r.height / 2 - tooltip.offsetHeight / 2}px`;
   }
-  function hideTipSoon() { clearTimeout(hideTimer); hideTimer = setTimeout(hideTip, 250); }
+  function hideTipSoon() { clearTimeout(hideTimer); hideTimer = setTimeout(hideTip, 80); }
   function hideTip() { clearTimeout(hideTimer); tooltip.style.display = 'none'; tipOwner = null; }
 
   // A redraw replaces the token elements, so the tooltip's token never gets
@@ -159,24 +204,24 @@ export function createTokenLayer(worldEl) {
       const r = el.getBoundingClientRect();
       return pointer.x >= r.left && pointer.x <= r.right && pointer.y >= r.top && pointer.y <= r.bottom;
     };
-    if (next && (under(next) || under(tooltip))) showTip(next);
+    if (next && under(next)) showTip(next);
     else hideTip();
   }
 
   // ---- dragging (registered as a world pointer handler) ----
+  // Players drag their own character; the DM drags monsters. The DM moves a
+  // character on purpose only: "Move <name> here" (moveHere.js).
   function dragHandler(e) {
     const el = e.target.closest('.token');
     if (!el) return false;
     const isDm = ctx.role?.kind === 'dm';
     const charId = el.dataset.charId;
-    const monsterId = el.dataset.monsterId; // Task 15 tokens
-    if (!isDm && !(charId && ctx.role?.kind === 'char' && ctx.role.charId === charId)) return false;
-    // In a battle a player moves only on their own turn, and only as far as
-    // the movement they have left (battle.js). The DM is never limited.
-    const battle = isDm ? { free: true } : myMove(charId);
-    if (battle.locked) { toast(battle.reason); return true; }
-    const feetLeft = battle.free ? null : battle.left;
-    if (feetLeft === 0) { toast('You have no movement left this turn.'); return true; }
+    const monsterId = el.dataset.monsterId;
+    if (isDm ? !monsterId : !(charId && ctx.role?.kind === 'char' && ctx.role.charId === charId)) return false;
+    // In a battle a token moves only on its own turn, and only as far as the
+    // movement it has left (battle.js).
+    const battle = charId ? myMove(charId) : monsterMoveNow(monsterId);
+    const feetLeft = battle.free || battle.locked ? null : battle.left;
 
     const posPath = charId
       ? `campaigns/${ctx.cid}/characters/${charId}/positions/${ctx.viewMapId}`
@@ -184,17 +229,28 @@ export function createTokenLayer(worldEl) {
     const start = { x: parseFloat(el.style.left) + el.offsetWidth / 2, y: parseFloat(el.style.top) + el.offsetHeight / 2 };
     let last = { ...start };
     let lastWrite = 0;
+    let moving = false; // still only a press
     draggingId = charId || monsterId;
-    // Presence cleanup: a killed tab mid-drag must not leave a ghost ruler.
-    store.dropOnDisconnect(`campaigns/${ctx.cid}/drags/${sessionId}`);
-    el.classList.add('dragging');
     try { el.setPointerCapture(e.pointerId); } catch {} // inactive pointer: listeners still drive the drag
+    const speed = feetLeft ?? walkSpeed(charId ? ctx.characters?.[charId] : ctx.monsterLib?.[ctx.monsterData?.[monsterId]?.libRef]);
 
-    const speed = feetLeft ?? (charId ? ctx.characters?.[charId]?.speed : null);
-    ctx.onDragUpdate?.({ start, current: start, speed, active: true }); // ruler hook (Task 13)
+    // The press became a drag → false when this token may not move now.
+    function begin() {
+      if (battle.locked) { toast(battle.reason); return false; }
+      if (feetLeft === 0) { toast(charId ? 'You have no movement left this turn.' : 'It has no movement left this turn.'); return false; }
+      moving = true;
+      // Presence cleanup: a killed tab mid-drag must not leave a ghost ruler.
+      store.dropOnDisconnect(`campaigns/${ctx.cid}/drags/${sessionId}`);
+      el.classList.add('dragging');
+      return true;
+    }
 
     const move = ev => {
       if (ev.pointerId !== e.pointerId) return;
+      if (!moving) {
+        if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) <= CLICK_SLOP_PX) return;
+        if (!begin()) { finish(true); return; }
+      }
       let w = ctx.world.toWorld(ev);
       if (!isDm) {
         // Past the map edge: slide along the edge (a fast drag would otherwise
@@ -202,6 +258,8 @@ export function createTokenLayer(worldEl) {
         if (!insideMap(w.x, w.y, ctx.grid, ctx.mapSize.w, ctx.mapSize.h))
           w = clampIntoMap(w.x, w.y, ctx.grid, ctx.mapSize.w, ctx.mapSize.h);
         w = clampToRevealed(w.x, w.y, last, ctx.grid, ctx.revealed);
+      }
+      if (!isDm || feetLeft !== null) { // the DM's monsters: only on their turn in a battle
         // Walls refuse a step like fog does: stay at the last allowed point.
         if (segmentBlocked(last, w, ctx.walls, ctx.grid)) w = { x: last.x, y: last.y };
         // Out of movement: stay at the last point within it.
@@ -226,30 +284,26 @@ export function createTokenLayer(worldEl) {
       el.removeEventListener('lostpointercapture', onCancel);
       try { el.releasePointerCapture(e.pointerId); } catch {}
       el.classList.remove('dragging');
-      // moved tokens suppress the click that follows pointerup (see monster
-      // HP panel in Task 15, which opens on plain clicks). Decided on the raw
-      // pointer path, before the drop clamp below.
-      const moved = !cancelled && dragMoved(start, last);
-      if (moved) el.dataset.dragged = '1';
+      const moved = !cancelled && moving;
       // A drop off the map picture (the DM can drag there) is pulled back inside it.
       if (moved && ctx.grid && ctx.mapSize.w > 0) last = clampIntoMap(last.x, last.y, ctx.grid, ctx.mapSize.w, ctx.mapSize.h);
       draggingId = null;
-      // A plain click writes nothing, unless streaming already moved the stored
-      // position: then it goes back to where the press started.
       if (moved) store.patch(posPath, { x: last.x, y: last.y });
-      else if (!cancelled && lastWrite) store.patch(posPath, { x: start.x, y: start.y });
       // A battle move costs its distance, and undoing it gives that back.
       const cost = moved && feetLeft !== null ? distanceFt(start, last, ctx.grid) : 0;
-      if (cost) spendMove(cost).catch(err => toast(err.message));
+      if (cost) spendMove(cost, monsterId).catch(err => toast(err.message));
       if (moved) recordMove(charId
         ? { kind: 'char', id: charId, label: ctx.characters[charId]?.name || 'character',
             before: { room: ctx.viewMapId, x: start.x, y: start.y }, cost }
         : { kind: 'monster', mapId: ctx.viewMapId, id: monsterId,
             label: ctx.monsterLib?.[ctx.monsterData?.[monsterId]?.libRef]?.label || 'monster',
-            before: { x: start.x, y: start.y } });
-      store.del(`campaigns/${ctx.cid}/drags/${sessionId}`);
-      ctx.onDragUpdate?.({ active: false });
-      if (cancelled) renderCharacters(ctx.characters);
+            before: { x: start.x, y: start.y }, cost, turn: battle.n });
+      if (moving) {
+        store.del(`campaigns/${ctx.cid}/drags/${sessionId}`);
+        ctx.onDragUpdate?.({ active: false });
+      }
+      // Not moved: draw whatever changed under the held token meanwhile.
+      if (!moved) { if (charId) renderCharacters(ctx.characters); else renderMonsters(ctx.monsterData); }
     };
     const onUp = ev => { if (ev.pointerId === e.pointerId) finish(false); };
     const onCancel = ev => { if (ev.pointerId === e.pointerId) finish(true); };
@@ -270,5 +324,5 @@ export function createTokenLayer(worldEl) {
     });
   }
 
-  return { renderCharacters, renderMonsters, dragHandler, monstersEl, charsEl, showTip, hideTip };
+  return { renderCharacters, renderMonsters, dragHandler, monstersEl, charsEl, showTip, hideTip, select, expectSlide };
 }

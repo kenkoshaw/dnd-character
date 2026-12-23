@@ -57,7 +57,7 @@
       turn drags and Move here stop at your walk speed in total; Ctrl/⌘+Z gives a step
       back; Dash doubles the total once; Confirm move locks the token; End turn passes on;
       off-turn tokens are locked; a fogged monster kind reads "Hidden enemy" for players
-- [ ] Battle: the DM moves anyone at any time, Next turn skips a monster kind with no
+- [ ] Battle: the DM places any character at any time (Move here, Move to…), but a monster moves only on its kind's turn, up to its walk speed per token (Dash doubles it); Next turn skips a monster kind with no
       tokens left, a new round starts after the last in the order, End battle frees everyone
 - [ ] Tabs: DM rename, reorder by drag, delete (characters move to another open room)
 - [ ] Old campaign (made before rooms) opens with its map as the only open room
@@ -74,9 +74,12 @@
 - [ ] Every question (delete, unlink, rename, end battle) is the app's own dialog, never a browser pop-up; Esc cancels
 - [ ] View can't pan off the map at any zoom; zoom-out stops at fit; window resize re-clamps
 - [ ] Character tokens nearly fill a square; ruler counts diagonals as 5 ft
-- [ ] Monsters: add PNG with HP, spawn at view center, copy (stays in bounds),
-      delete, resize ¼/1×1/2×2, fog culling for players, HP edit, "HP visible
-      to players" toggle, library default max updates for future copies
+- [ ] Monsters: add a picture (cropped to a circle) with HP, armour class and speed, spawn at
+      view center, copy (stays in bounds), kill, remove quietly, resize ¼/1×1/2×2, fog culling
+      for players; every monster has a thick black ring, with red health on it only when shown to players
+- [ ] Monster board (DM): Damage/Heal by a typed amount, `+5`/`-5` and Enter; never above max; at 0 it
+      dies: skull, sound, gone in every window; Ctrl/⌘+Z brings it back; max health also updates future copies
+- [ ] DM: pressing on a character and dragging pans the map; "Move to…" then a click places it, Esc cancels
 - [ ] DM hide/remove character → player bounced to role popup; roster labels
 - [ ] Delete campaign (typed name) → data gone; players sent to the lobby;
       refresh shows "Campaign not found"
@@ -88,21 +91,23 @@
 - [ ] Private character → Public message; junk link → link message; Worker down → "Couldn't reach"
 - [ ] Unlink → ring gone, walk box back with the last speed
 - [ ] Linked token shows the D&D Beyond portrait; uploading a picture replaces it, "Use D&D Beyond picture" brings it back
-- [ ] Hover shows name · HP only; clicking the name opens the read-only card (any character; "Edit" only on your own)
+- [ ] Hover shows name · HP only and can't be clicked; a click on a token opens its board on the right, a drag never does; clicking another token swaps the board, the same one closes it
+- [ ] Boards: actions are buttons only on your own (DM: on monsters); players see `***` for a monster's health (unless shown), armour class, walk and actions; it closes when the token dies, is fogged or you change room
+- [ ] Knockback: Shove moves the target 5 ft straight away; it stops at a wall, the map edge or another token; a push of 0–60 ft can be set beside each attack in 🧝; monsters push characters too; a player's push works while the DM's window is open
 - [ ] Drag a token, keep the mouse still, Ctrl+Z → the hover label closes
 - [ ] Walls (DM 🧱): press on a grid corner, hold, pull → a thick red line snaps to the grid corners and is saved on release; swinging the pointer from across to down mid-pull turns the wall, and it ends straight; Esc or letting go outside the window saves nothing
 - [ ] Walls: clicking a side of a square puts a one-square wall there, clicking it again takes it down (a door closing and opening); the hover preview is dashed white over a wall that a click would remove
 - [ ] No Doors button in the rail; a room that had doors shows none
 - [ ] Walls are visible only to the DM; a player's drag stops before a wall, and Move here never routes through one
 - [ ] Tokens stay on the map picture: dragging past the edge slides along it instead of leaving the map
-- [ ] Attacks, aiming: own card attack button, the ⚔ panel (A) and a DM monster's "Attack: <name>" all start aim mode (crosshair cursor, line from the token to the pointer)
+- [ ] Attacks, aiming: an attack on your own board (C), an attack on a monster's board (DM) and its right-click "Attack: <name>" all start aim mode (crosshair cursor, line from the token to the pointer)
 - [ ] Aim line: solid to normal range, dashed to long range, label shows attack name · feet (· long range); 5 ft per square, diagonals included (a diagonal line reaches as many squares as a straight one)
 - [ ] Aim stops: at a wall, at the first hidden square (player), at the first monster the player can see; DM monster attacks ignore fog, stop at walls and at the first character; allies and the shooter never get a ring; the target gets a yellow ring
-- [ ] Aim controls: Esc and right-click cancel (no context menu, no monster menu); left click fires and leaves aim mode; no pan, no token drag and no monster HP panel while aiming; Mac Ctrl+click cancels
-- [ ] Aim refusals: a player can't aim another character (⚔ and card only offer your own); your character in another room → toast "in another room"; DM sees "No attacks" hint on a monster with none
+- [ ] Aim controls: Esc and right-click cancel (no context menu, no monster menu); left click fires and leaves aim mode; no pan, no token drag and no board opens while aiming; Mac Ctrl+click cancels
+- [ ] Aim refusals: a player can't aim another character (only your own board has buttons); your character in another room → toast "in another room"; DM sees "No attacks" hint on a monster with none
 - [ ] Firing: every window viewing that room sees the effect and hears its sound, then the target token shakes red and a hit sound plays; a window on another room sees and hears nothing; the DB node `campaigns/<cid>/fx/<id>` disappears after ~5 s (and at once if the firing tab is closed); reloading afterwards replays nothing
-- [ ] Effect choice: 🧝 panel "Attack effects" lists each attack (an unlinked character: Unarmed Strike) with a select; choice survives reload and Resync; the fired effect matches it; unchosen attacks use the default
-- [ ] Monster attacks: 👾 "Monster attacks": pick a monster, add (name, range, long, effect), remove; the right-click menu lists "Attack: <name>" and fires that effect; a 2×2 monster can hit a character standing next to it
+- [ ] Effect choice: 🧝 panel "Attack effects and pushes" lists each attack (an unlinked character: Unarmed Strike and Shove) with a select; choice survives reload and Resync; the fired effect matches it; unchosen attacks use the default
+- [ ] Monster attacks: 👾 "Monster attacks": pick a monster, add (name, range, long, push, effect), remove; the right-click menu lists "Attack: <name>" and fires that effect; a 2×2 monster can hit a character standing next to it
 - [ ] Measure (📏 or R, everyone): press and drag on the map → a blue dashed ruler from square to square with the distance in feet; other windows see it live; it goes on release and leaves nothing in `drags`; tokens do not move while it is on; Esc or V switches it off
 - [ ] 🔊/🔇 button mutes your own browser only, and is remembered after reload
 - [ ] Aiming leaves nothing behind: after firing/cancelling, no `#aim` element, no crosshair, and panning and token drag work again

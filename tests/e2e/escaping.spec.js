@@ -33,10 +33,13 @@ test('stored values never run as HTML', async ({ browser }) => {
     const p = await mapPoint(page, 625, 175);
     await page.mouse.move(p.x, p.y);
     await expect(page.locator('.tooltip')).toContainText('onerror'); // shown, as text
-    await page.mouse.move(p.x + 200, p.y + 200);
+    await page.mouse.click(p.x, p.y); // its board shows them too
+    await expect(page.locator('.board')).toContainText('onerror');
   }
   // the player's own character panel shows the walk speed
-  await player.getByRole('button', { name: 'Edit character' }).click();
+  await player.getByRole('button', { name: 'My character' }).click();
+  await expect(player.locator('.board')).toContainText('onerror');
+  await player.getByRole('button', { name: 'Edit my character' }).click();
   await expect(player.locator('#cpSpeed')).toBeVisible();
   await dm.waitForTimeout(300); // a broken image fires its error handler a moment after it is added
   expect(await ran(dm)).toBe('');

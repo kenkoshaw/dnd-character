@@ -6,6 +6,7 @@ import { cellOf, cellKey } from './geometry.js';
 import { castRay } from './walls.js';
 import { roomOf } from './rooms.js';
 import { isEffectId, defaultEffect } from './fx/effects.js';
+import { cleanPush } from './knockback.js';
 
 export const FX_LIFETIME_MS = 5000;  // the firer deletes its event after this long
 export const FX_MAX_AGE_MS = 10000;  // events older than this are not played
@@ -72,7 +73,7 @@ export function aimProblem({ role, attacker, attackerMap, viewMapId }) {
   if (!role) return 'Pick a role first.';
   if (role.kind === 'char') {
     if (attacker?.kind !== 'char' || attacker.id !== role.charId) return 'You can only attack with your own character.';
-  } else if (attacker?.kind !== 'monster') return 'The DM attacks with monsters: right-click one.';
+  } else if (attacker?.kind !== 'monster') return 'The DM attacks with monsters: click one.';
   if (!attackerMap) return 'That token is not on the map yet.';
   if (attackerMap !== viewMapId) return 'Your character is in another room. Open that room to attack.';
   return null;
@@ -123,14 +124,16 @@ const round1 = v => Math.round(v * 10) / 10;
 const point = p => ({ x: round1(p.x), y: round1(p.y) });
 
 // The one record written for a shot. `by` only when signed in (rules need it
-// once accounts exist). target: {kind, id} | null.
-export function fxEvent({ sid, mapId, from, to, effect, target, attackName, uid, at }) {
+// once accounts exist). target: {kind, id} | null. push: feet the target is
+// pushed, with targetAt, where it stood (pushOps.js).
+export function fxEvent({ sid, mapId, from, to, effect, target, attackName, uid, at, push = 0, targetAt = null }) {
   const ev = {
     sid, mapId, from: point(from), to: point(to), effect,
     targetKind: target ? target.kind : null, targetId: target ? target.id : null,
     attackName: String(attackName ?? ''), at,
   };
   if (uid) ev.by = uid;
+  if (target && push && targetAt) Object.assign(ev, { push: cleanPush(push), targetAt: { x: targetAt.x, y: targetAt.y } });
   return ev;
 }
 
@@ -146,24 +149,28 @@ export function playableEvent(ev, { now, viewMapId, maxAge = FX_MAX_AGE_MS }) {
 
 // ---- monster attacks (stored on the library entry as attacks/<key>) ----
 
-// Tidy the 👾 form's input into {name, range, long, effect}, or null when the
+// Tidy the 👾 form's input into {name, range, long, effect, push?}, or null when the
 // name or range is missing. long is kept only when it is longer than range.
-export function cleanMonsterAttack({ name, range, long, effect }) {
+export function cleanMonsterAttack({ name, range, long, effect, push }) {
   const n = String(name ?? '').trim().slice(0, 40);
   const r = Math.min(1000, Math.round(Number(range)));
   if (!n || !(r >= 5)) return null;
   const l = Math.min(1000, Math.round(Number(long)));
   const longRange = l > r ? l : null;
-  return { name: n, range: r, long: longRange, effect: isEffectId(effect) ? effect : defaultEffect({ name: n, range: r, long: longRange }) };
+  return {
+    name: n, range: r, long: longRange, effect: isEffectId(effect) ? effect : defaultEffect({ name: n, range: r, long: longRange }),
+    ...(cleanPush(push) ? { push: cleanPush(push) } : {}),
+  };
 }
 
-// A library entry's attacks as [{key, name, range, long, effect}], oldest
+// A library entry's attacks as [{key, name, range, long, effect, push?}], oldest
 // first (keys sort by creation time).
 export function monsterAttackList(lib) {
   return Object.entries(lib?.attacks || {})
     .filter(([, a]) => a && a.name && Number(a.range) >= 5)
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([key, a]) => ({ key, name: String(a.name), range: Number(a.range), long: Number(a.long) > Number(a.range) ? Number(a.long) : null, effect: a.effect }));
+    .map(([key, a]) => ({ key, name: String(a.name), range: Number(a.range), long: Number(a.long) > Number(a.range) ? Number(a.long) : null, effect: a.effect,
+      ...(cleanPush(a.push) ? { push: cleanPush(a.push) } : {}) }));
 }
 
 // Time-ordered, Firebase-safe key for a new attack.

@@ -166,6 +166,18 @@ definition.range.origin "Ranged" → rangeValue ft
                         "Self"   → rangeValue if set (cone/line from self), else skip
 ```
 
+**Pushes** ⚠️ (feet, whole squares, at most 60; `js/knockback.js`): stored as
+`push` on an attack, left out when there is none.
+
+- Weapon: 10 when `definition.properties[].name` has "Push" (the 2024 weapon
+  mastery; masteries are listed there, as "Nick" is on Seth's Sickle).
+- Action (`description`, else `snippet`) and spell (`definition.description`):
+  the first distance after "push", "shove" or "knock back" in the same
+  sentence, unless "within" comes first (that is a reach). Such an action or
+  spell is listed as an attack even without an attack roll.
+- Eldritch Blast: 10 when `options.class[].definition.name` has "Repelling
+  Blast".
+
 ## 7. Verified characters (2026-12-20)
 
 Rules run on the JSON, then compared with the live public sheet (ability

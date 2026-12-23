@@ -37,7 +37,7 @@ const BY_NAME = [
   [/crossbow/i, 'bolt'],
   [/dagger|knife|dart|javelin|handaxe|throw/i, 'dagger'],
   [/claw|talon|bite|fang|rend/i, 'claws'],
-  [/unarmed|punch|fist|kick|jab|slam|strike/i, 'punch'],
+  [/unarmed|punch|fist|kick|jab|slam|strike|shove/i, 'punch'],
   [/fire ?bolt/i, 'firebolt'],
   [/fireball/i, 'fireball'],
   [/eldritch/i, 'eldritch'],
@@ -532,4 +532,38 @@ export function resumeHit(tokenEl, key, now = Date.now()) {
   tokenEl.style.animationDelay = `${left - HIT_MS}ms`;
   tokenEl.classList.add('hit');
   hitTimers.set(tokenEl, setTimeout(() => tokenEl.classList.remove('hit'), left));
+}
+
+// ---------------------------------------------------------------- death
+
+export const DEATH_LIFETIME_MS = 5000; // the killer deletes its event after this long
+const DEATH_MS = 1300;
+
+// A monster dying where it stood: it flashes, topples, shrinks and fades
+// while a skull rises. The token itself is already gone.
+export function playDeath(layer, { x, y, side, image }) {
+  playSound('death');
+  const el = document.createElement('div');
+  el.className = 'dying';
+  el.style.cssText = `left:${x - side / 2}px;top:${y - side / 2}px;width:${side}px;height:${side}px;font-size:${side * 0.8}px`;
+  const img = document.createElement('img');
+  img.src = image;
+  const skull = document.createElement('span');
+  skull.textContent = '💀';
+  el.append(img, skull);
+  layer.appendChild(el);
+  const calm = reducedMotion();
+  img.animate(calm ? [{ opacity: 1 }, { opacity: 0 }] : [
+    { transform: 'none', filter: 'brightness(1)', opacity: 1 },
+    { offset: 0.12, transform: 'scale(1.18)', filter: 'brightness(2.2) saturate(2)', opacity: 1 },
+    { offset: 0.45, transform: 'rotate(80deg) scale(.9)', filter: 'grayscale(1) brightness(.7)', opacity: 0.9 },
+    { transform: 'rotate(95deg) scale(.25)', filter: 'grayscale(1) brightness(.3)', opacity: 0 },
+  ], { duration: DEATH_MS, easing: 'ease-in', fill: 'forwards' });
+  skull.animate(calm ? [{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }] : [
+    { transform: 'translateY(20%) scale(.3)', opacity: 0 },
+    { offset: 0.35, transform: 'translateY(0) scale(1)', opacity: 1 },
+    { offset: 0.7, transform: 'translateY(-35%) scale(1)', opacity: 1 },
+    { transform: 'translateY(-90%) scale(1.1)', opacity: 0 },
+  ], { duration: DEATH_MS, easing: 'ease-out', fill: 'forwards' });
+  setTimeout(() => el.remove(), DEATH_MS);
 }

@@ -1,7 +1,8 @@
 import * as store from '../store.js';
 import { ctx } from '../campaign.js';
 import { charDataPath } from '../paths.js';
-import { boardAttacks } from '../ddb.js';
+import { boardActions } from '../ddb.js';
+import { cleanPush, MAX_PUSH_FT } from '../knockback.js';
 import { EFFECTS } from '../fx/effects.js';
 import { chosenEffect } from '../attack.js';
 import { esc } from './esc.js';
@@ -9,17 +10,26 @@ import { esc } from './esc.js';
 // "Attack effects" block of the character panel: one select per attack
 // (including the Unarmed Strike of a character not linked to D&D Beyond).
 // The choice is saved at <character data>/attackFx/<attackKey>; with none
-// saved, an attack plays defaultEffect(attack).
+// saved, an attack plays defaultEffect(attack). Beside it, how far the attack
+// pushes its target: from the sheet, or the player's own at attackPush/<key>.
 export function attackEffectsHtml(ch) {
-  const rows = boardAttacks(ch).map(a => {
+  const synced = new Map(boardActions({ ...ch, attackPush: null }).map(a => [a.key, a.push || 0]));
+  const rows = boardActions(ch).map(a => {
     const now = chosenEffect(ch.attackFx?.[a.key], a);
-    return `<label>${esc(a.name)}</label><select data-fx="${esc(a.key)}">${
-      EFFECTS.map(e => `<option value="${e.id}"${e.id === now ? ' selected' : ''}>${esc(e.label)}</option>`).join('')}</select>`;
+    return `<label>${esc(a.name)}</label><div class="fx-row"><select data-fx="${esc(a.key)}">${
+      EFFECTS.map(e => `<option value="${e.id}"${e.id === now ? ' selected' : ''}>${esc(e.label)}</option>`).join('')}</select>
+      <input type="number" min="0" max="${MAX_PUSH_FT}" step="5" data-push="${esc(a.key)}" placeholder="${synced.get(a.key)}" value="${esc(ch.attackPush?.[a.key] ?? '')}" aria-label="${esc(a.name)} pushes, in feet"></div>`;
   }).join('');
-  return `<h3 class="ddb-head">Attack effects</h3>${rows}`;
+  return `<h3 class="ddb-head">Attack effects and pushes</h3>
+    <div class="help">Right: how many feet it pushes the target. Leave it empty to use your sheet.</div>${rows}`;
 }
 
 export function bindAttackEffects(p, charId) {
   p.querySelectorAll('[data-fx]').forEach(select => select.addEventListener('change',
     () => store.patch(charDataPath(ctx.cid, charId), { [`attackFx/${select.dataset.fx}`]: select.value })));
+  p.querySelectorAll('[data-push]').forEach(input => input.addEventListener('change', () => {
+    const value = input.value === '' ? null : cleanPush(input.value);
+    input.value = value ?? '';
+    store.patch(charDataPath(ctx.cid, charId), { [`attackPush/${input.dataset.push}`]: value });
+  }));
 }

@@ -16,7 +16,6 @@ import { showDmPanel } from './ui/dmPanel.js';
 import { createBattlePanel } from './ui/battlePanel.js';
 import { startBattle, askEndBattle } from './battleOps.js';
 import { charKey } from './battle.js';
-import { showCharacterPanel } from './ui/characterPanel.js';
 import { createFogTool } from './tools/fogTool.js';
 import { createWallTool } from './tools/wallTool.js';
 import { createPingTool } from './tools/pingTool.js';
@@ -30,6 +29,8 @@ import { ensureRoomIndex } from './roomOps.js';
 import { bindMoveHere } from './ui/moveHere.js';
 import { bindUndoKey, resetMoves } from './moves.js';
 import { bindHotkeys, shortcutsHtml } from './ui/hotkeys.js';
+import { toggleBoard } from './ui/tokenBoard.js';
+import { applyPush } from './pushOps.js';
 import { createMemberWatcher } from './accounts.js';
 import { claimCampaign } from './accountOps.js';
 import { setLegacyCheck } from './paths.js';
@@ -90,6 +91,7 @@ export function enterCampaign(root, cid, meta) {
     ctx.layers.tokens.renderCharacters(ctx.characters);
     ctx.refreshRolePopup?.();
     ctx.battlePanel?.render();
+    ctx.tokenBoard?.refresh();
   }));
   ctx.unsubs.push(store.sub(`campaigns/${cid}/meta`, m => {
     if (!m) { toast('This campaign was deleted.'); location.hash = '#/'; return; }
@@ -98,9 +100,14 @@ export function enterCampaign(root, cid, meta) {
     ctx.refreshRolePopup?.();
   }));
 
-  // Attack effects and pings: every browser plays each one sent after it joined.
-  ctx.unsubs.push(store.subAdded(`campaigns/${cid}/fx`, (id, ev) =>
-    ev?.kind === 'ping' ? ctx.layers.pings.show(ev) : ctx.layers.fx.play(ev)));
+  // Attack effects, deaths and pings: every browser plays each one sent after it joined.
+  ctx.unsubs.push(store.subAdded(`campaigns/${cid}/fx`, (id, ev) => {
+    if (ev?.kind === 'ping') { ctx.layers.pings.show(ev); return; }
+    if (ev?.kind === 'death') { ctx.layers.fx.die(ev); return; }
+    if (ev?.push && ev.mapId === ctx.viewMapId) ctx.layers.tokens.expectSlide(ev.targetKind, ev.targetId);
+    ctx.layers.fx.play(ev);
+    applyPush(ev); // the owner's browser moves the target
+  }));
 
   // Drag rulers: my own in-flight drag (via the tokenLayer hook) merged with
   // other sessions' streamed drags.
@@ -128,6 +135,7 @@ export function enterCampaign(root, cid, meta) {
   ctx.unsubs.push(store.sub(`campaigns/${cid}/monsterLibrary`, v => {
     ctx.monsterLib = v || {};
     ctx.layers.tokens.renderMonsters(ctx.monsterData, ctx.monsterLib);
+    ctx.tokenBoard?.refresh();
   }));
 
   // Battle mode (battle.js). A new turn clears a player's undo history
@@ -213,6 +221,7 @@ export function enterCampaign(root, cid, meta) {
       ctx.layers.grid.draw(map.grid, map.image.w, map.image.h);
       ctx.layers.tokens.renderCharacters(ctx.characters);
       ctx.battlePanel?.render(); // the line-up and hidden names depend on this room's monsters and fog
+      ctx.tokenBoard?.refresh();
     });
   }
 
@@ -241,7 +250,7 @@ export function closeCampaign() {
   document.querySelectorAll('.tooltip, .banner, .claim-banner, .ctx-menu')
     .forEach(el => el.remove());
   Object.assign(ctx, { cid: null, role: null, meta: null, rail: null, tabBar: null, characters: {}, board: null,
-    chooseView: null, setView: null, onDragUpdate: null, refreshRolePopup: null });
+    chooseView: null, setView: null, onDragUpdate: null, refreshRolePopup: null, openBoard: null, tokenBoard: null });
 }
 
 // Campaigns made before accounts have no owner: any signed-in user may
@@ -332,7 +341,7 @@ function startUi(root, role) {
   if (role.kind === 'dm') ensureRoomIndex(ctx.cid).catch(err => toast(err.message));
   toolCleanups.push(bindMoveHere(document.querySelector('#viewport'), rail));
   const attackTool = createAttackTool(rail);
-  ctx.startAttack = attackTool.start; // character card, ⚔ button and monster menu
+  ctx.startAttack = attackTool.start; // token board and monster menu
   toolCleanups.push(attackTool.dispose, () => { if (ctx.startAttack === attackTool.start) ctx.startAttack = null; });
   rail.onToolChange(attackTool.cancel); // picking a tool stops an aim
   const viewport = document.querySelector('#viewport');
@@ -347,8 +356,8 @@ function startUi(root, role) {
     if (handler) toolCleanups.push(ctx.world.registerHandler(handler));
     if (showOptions) rail.onToolChange(t => { if (t === name) showOptions(); });
   };
-  tool(null, '✋', 'V', 'Move', isDm ? 'Drag a monster to move it. Drag the map to look around, scroll to zoom.'
-    : 'Drag your character to move it. Drag the map to look around, scroll to zoom.');
+  tool(null, '✋', 'V', 'Move', isDm ? 'Drag a monster to move it. Click any token to open its board. Drag the map to look around, scroll to zoom.'
+    : 'Drag your character to move it. Click any token to open its board. Drag the map to look around, scroll to zoom.');
   if (isDm) {
     const fogTool = createFogTool(rail, viewport);
     toolCleanups.push(fogTool.dispose);
@@ -366,12 +375,18 @@ function startUi(root, role) {
   const measureTool = createMeasureTool(rail, viewport);
   tool('measure', '📏', 'R', 'Ruler', 'Press and drag on the map to measure a distance in feet. Everyone sees it while you drag.',
     measureTool.pointerHandler);
+  let openMonsters = () => {};
   if (isDm) {
     const monsterTool = createMonsterTool(rail, () => ctx.monsterLib);
+    openMonsters = monsterTool.showPopover;
     toolCleanups.push(monsterTool.bindTokenMenus(viewport));
-    const open = () => rail.togglePopover('monsters', monsterTool.showPopover);
+    const open = () => rail.togglePopover('monsters', () => monsterTool.showPopover());
     rail.button('👾', { name: 'Monsters', text: 'Add a monster, place one on the map, or give it attacks.', keys: key('M', 'Monsters', open) }, open);
   }
+
+  const openBoard = who => toggleBoard(rail, who, openMonsters);
+  ctx.openBoard = openBoard; // a click on a token
+  toolCleanups.push(() => { if (ctx.openBoard === openBoard) ctx.openBoard = null; });
 
   // ---- top right: battle, panels, leaving ----
   const top = (label, hint, run) => rail.button(label, hint, run, 'top');
@@ -388,10 +403,8 @@ function startUi(root, role) {
     const settings = () => rail.togglePopover('settings', () => showDmPanel(rail));
     top('⚙', { name: 'Settings', text: 'Invite link, characters, deleting the campaign.', keys: key('S', 'Settings', settings) }, settings);
   } else {
-    const character = () => rail.togglePopover('character', () => showCharacterPanel(rail, role.charId));
-    top('🧝', { name: 'Edit character', text: 'Your name, picture, D&D Beyond link and attack effects.', keys: key('C', 'Edit character', character) }, character);
-    const attack = () => rail.togglePopover('attack', attackTool.showPopover);
-    top('⚔', { name: 'Attack', text: 'Pick one of your attacks, then aim on the map.', keys: key('A', 'Attack', attack) }, attack);
+    const mine = () => ctx.openBoard({ kind: 'char', id: role.charId });
+    top('🧝', { name: 'My character', text: 'Your health, attacks and other actions, and changing your character.', keys: key('C', 'My character', mine) }, mine);
   }
   top(isMuted() ? '🔇' : '🔊', { name: 'Sound', text: 'Sound on or off, for you only.' }, b => {
     setMuted(!isMuted());
@@ -403,7 +416,7 @@ function startUi(root, role) {
   const shortcuts = () => rail.togglePopover('shortcuts', () => rail.showPopover(p => {
     p.innerHTML = shortcutsHtml(keys, [
       ...(isDm ? [['[ ]', 'Fog brush smaller or bigger'], ['Ctrl/⌘', 'Reveal fog or erase walls (hold)']] : []),
-      ['Ctrl/⌘ Z', 'Undo your last move'], ['Arrows', 'Move the map'], ['Space', 'Drag the map with any tool (hold)'],
+      ['Click', 'A token: open its board'], ['Ctrl/⌘ Z', isDm ? 'Undo your last move, kill or fog change' : 'Undo your last move'], ['Arrows', 'Move the map'], ['Space', 'Drag the map with any tool (hold)'],
       ['Esc', 'Put the tool away, close the panel'],
     ]);
   }, { side: 'right', name: 'shortcuts' }));

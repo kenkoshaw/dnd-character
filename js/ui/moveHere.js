@@ -27,7 +27,48 @@ export function bindMoveHere(viewport, rail) {
   };
   const unregister = ctx.world.registerHandler(onPointer);
   viewport.addEventListener('contextmenu', onContext);
-  return () => { unregister(); viewport.removeEventListener('contextmenu', onContext); };
+  ctx.placeCharacter = place;
+  return () => {
+    unregister();
+    viewport.removeEventListener('contextmenu', onContext);
+    if (ctx.placeCharacter === place) ctx.placeCharacter = null;
+  };
+
+  // The board's "Move to…" (DM): the next click on the map puts the character
+  // there. Esc, a right-click or picking a tool cancels.
+  function place(id) {
+    if (rail !== ctx.rail || ctx.role?.kind !== 'dm' || !ctx.grid || !ctx.characters[id]) return;
+    if (rail.getTool()) rail.setTool(null);
+    toast(`Click a square to move ${ctx.characters[id].name} there. Esc cancels.`);
+    const off = ctx.world.registerHandler(e => {
+      const { x, y } = squareAt(e);
+      end();
+      if (!insideMap(x, y, ctx.grid, ctx.mapSize.w, ctx.mapSize.h)) toast('That spot is off the map');
+      else moveCharacter(id, ctx.viewMapId, x, y).catch(err => toast(err.message));
+      return true;
+    });
+    const onKey = e => { if (e.key === 'Escape') end(); };
+    const onMenu = e => { e.preventDefault(); e.stopPropagation(); end(); };
+    const end = () => {
+      off();
+      removeEventListener('keydown', onKey);
+      removeEventListener('contextmenu', onMenu, true);
+      viewport.classList.remove('aiming');
+      rail.clearExclusive(end);
+    };
+    rail.setExclusive(end);
+    viewport.classList.add('aiming'); // the click belongs to this, as it does to an attack
+    addEventListener('keydown', onKey);
+    addEventListener('contextmenu', onMenu, true);
+  }
+
+  // Centre of the square under the pointer.
+  function squareAt(e) {
+    const w = ctx.world.toWorld(e);
+    const c = cellOf(w.x, w.y, ctx.grid);
+    const r = cellRect(c.col, c.row, ctx.grid);
+    return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+  }
 
   function openMenu(e) {
     document.querySelector('.ctx-menu')?.remove();
@@ -36,10 +77,8 @@ export function bindMoveHere(viewport, rail) {
       ? Object.entries(ctx.characters).filter(([, ch]) => !ch.hidden)
       : [[ctx.role.charId, ctx.characters[ctx.role.charId]]].filter(([, ch]) => ch);
     if (!who.length) return;
-    const w = ctx.world.toWorld(e);
-    const c = cellOf(w.x, w.y, ctx.grid);
-    const r = cellRect(c.col, c.row, ctx.grid);
-    const spot = { x: r.x + r.w / 2, y: r.y + r.h / 2 }; // centre of the clicked square
+    const spot = squareAt(e);
+    const c = cellOf(spot.x, spot.y, ctx.grid);
     const room = ctx.viewMapId;
     const { w: mapW, h: mapH } = ctx.mapSize;
     const inMap = insideMap(spot.x, spot.y, ctx.grid, mapW, mapH);

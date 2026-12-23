@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   parseCharacterId, abilityScores, hitPoints, walkSpeed, jump, attacks, actionList, boardAttacks, summarize, effective, ago,
-  syncUpdates, overrideUpdates, newCharacterSheetUpdates, avatarUrl, tokenImage, attackText, hpText,
+  syncUpdates, overrideUpdates, newCharacterSheetUpdates, avatarUrl, tokenImage, attackText, hpText, boardActions, SHOVE,
 } from '../js/ddb.js';
 
 const fixture = name => JSON.parse(readFileSync(new URL(`./fixtures/ddb/${name}.json`, import.meta.url))).data;
@@ -200,4 +200,29 @@ test('newCharacterSheetUpdates: values changed before creating become overrides'
   assert.equal(changed['ddb/overrides/walk'], 40);
   assert.equal(changed['ddb/overrides/hpMax'], 45);
   assert.equal('ddb/overrides/hpMax' in newCharacterSheetUpdates(s, '1', { walk: 35, hpMax: NaN }, 5), false); // box left empty
+});
+
+test('attacks: pushes come from the weapon mastery, the rules text and Repelling Blast', () => {
+  const sheet = {
+    inventory: [{ id: 1, equipped: true, definition: { name: 'Warhammer', filterType: 'Weapon', range: 5, longRange: 5, properties: [{ name: 'Push' }] } }],
+    actions: { class: [
+      { id: 2, name: 'Telekinetic Shove', description: '<p>The target is moved. You push it 5 feet toward or away from you.</p>', activation: { activationType: 3 }, range: { range: 30 } },
+      { id: 3, name: 'Second Wind', description: 'You regain hit points.', activation: { activationType: 3 } },
+    ] },
+    options: { class: [{ definition: { name: 'Repelling Blast' } }] },
+    classSpells: [{ spells: [
+      { prepared: true, definition: { id: 4, name: 'Thunderwave', level: 1, requiresSavingThrow: true, modifiers: [{ type: 'damage' }], description: 'On a failed save, a creature takes 2d8 thunder damage and is pushed 10 feet away from you.', range: { origin: 'Self', rangeValue: 15 } } },
+      { definition: { id: 5, name: 'Eldritch Blast', level: 0, requiresAttackRoll: true, description: 'A beam of crackling energy.', range: { origin: 'Ranged', rangeValue: 120 } } },
+    ] }],
+  };
+  assert.deepEqual(attacks(sheet).map(a => [a.name, a.range, a.push]), [
+    ['Warhammer', 5, 10], ['Unarmed Strike', 5, undefined], ['Telekinetic Shove', 30, 5], ['Thunderwave', 15, 10], ['Eldritch Blast', 120, 10],
+  ]);
+});
+
+test('boardActions: the attacks plus a shove; the player\'s own push wins', () => {
+  assert.deepEqual(boardActions({}).map(a => [a.name, a.push]), [['Unarmed Strike', undefined], ['Shove', 5]]);
+  const ch = { attackPush: { 'u-1': 15, shove: 0 } };
+  assert.deepEqual(boardActions(ch).map(a => [a.name, a.push]), [['Unarmed Strike', 15], ['Shove', undefined]]);
+  assert.equal(attackText(SHOVE), 'Shove · 5 ft · action · save · push 5 ft');
 });
