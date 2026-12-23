@@ -135,7 +135,7 @@ test('monster health: typed points, never past the maximum, and death at 0', asy
   expect(errors).toEqual([]);
 });
 
-test('a 20/60 attack: 20 ft is not a minimum, and past it the label says disadvantage', async ({ browser }) => {
+test('a 20/60 attack: 20 ft is not a minimum, and past it the label says disadv.', async ({ browser }) => {
   const { dm, player, errors, cid } = await table(browser, 'Ranges', { near: [9, 6], far: [16, 6] }); // Thorn is at 8,6
   await dbPut(`campaigns/${cid}/monsterLibrary/gob/attacks/k2`, { name: 'Dagger', range: 20, long: 60, effect: 'arrow' });
   const dagger = dm.locator('.card-attack', { hasText: 'Dagger' });
@@ -144,12 +144,12 @@ test('a 20/60 attack: 20 ft is not a minimum, and past it the label says disadva
 
   // the far goblin aims: 3 squares is normal range, 6 squares is long range
   await click(dm, 16, 6);
-  await expect(dagger).toHaveText('Dagger · 20 ft, up to 60 ft with disadvantage');
+  await expect(dagger).toHaveText('Dagger · 20/60 ft');
   await dagger.click();
   await pointAt(13, 6);
   await expect(label).toHaveText('Dagger · 15 ft');
   await pointAt(16, 12);
-  await expect(label).toHaveText('Dagger · 30 ft · long range: disadvantage');
+  await expect(label).toHaveText('Dagger · 30 ft · disadv.');
   await dm.keyboard.press('Escape');
 
   // right beside the target: it aims and fires

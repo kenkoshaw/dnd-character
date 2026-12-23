@@ -146,7 +146,7 @@ test('tokenImage: the D&D Beyond portrait unless the player chose their own', ()
 });
 
 test('attackText and hpText', () => {
-  assert.equal(attackText({ name: 'Acupuncture Needle', range: 20, long: 60, act: 'A' }), 'Acupuncture Needle · 20 ft, up to 60 ft with disadvantage · action');
+  assert.equal(attackText({ name: 'Acupuncture Needle', range: 20, long: 60, act: 'A' }), 'Acupuncture Needle · 20/60 ft · action');
   assert.equal(attackText({ name: 'Sacred Flame', range: 60, long: null, act: 'A', save: true }), 'Sacred Flame · 60 ft · action · save');
   assert.equal(hpText({ hpCur: 30, hpMax: 38, hpTemp: 0 }), '30/38 HP');
   assert.equal(hpText({ hpCur: 30, hpMax: 38, hpTemp: 5 }), '30/38 HP (+5 temp)');
