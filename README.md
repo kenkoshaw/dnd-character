@@ -34,7 +34,7 @@ with HP tracking, live token movement with distance rulers.
   a third click adjusts) → OK → fine-tune → set start tile. New maps start
   fully revealed with the grid hidden — press to paint fog on, Ctrl+press
   (⌘ on Mac) to reveal, and toggle the grid as you like. Walls (also for closed doors), monsters, and HP tracking live in the left rail.
-  A wall stops a token at its edge: it can overlap a tenth of the token's width,
+  A wall stops a token at its edge: it can overlap a twentieth of the token's width,
   and a dragged token slides along it. A 2×2 monster needs a gap two squares wide.
 - The screen: tools on the left, battle and settings at the top right, panels on
   the right. Hover a button to see what it does and its key; press **?** for

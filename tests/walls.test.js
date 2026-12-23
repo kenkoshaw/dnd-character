@@ -467,20 +467,20 @@ test('pullEnd: the corner nearest the pointer along the axis', () => {
   assert.deepEqual(wallKeysBetween(start, pullEnd(start, 'h', { x: 235, y: 70 }, grid)), ['h_2_1', 'h_3_1', 'h_4_1']);
 });
 
-test('bodyBlocked and slideTo: a wall overlaps a token by a tenth of its width at most', () => {
+test('bodyBlocked and slideTo: a wall overlaps a token by a twentieth of its width at most', () => {
   const g = { cellPx: 100, offX: 0, offY: 0 };
   const walls = new Set(['v_2_0', 'v_2_1', 'v_2_2']); // x = 200, y 0..300
   const r = wallClearance(100);
-  assert.equal(r, 40);
-  assert.equal(bodyBlocked({ x: 50, y: 150 }, { x: 160, y: 150 }, r, walls, g), false);
-  assert.equal(bodyBlocked({ x: 50, y: 150 }, { x: 161, y: 150 }, r, walls, g), true);
+  assert.equal(r, 45);
+  assert.equal(bodyBlocked({ x: 50, y: 150 }, { x: 155, y: 150 }, r, walls, g), false);
+  assert.equal(bodyBlocked({ x: 50, y: 150 }, { x: 156, y: 150 }, r, walls, g), true);
   assert.equal(bodyBlocked({ x: 150, y: 150 }, { x: 250, y: 150 }, r, walls, g), true); // across
   // already overlapping: along or away is fine, closer is not
   assert.equal(bodyBlocked({ x: 180, y: 150 }, { x: 180, y: 250 }, r, walls, g), false);
   assert.equal(bodyBlocked({ x: 180, y: 150 }, { x: 100, y: 150 }, r, walls, g), false);
   assert.equal(bodyBlocked({ x: 180, y: 150 }, { x: 190, y: 150 }, r, walls, g), true);
   const near = (p, x, y) => { assert.ok(Math.abs(p.x - x) < 0.01 && Math.abs(p.y - y) < 0.01, `${p.x},${p.y}`); };
-  near(slideTo({ x: 50, y: 150 }, { x: 350, y: 150 }, r, walls, g), 160, 150); // stops at the edge
-  near(slideTo({ x: 160, y: 100 }, { x: 250, y: 200 }, r, walls, g), 160, 200); // slides down it
-  near(slideTo({ x: 160, y: 100 }, { x: 250, y: 200 }, r, walls, g, p => p.y <= 100), 160, 100); // not into fog
+  near(slideTo({ x: 50, y: 150 }, { x: 350, y: 150 }, r, walls, g), 155, 150); // stops at the edge
+  near(slideTo({ x: 155, y: 100 }, { x: 250, y: 200 }, r, walls, g), 155, 200); // slides down it
+  near(slideTo({ x: 155, y: 100 }, { x: 250, y: 200 }, r, walls, g, p => p.y <= 100), 155, 100); // not into fog
 });

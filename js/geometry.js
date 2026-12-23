@@ -33,6 +33,9 @@ export function cellRect(col, row, grid) {
   };
 }
 
+// How wide a character's token is drawn, in squares.
+export const CHARACTER_SIZE = 0.9;
+
 // The centre of the square that holds a point.
 export function squareCentre(x, y, grid) {
   const c = cellOf(x, y, grid);
