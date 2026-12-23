@@ -39,9 +39,9 @@ export function createMonsterTool(rail, getLib) {
             <span><b>${esc(lib.label)}</b><small>${esc(facts)}</small></span></button>
           <button data-place="${esc(id)}" title="Place one on the map">Place</button></div>`;
       }).join('');
-      p.innerHTML = `<h3>Monsters</h3>
-        <div class="mon-list">${rows || '<div class="help">No monsters yet.</div>'}</div>
-        <button class="primary" id="monNew">Add monster</button>`;
+      p.innerHTML = `<h3>NPCs</h3>
+        <div class="mon-list">${rows || '<div class="help">No NPCs yet.</div>'}</div>
+        <button class="primary" id="monNew">Add NPC</button>`;
       p.querySelectorAll('[data-open]').forEach(b => b.onclick = () => editView(b.dataset.open));
       p.querySelectorAll('[data-place]').forEach(b => b.onclick = () => spawn(b.dataset.place, library()[b.dataset.place]));
       p.querySelector('#monNew').onclick = newView;
@@ -81,7 +81,7 @@ export function createMonsterTool(rail, getLib) {
 
   function newView() {
     panel(p => {
-      p.innerHTML = `<button id="monBack">← Monsters</button><h3 class="mon-title">New monster</h3>
+      p.innerHTML = `<button id="monBack">← NPCs</button><h3 class="mon-title">New NPC</h3>
         ${fieldsHtml(null)}
         <button class="primary" id="monAdd">Add to library</button>`;
       backButton(p);
@@ -106,7 +106,7 @@ export function createMonsterTool(rail, getLib) {
     if (!lib) { listView(); return; }
     const base = `${libPath(libId)}/attacks`;
     panel(p => {
-      p.innerHTML = `<button id="monBack">← Monsters</button><h3 class="mon-title">${esc(lib.label)}</h3>
+      p.innerHTML = `<button id="monBack">← NPCs</button><h3 class="mon-title">${esc(lib.label)}</h3>
         ${fieldsHtml(lib)}
         <div class="help">Max health applies to the ones you place from now on.</div>
         <button class="primary" id="monSave">Save</button><button id="monPlace">Place on map</button>
@@ -182,7 +182,7 @@ export function createMonsterTool(rail, getLib) {
     div.style.left = `${x}px`; div.style.top = `${y}px`;
     const attacks = monsterAttackList(library()[m.libRef]);
     div.innerHTML = `${attacks.map(a => `<div data-atk="${esc(a.key)}">Attack: ${esc(a.name)}</div>`).join('')
-      || '<div class="disabled">No attacks<small>Add some in 👾 Monsters</small></div>'}
+      || '<div class="disabled">No attacks<small>Add some in 👾 NPCs</small></div>'}
       <div data-a="copy">Copy</div><div data-a="kill">Kill</div><div data-a="delete">Remove quietly</div>
       <div data-a="s0.5">Size ¼ cell</div><div data-a="s1">Size 1×1</div><div data-a="s2">Size 2×2</div>`;
     document.body.appendChild(div);

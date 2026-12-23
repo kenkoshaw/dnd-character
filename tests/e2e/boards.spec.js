@@ -194,7 +194,7 @@ test('the monster library: a row per kind, click one to edit and save it, add an
   await signUp(page, 'Dana DM');
   const cid = (await createCampaign(page, 'Library')).split('#/c/')[1];
   await page.keyboard.press('m');
-  await expect(page.locator('.mon-list .help')).toHaveText('No monsters yet.');
+  await expect(page.locator('.mon-list .help')).toHaveText('No NPCs yet.');
   await page.locator('#monNew').click();
   await page.locator('#monFile').setInputFiles({ name: 'orc.png', mimeType: 'image/png', buffer: testMapPng() });
   await page.locator('.modal button.primary').click();

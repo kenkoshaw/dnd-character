@@ -115,7 +115,7 @@ export function createTabBar(rail) {
         }
         if (a === 'grid') await calibrate(r.id);
         if (a === 'delete') {
-          const sure = await askText(`Delete "${r.name}" with its fog, walls and monsters?`, { match: r.name, ok: 'Delete room', danger: true });
+          const sure = await askText(`Delete "${r.name}" with its fog, walls and NPCs?`, { match: r.name, ok: 'Delete room', danger: true });
           if (sure) toast(await deleteRoom(ctx.cid, r.id));
         }
       } catch (err) { toast(err.message); }

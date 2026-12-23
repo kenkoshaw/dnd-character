@@ -296,7 +296,7 @@ export function createTokenLayer(worldEl) {
         ? { kind: 'char', id: charId, label: ctx.characters[charId]?.name || 'character',
             before: { room: ctx.viewMapId, x: start.x, y: start.y }, cost }
         : { kind: 'monster', mapId: ctx.viewMapId, id: monsterId,
-            label: ctx.monsterLib?.[ctx.monsterData?.[monsterId]?.libRef]?.label || 'monster',
+            label: ctx.monsterLib?.[ctx.monsterData?.[monsterId]?.libRef]?.label || 'NPC',
             before: { x: start.x, y: start.y }, cost, turn: battle.n });
       if (moving) {
         store.del(`campaigns/${ctx.cid}/drags/${sessionId}`);

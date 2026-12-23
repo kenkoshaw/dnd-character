@@ -23,7 +23,7 @@ export function showAccountDialog(parent, { name, characterCount, campaignCount,
     <div class="danger-zone">
       <h2>Delete account</h2>
       <p class="help">This permanently deletes your account, your <b>${plural(characterCount, 'character')}</b>
-      and the <b>${plural(campaignCount, 'campaign')}</b> you run, with every map, room and monster in them.
+      and the <b>${plural(campaignCount, 'campaign')}</b> you run, with every map, room and NPC in them.
       Players in those campaigns lose them too. It can't be undone.</p>
       <label for="acPw">Your password, to confirm</label>
       <input id="acPw" type="password" autocomplete="current-password">

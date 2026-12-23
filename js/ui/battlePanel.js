@@ -49,7 +49,7 @@ export function createBattlePanel({ onRender } = {}) {
         <ul>${list.map(c => `<li data-key="${esc(c.key)}"><span>${esc(c.name)}</span>${dm || c === mine
           ? `<input type="number" min="${INIT_MIN}" max="${INIT_MAX}" inputmode="numeric" aria-label="Initiative for ${esc(c.name)}">`
           : '<b></b>'}</li>`).join('')}</ul>
-        ${dm ? `<p class="help">Players type their own roll. You type the monsters', and can fill in anyone's.</p>
+        ${dm ? `<p class="help">Players type their own roll. You type the NPCs', and can fill in anyone's.</p>
             <button class="primary" data-a="begin">Begin battle</button><button data-a="end">Cancel</button>`
           : `<p class="help">${mine ? 'Roll a d20, add your initiative bonus and type the total.'
             : 'Waiting for the Dungeon Master to begin.'}</p>`}`;

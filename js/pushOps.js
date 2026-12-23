@@ -33,7 +33,7 @@ async function push(ev) {
     .filter(([, ch]) => !ch.hidden && roomOf(ch, fallbackRoom()) === ev.mapId && ch.positions?.[ev.mapId])
     .map(([id, ch]) => ({ kind: 'char', id, name: ch.name, owner: ch.owner, ...ch.positions[ev.mapId], size: 1 }));
   const mons = Object.entries(monsters)
-    .map(([id, m]) => ({ kind: 'monster', id, name: ctx.monsterLib?.[m.libRef]?.label || 'monster', x: m.x, y: m.y, size: m.size || 1 }));
+    .map(([id, m]) => ({ kind: 'monster', id, name: ctx.monsterLib?.[m.libRef]?.label || 'NPC', x: m.x, y: m.y, size: m.size || 1 }));
   const all = [...chars, ...mons];
   const target = all.find(t => t.kind === ev.targetKind && t.id === ev.targetId);
   // Moved since the shot: pushed already (a second window of mine), or gone.

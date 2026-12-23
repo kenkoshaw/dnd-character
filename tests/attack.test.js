@@ -93,7 +93,7 @@ test('aimProblem: players only their own character, in the viewed room; DM only 
   assert.match(aimProblem({ ...ok, attackerMap: null }), /not on the map/);
   const dm = { role: { kind: 'dm' }, attacker: { kind: 'monster', id: 'x' }, attackerMap: 'm1', viewMapId: 'm1' };
   assert.equal(aimProblem(dm), null);
-  assert.match(aimProblem({ ...dm, attacker: me }), /monsters/);
+  assert.match(aimProblem({ ...dm, attacker: me }), /NPCs/);
   assert.match(aimProblem({ ...dm, attackerMap: 'm2' }), /another room/);
 });
 
