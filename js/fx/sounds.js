@@ -167,6 +167,13 @@ const SOUNDS = {
   claw: (c, t) => {
     for (let i = 0; i < 3; i++) hiss(c, t, { kind: 'highpass', f0: 5000, f1: 3000, dur: 0.07, vol: 0.35, at: i * 0.075 });
   },
+  // a monster dies: a falling growl, a thud and a last low toll
+  death: (c, t) => {
+    tone(c, t, { type: 'sawtooth', f0: 240, f1: 45, dur: 0.7, vol: 0.4, att: 0.02, lp: 700 });
+    hiss(c, t, { kind: 'lowpass', f0: 900, f1: 150, dur: 0.6, vol: 0.35, att: 0.05 });
+    tone(c, t, { f0: 110, f1: 35, dur: 0.3, vol: 0.8, at: 0.5 });
+    tone(c, t, { type: 'triangle', f0: 98, dur: 1.1, vol: 0.3, at: 0.55 });
+  },
   // map ping: two clear bell notes
   ping: (c, t) => {
     tone(c, t, { f0: 988, dur: 0.25, vol: 0.3 });

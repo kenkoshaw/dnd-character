@@ -129,10 +129,34 @@ test('battle: initiative, turn order, movement budget, undo, dash, confirm, end 
   await drag(player, centre(13, 6), centre(14, 6));
   await expect(player.locator('.toast').last()).toHaveText("It isn't your turn.");
   expect(await cellOfChar()).toEqual([13, 6]);
-  // the DM is never limited: a goblin goes 9 squares, and Thorn can be moved off-turn
+
+  // the DM's monsters: 30 ft each, on their own turn only
+  const colOf = async id => Math.floor((await dbRead(`campaigns/${cid}/maps/${mapId}/monsters/${id}`)).x / MAP.cell);
+  await expect(dm.locator('#battle button')).toHaveText(['Dash', 'Next turn', 'End battle']);
   await drag(dm, centre(12, 3), centre(3, 3));
-  await expect.poll(async () => Math.floor((await dbRead(`campaigns/${cid}/maps/${mapId}/monsters/g1`)).x / MAP.cell)).toBe(3);
+  await expect.poll(() => colOf('g1')).toBe(6);
+  await drag(dm, centre(6, 3), centre(5, 3));
+  await expect(dm.locator('.toast').last()).toHaveText('It has no movement left this turn.');
+  await drag(dm, centre(13, 3), centre(11, 3)); // the other goblin has its own 30 ft
+  await expect.poll(() => colOf('g2')).toBe(11);
+  await expect.poll(async () => (await dbRead(`campaigns/${cid}/battle/turn`)).moved).toEqual({ g1: 30, g2: 10 });
+  await dm.keyboard.press('Control+z');
+  await expect.poll(() => colOf('g2')).toBe(13);
+  await expect.poll(async () => (await dbRead(`campaigns/${cid}/battle/turn`)).moved).toEqual({ g1: 30, g2: 0 });
+  await dm.locator('#battle [data-a=dash]').click();
+  await expect(dm.locator('#battle .battle-move')).toHaveText('Each may move 60 ft');
+  await drag(dm, centre(6, 3), centre(4, 3));
+  await expect.poll(() => colOf('g1')).toBe(4);
+  await drag(dm, centre(20, 12), centre(21, 12));
+  await expect(dm.locator('.toast').last()).toHaveText("It isn't Ogre's turn. End the battle to move it freely.");
+  expect(await colOf('o1')).toBe(20);
+  // the DM can't drag a character, but may place it anywhere, off-turn too
   await drag(dm, centre(13, 6), centre(13, 8));
+  await dm.waitForTimeout(200);
+  expect(await cellOfChar()).toEqual([13, 6]);
+  const spot = await mapPoint(dm, centre(13, 8).x, centre(13, 8).y);
+  await dm.mouse.click(spot.x, spot.y, { button: 'right' });
+  await dm.locator('.ctx-menu [data-id]').click();
   await expect.poll(cellOfChar).toEqual([13, 8]);
 
   // Next turn twice: the hidden ogre, then round 2 and Thorn again with a fresh 30 ft

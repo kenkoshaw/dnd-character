@@ -22,7 +22,7 @@ export function createRail(role) {
   const viewport = document.querySelector('#viewport');
 
   let activeTool = null;           // 'fog' | 'wall' | 'measure' | null (move)
-  const popovers = {};             // side → { el, name }: 'left' (map setup) and 'right'
+  const popovers = {};             // side → { el, name, onClose }: 'left' (map setup) and 'right'
   let options = null;
   const toolListeners = [];
 
@@ -79,11 +79,12 @@ export function createRail(role) {
   }
 
   // name: lets togglePopover close the panel its own button opened.
-  function showPopover(buildFn, { side: where = 'left', name = null } = {}) {
+  // onClose: runs when it goes, also when another panel takes its place.
+  function showPopover(buildFn, { side: where = 'left', name = null, onClose = null } = {}) {
     closePopover(where);
     const el = document.createElement('div');
     el.className = 'popover';
-    popovers[where] = { el, name };
+    popovers[where] = { el, name, onClose };
     (where === 'right' ? side : document.body).appendChild(el);
     buildFn(el);
     if (where === 'right') {
@@ -97,7 +98,12 @@ export function createRail(role) {
   }
   // where: only that side's panel; left out: both.
   function closePopover(where) {
-    for (const s of where ? [where] : Object.keys(popovers)) { popovers[s]?.el.remove(); delete popovers[s]; }
+    for (const s of where ? [where] : Object.keys(popovers)) {
+      const p = popovers[s];
+      delete popovers[s];
+      p?.el.remove();
+      p?.onClose?.();
+    }
   }
   // Buttons and hotkeys: open the named panel, or close it when it is open.
   function togglePopover(name, open) {

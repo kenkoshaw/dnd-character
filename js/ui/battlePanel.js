@@ -79,9 +79,12 @@ export function createBattlePanel({ onRender } = {}) {
     const current = parseKey(t.key);
     const ch = current?.kind === 'char' ? ctx.characters[current.id] : null;
     const budget = ch ? moveBudget(t, walkSpeed(ch)) : null;
+    const kind = current?.kind === 'monster' ? ctx.monsterLib?.[current.id] : null; // the DM plays these
     el.innerHTML = `<h3>⚔ Battle · Round ${esc(String(t.round ?? 1))}</h3>
       <ol>${order.map((o, i) => `<li class="${i === t.i ? 'current' : ''}"><span>${esc(shownName(o))}</span><b>${esc(String(o.init))}</b></li>`).join('')}</ol>
       ${budget && (dm || myTurn) ? `<p class="battle-move">Moved <b>${budget.used}</b> of ${budget.total} ft${t.confirmed ? ' · confirmed' : ''}</p>` : ''}
+      ${dm && kind ? `<p class="battle-move">Each may move <b>${moveBudget(t, walkSpeed(kind)).total}</b> ft</p>
+          <button data-a="dash" ${t.dashed ? 'disabled' : ''}>Dash</button>` : ''}
       ${myTurn ? `<p class="help">${t.confirmed ? 'Move confirmed. Take your actions, then end your turn.'
           : 'Your turn. Move in as many steps as you like; Ctrl+Z takes one back.'}</p>
           <button data-a="dash" ${t.dashed || t.confirmed ? 'disabled' : ''}>Dash</button>

@@ -6,7 +6,7 @@ import { roomOf } from './rooms.js';
 import { askConfirm } from './ui/ask.js';
 import { cellOf, cellKey } from './geometry.js';
 import {
-  combatants, battleOrder, turnFor, nextTurn, parseKey, playerMove, walkSpeed,
+  combatants, battleOrder, turnFor, nextTurn, parseKey, playerMove, monsterMove, walkSpeed,
 } from './battle.js';
 
 const path = () => `campaigns/${ctx.cid}/battle`;
@@ -23,6 +23,13 @@ export const fighters = () => combatants({
 export function myMove(charId) {
   const ch = ctx.characters[charId];
   return playerMove({ battle: ctx.battle, charId, charRoom: ch ? roomOfChar(ch) : null, speed: walkSpeed(ch) });
+}
+
+// The same for one of the DM's monsters in the room on screen.
+export function monsterMoveNow(id) {
+  const m = ctx.monsterData?.[id];
+  if (!m) return { free: true };
+  return monsterMove({ battle: ctx.battle, mapId: ctx.viewMapId, monster: { id, libRef: m.libRef }, lib: ctx.monsterLib?.[m.libRef] });
 }
 
 // Is a combatant still in the fight? A monster kind counts as present when
@@ -71,9 +78,11 @@ export const setInitiative = ({ kind, id }, value) =>
   store.write(`${path()}/init/${kind === 'char' ? 'chars' : 'monsters'}/${id}`, value);
 
 // Movement spent this turn, in feet (negative: an undone move gives it back).
-export function spendMove(ft) {
+// monsterId: each token of a monster kind has its own movement.
+export function spendMove(ft, monsterId = null) {
   const t = ctx.battle?.turn;
   if (!t || !ft) return Promise.resolve();
+  if (monsterId) return store.write(`${path()}/turn/moved/${monsterId}`, Math.max(0, (t.moved?.[monsterId] || 0) + ft));
   return store.write(`${path()}/turn/used`, Math.max(0, (t.used || 0) + ft));
 }
 

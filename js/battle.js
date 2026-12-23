@@ -6,7 +6,8 @@
 //   phase: 'initiative' | 'turns',
 //   init: { chars: {<charId>: n}, monsters: {<libRef>: n} },   typed-in rolls
 //   order: [{ key, name, init }],  set when the DM begins the turns
-//   turn: { n, i, round, key, charId?, used, dashed, confirmed },
+//   turn: { n, i, round, key, charId?, used, dashed, confirmed,
+//           moved?: {<monsterId>: ft} },   on a monster kind's turn, per token
 // }
 // A combatant's key is 'c:<charId>' or 'm:<libRef>': every monster of one
 // kind shares a turn. turn.n counts turns from 1 and never repeats.
@@ -87,8 +88,8 @@ export function nextTurn(battle, isPresent = () => true) {
   return turnFor(order, t.i, t.round + 1, t.n + 1); // nobody else is left: the same one again
 }
 
-// A character's walk speed in feet (30 when it has none).
-export const walkSpeed = ch => (Number.isFinite(ch?.speed) && ch.speed >= 0 ? ch.speed : 30);
+// Walk speed in feet of a character or a kind of monster (30 when it has none).
+export const walkSpeed = who => (Number.isFinite(who?.speed) && who.speed >= 0 ? who.speed : 30);
 
 // Movement this turn, in feet: Dash doubles the total.
 export function moveBudget(turn, speed) {
@@ -97,8 +98,8 @@ export function moveBudget(turn, speed) {
   return { total, used, left: Math.max(0, total - used) };
 }
 
-// What battle mode lets a PLAYER do with their character right now (the DM
-// is never limited).
+// What battle mode lets a player do with their character right now (the DM
+// may put a character anywhere at any time).
 //   → { free: true }             no battle here, or the character is not in it
 //   → { locked: true, reason }   may not move
 //   → { left, n }                may move up to `left` feet, in turn number n
@@ -112,4 +113,17 @@ export function playerMove({ battle, charId, charRoom, speed }) {
   if (t?.key !== key) return { locked: true, reason: "It isn't your turn." };
   if (t.confirmed) return { locked: true, reason: 'You confirmed your move. Take your actions, then press End turn.' };
   return { left: moveBudget(t, speed).left, n: t.n };
+}
+
+// The same for one of the DM's monsters. Free outside a battle, while
+// initiative is rolled, and for a kind that joined after the order was set.
+//   monster { id, libRef }, lib: its library entry
+export function monsterMove({ battle, mapId, monster, lib }) {
+  if (!battle || battle.mapId !== mapId || battle.phase !== 'turns') return { free: true };
+  const key = monsterKey(monster.libRef);
+  if (!(battle.order || []).some(o => o.key === key)) return { free: true };
+  const t = battle.turn;
+  const name = lib?.label || 'This monster';
+  if (t?.key !== key) return { locked: true, reason: `It isn't ${name}'s turn. End the battle to move it freely.` };
+  return { left: moveBudget({ ...t, used: t.moved?.[monster.id] }, walkSpeed(lib)).left, n: t.n };
 }

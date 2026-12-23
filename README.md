@@ -55,23 +55,41 @@ with HP tracking, live token movement with distance rulers.
   The panel on the right shows the turn order. On your turn you may move up to
   your walk speed, in as many steps as you like (Ctrl/⌘+Z takes a step back),
   **Dash** once to double it, **Confirm move** when you are done moving, and
-  **End turn** to pass on. Off your turn your token is locked. The DM can
-  always move anyone, moves the monsters on their turn, presses **Next turn**,
-  and ends the battle. Attacks and actions are left to the table.
+  **End turn** to pass on. Off your turn your token is locked. Monsters follow
+  the same rules: each token moves on its kind's turn, up to its walk speed
+  (or twice that after **Dash**). The DM presses **Next turn** and ends the
+  battle, which frees everyone again.
+- Boards: click a token to open its board on the right; click it again or ✕ to
+  close it. Your own board (**C**) has your health, attacks and other actions,
+  and *Edit my character*. On a monster, players see its name and picture, and
+  `***` for the rest.
+- The DM moves characters on purpose only, not by dragging: right-click a
+  square → **Move <name> here**, or *Move to…* on the character's board.
+- Monsters: a thick black ring marks every monster. On a monster's board the DM
+  types points and presses **Damage** or **Heal** (or types `-5` / `+5` and
+  Enter), shows or hides its health for the players, attacks, and edits its
+  name, max health, armour class and speed. At 0 health, or with **Kill**, it
+  dies with an effect everyone sees; Ctrl/⌘+Z brings it back.
 - D&D Beyond (optional): in the 🧝 panel, paste your D&D Beyond character
   link (the character must be **Public**). The board reads your walk speed,
   jump, HP, attacks and portrait, and draws a health ring round your token
   (upload a picture in the panel to use your own instead). Take damage
   on D&D Beyond, then press **Resync**. The DM can resync anyone with ↻ in
   ⚙ Settings. Needs the one-off proxy setup in `docs/ddb-proxy-setup.md`.
-- Attacks: players press ⚔ (or an attack on their character card), aim with
-  the mouse and click to fire; the DM right-clicks a monster and picks
-  "Attack: <name>" (attacks are added per monster type in 👾 Monsters). The
+- Attacks: open your board (or, as the DM, a monster's), click an attack, aim
+  with the mouse and click to fire. Attacks are added per monster type in
+  👾 Monsters. The
   line is solid to normal range and dashed to long range, counting 5 ft per
   square including diagonals; walls, fog (for players) and the first target
   stop it. Esc or right-click cancels. Everyone looking at that room sees the
-  effect and hears it, and the target shakes red. Nothing changes HP. Pick
+  effect and hears it, and the target shakes red. No attack changes HP. Pick
   each attack's effect in the 🧝 panel; 🔊/🔇 mutes sound for yourself.
+- Knockback: an attack marked "push 10 ft" moves its target straight away from
+  the attacker, until a wall, the map edge or another token stops it. The
+  distance comes from your D&D Beyond sheet (press **Resync** once for a
+  character linked before this existed) or from the box beside the attack in
+  the 🧝 panel. Everyone also has **Shove** (5 ft). The board doesn't know if
+  an attack hit: it always pushes, and the DM can take it back with Ctrl/⌘+Z.
 - Ping: press **P** to drop a pin where your mouse is for 1.5 seconds, with a
   chime (on a touch screen, hold a finger on the map). Everyone looking at that room sees
   it, in your health ring's colour with your character's name (yellow for the
@@ -79,8 +97,7 @@ with HP tracking, live token movement with distance rulers.
 - Measure: press 📏 (**R**), then press and drag on the map. A blue ruler shows the
   distance in feet (a diagonal square counts 5 ft); everyone
   sees it, and it goes when you let go. Esc puts the ruler away.
-- Hover any token to see its HP; click a character's name there to see
-  their stats and attacks.
+- Hover any token to see its name, and its health if you may.
 - Everything syncs live and persists — come back to the same URL next session.
 
 ## Notes and known behaviors
@@ -95,7 +112,11 @@ with HP tracking, live token movement with distance rulers.
   **Claim as Dungeon Master** owns the campaign; players claim their old
   characters with **This is mine** (`docs/firebase-setup.md`).
 - **Token under fog:** if the DM re-fogs the square a character stands on,
-  that player can't move until the DM reveals it or drags them out — intended.
+  that player can't move until the DM reveals it or moves them out — intended.
+- **Knockback needs the campaign owner's window open:** only the owner may move
+  monsters in the database, so their browser carries out every push.
+- **`***` hides a monster's numbers on screen only.** They are still in the
+  database, which anyone signed in can read (see Security).
 - **Cancelled drags** (alt-tab mid-drag) snap the token to its last streamed
   position, not the drag origin.
 - Safari stores token images as PNG instead of WebP (slightly larger, fine).

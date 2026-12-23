@@ -1,0 +1,194 @@
+// The board that opens on the right when a token is clicked: a character's
+// picture, health and actions, or a monster's. Your own character's actions
+// are buttons, and so are a monster's for the DM. Players see a monster's
+// numbers as *** unless the DM shows its health. It stays up to date while open.
+import * as store from '../store.js';
+import { ctx, toast } from '../campaign.js';
+import { esc } from './esc.js';
+import { effective, tokenImage, hpText, attackText, boardActions, SHOVE, ago } from '../ddb.js';
+import { monsterAttackList } from '../attack.js';
+import { cellOf, cellKey } from '../geometry.js';
+import { typedAmount } from '../hp.js';
+import { changeMonsterHp, killMonster } from '../monsterOps.js';
+import { walkSpeed } from '../battle.js';
+import { showCharacterPanel } from './characterPanel.js';
+
+const SECTIONS = [['A', 'Actions'], ['BA', 'Bonus Actions'], ['R', 'Reactions'], ['S', 'Other']];
+const ALSO = 'Dash, Disengage, Dodge, Help, Hide, Ready, Search, Use an Object';
+const MASK = '***';
+const SIZES = [[0.5, '¼ square'], [1, '1×1'], [2, '2×2']];
+
+const boardName = who => `board:${who.kind}:${who.id}`;
+const isDm = () => ctx.role?.kind === 'dm';
+const isMine = who => ctx.role?.kind === 'char' && who.kind === 'char' && ctx.role.charId === who.id;
+
+// who: {kind: 'char' | 'monster', id}. The same one again closes it.
+// openMonsters(libRef): the 👾 panel at that monster's attacks.
+export function toggleBoard(rail, who, openMonsters) {
+  if (rail !== ctx.rail || !find(who)) return;
+  rail.togglePopover(boardName(who), () => open(rail, who, openMonsters));
+}
+
+// The token's record while this browser may see it, else null.
+function find(who) {
+  if (who.kind === 'char') {
+    const ch = ctx.characters?.[who.id];
+    return ch && !ch.hidden ? ch : null;
+  }
+  const m = ctx.monsterData?.[who.id];
+  if (!m || !ctx.monsterLib?.[m.libRef] || !ctx.grid) return null;
+  const c = cellOf(m.x, m.y, ctx.grid);
+  return isDm() || ctx.revealed.has(cellKey(c.col, c.row)) ? m : null;
+}
+
+function open(rail, who, openMonsters) {
+  rail.showPopover(p => {
+    const el = document.createElement('div');
+    el.className = 'board';
+    p.appendChild(el);
+    let drawn = '';
+    const refresh = () => {
+      const data = find(who);
+      if (!data) { rail.closePopover('right'); return; }
+      const field = document.activeElement;
+      // Not under someone's fingers, nor over something typed and not used yet.
+      if ((el.contains(field) && field.matches('input, select'))
+        || [...el.querySelectorAll('input:not([type=checkbox])')].some(i => i.value !== i.defaultValue)) return;
+      const html = who.kind === 'char' ? characterHtml(who, data) : monsterHtml(data);
+      if (html === drawn) return;
+      const wasOpen = el.querySelector('details')?.open;
+      el.innerHTML = drawn = html;
+      if (wasOpen) el.querySelector('details').open = true;
+      bind(rail, el, who, openMonsters);
+    };
+    el.addEventListener('focusout', () => setTimeout(() => { if (el.isConnected) refresh(); }));
+    refresh();
+    ctx.tokenBoard = { refresh };
+    ctx.layers.tokens.select(who);
+  }, {
+    side: 'right', name: boardName(who),
+    onClose: () => { ctx.tokenBoard = null; ctx.layers?.tokens?.select(null); },
+  });
+}
+
+const head = (image, name) => `<div class="card-head"><img class="card-portrait" src="${esc(image)}" alt=""><h3>${esc(name)}</h3></div>`;
+const stats = rows => `<dl class="card-stats">${rows.filter(Boolean).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
+const hpBar = (cur, max) => `<div class="hpbar"><div style="width:${Math.max(0, Math.min(100, cur / max * 100)) || 0}%"></div></div>`;
+const list = rows => `<ul class="card-attacks">${rows.map(r => `<li>${r}</li>`).join('')}</ul>`;
+const button = (attack, withAct) => `<button class="card-attack" data-key="${esc(attack.key)}">${esc(attackText(attack, withAct))}</button>`;
+
+// ---- characters ----
+
+function characterHtml(who, ch) {
+  const d = ch.ddb;
+  const linked = Boolean(d?.hp);
+  const eff = linked ? effective(d) : null;
+  const mine = isMine(who);
+  const aimable = new Map(boardActions(ch).map(a => [a.key, a]));
+  // Characters synced before `ddb/actions` existed list their attacks only.
+  const items = d?.actions
+    ? Object.values(d.actions).sort((a, b) => a.order - b.order)
+        .filter(a => !a.attack || aimable.has(a.attack)) // hidden attacks
+        .map(a => ({ name: a.name, act: a.act, attack: a.attack ? aimable.get(a.attack) : null }))
+    : [...aimable.values()].filter(a => a.key !== SHOVE.key).map(a => ({ name: a.name, act: a.act, attack: a }));
+  items.push({ name: SHOVE.name, act: SHOVE.act, attack: aimable.get(SHOVE.key) });
+  const line = a => (a.attack ? (mine ? button(a.attack, false) : esc(attackText(a.attack, false))) : esc(a.name));
+  const section = ([act, title]) => {
+    const rows = items.filter(a => (SECTIONS.some(([k]) => k === a.act) ? a.act : 'S') === act);
+    const also = act === 'A' ? `<div class="help">Also: ${ALSO}</div>` : '';
+    return rows.length || also ? `<label>${title}</label>${rows.length ? list(rows.map(line)) : ''}${also}` : '';
+  };
+  return `${head(tokenImage(ch), ch.name)}
+    ${linked ? hpBar(eff.hpCur, eff.hpMax) : ''}
+    ${stats([linked && ['Health', hpText(eff)], ['Walk', `${linked ? eff.walk ?? ch.speed : ch.speed} ft`],
+      linked && eff.jumpLong !== null && ['Jump', `${eff.jumpLong} ft long · ${eff.jumpHigh} ft high`]])}
+    ${mine ? '<div class="help">Click an attack, then aim on the map. Esc cancels.</div>' : ''}
+    ${SECTIONS.map(section).join('')}
+    ${linked ? `<div class="help">From D&D Beyond · synced ${esc(ago(d.syncedAt))}</div>` : ''}
+    ${isDm() ? '<button data-b="place">Move to…</button>' : ''}
+    ${mine ? '<button data-b="edit">Edit my character</button>' : ''}`;
+}
+
+// ---- monsters ----
+
+const monsterActions = lib => [...monsterAttackList(lib), SHOVE].map(a => ({ ...a, act: null, save: false }));
+
+function monsterHtml(m) {
+  const lib = ctx.monsterLib[m.libRef];
+  const top = head(lib.imageB64, lib.label);
+  const hp = `${m.hp.cur}/${m.hp.max}`;
+  if (!isDm()) {
+    return `${top}${m.hpVisible ? hpBar(m.hp.cur, m.hp.max) : ''}
+      ${stats([['Health', m.hpVisible ? hp : MASK], ['Armour class', MASK], ['Walk', MASK]])}
+      <label>Actions</label>${list([MASK])}`;
+  }
+  return `${top}${hpBar(m.hp.cur, m.hp.max)}
+    ${stats([['Health', hp], ['Armour class', lib.ac ?? '–'], ['Walk', `${walkSpeed(lib)} ft`]])}
+    <div class="hp-change"><input id="mbAmount" inputmode="numeric" placeholder="Points" aria-label="Points of damage or healing">
+      <button data-b="damage">Damage</button><button data-b="heal">Heal</button></div>
+    <label class="check"><input id="mbVis" type="checkbox" ${m.hpVisible ? 'checked' : ''}> Players see its health</label>
+    <label>Actions</label>${list(monsterActions(lib).map(a => button(a, false)))}
+    <button data-b="attacks">Edit attacks</button>
+    <details><summary>Edit details</summary>
+      <label for="mbName">Name</label><input id="mbName" maxlength="40" value="${esc(lib.label)}">
+      <label for="mbMax">Max health</label><input id="mbMax" type="number" min="1" value="${esc(m.hp.max)}">
+      <label for="mbAc">Armour class</label><input id="mbAc" type="number" min="0" value="${esc(lib.ac ?? '')}">
+      <label for="mbSpeed">Walk speed (ft)</label><input id="mbSpeed" type="number" min="0" step="5" value="${esc(walkSpeed(lib))}">
+      <label for="mbSize">Size</label><select id="mbSize">${SIZES.map(([v, t]) => `<option value="${v}"${v === (m.size || 1) ? ' selected' : ''}>${t}</option>`).join('')}</select>
+      <div class="help">Name, armour class and speed change for every ${esc(lib.label)}.</div>
+      <button class="primary" data-b="save">Save</button>
+    </details>
+    <button class="danger" data-b="kill">💀 Kill</button>`;
+}
+
+// ---- what the buttons do ----
+
+function bind(rail, el, who, openMonsters) {
+  const q = sel => el.querySelector(sel);
+  const attempt = promise => promise.catch(err => toast(err.message));
+  el.querySelectorAll('.card-attack').forEach(b => b.addEventListener('click', () => {
+    const data = find(who);
+    if (!data) return;
+    const actions = who.kind === 'char' ? boardActions(data) : monsterActions(ctx.monsterLib[data.libRef]);
+    ctx.startAttack?.(who, actions.find(a => a.key === b.dataset.key));
+  }));
+  const on = (name, fn) => q(`[data-b=${name}]`)?.addEventListener('click', fn);
+  if (who.kind === 'char') {
+    on('edit', () => showCharacterPanel(rail, who.id));
+    on('place', () => ctx.placeCharacter?.(who.id));
+    return;
+  }
+  if (!isDm()) return;
+  // "7" is 7 points of whatever the button says; a typed sign decides itself.
+  const change = sign => {
+    const box = q('#mbAmount');
+    const n = typedAmount(box.value), signed = /^\s*[+-]/.test(box.value);
+    if (n === null) { toast('Type how many points first.'); box.focus(); return; }
+    box.value = '';
+    box.blur();
+    attempt(changeMonsterHp(who.id, signed ? n : sign * n));
+  };
+  q('#mbAmount').addEventListener('keydown', e => { if (e.key === 'Enter') change(-1); });
+  on('damage', () => change(-1));
+  on('heal', () => change(1));
+  on('kill', () => attempt(killMonster(who.id)));
+  on('attacks', () => openMonsters(ctx.monsterData[who.id].libRef));
+  const base = `campaigns/${ctx.cid}/maps/${ctx.viewMapId}/monsters/${who.id}`;
+  q('#mbVis').addEventListener('change', e => { e.target.blur(); attempt(store.patch(base, { hpVisible: e.target.checked })); });
+  on('save', () => {
+    const m = find(who);
+    const max = Math.round(Number(q('#mbMax').value));
+    const ac = q('#mbAc').value === '' ? null : Math.max(0, Math.round(Number(q('#mbAc').value)));
+    const label = q('#mbName').value.trim();
+    if (!m || !label || !(max > 0)) { toast('It needs a name and a max health.'); return; }
+    const speed = Math.max(0, Math.round(Number(q('#mbSpeed').value)) || 0), size = Number(q('#mbSize').value);
+    q('details').open = false;
+    el.querySelectorAll('details input').forEach(i => { i.defaultValue = i.value; }); // used: no longer holds back the redraw
+    attempt(Promise.all([
+      store.patch(base, { hp: { cur: Math.min(m.hp.cur, max), max }, size }),
+      // the next ones placed of this kind get the new max too
+      store.patch(`campaigns/${ctx.cid}/monsterLibrary/${m.libRef}`,
+        { label, ac, speed, ...(max !== m.hp.max ? { defaultMaxHp: max } : {}) }),
+    ]));
+  });
+}

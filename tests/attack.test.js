@@ -273,3 +273,19 @@ test('newAttackKey: sorts by creation time and uses only Firebase-safe character
   assert.ok(a < b);
   assert.match(a, /^[a-z0-9]+$/);
 });
+
+test('a push travels with the shot only when something was hit', () => {
+  const shot = { sid: 's', mapId: 'm', from: { x: 0, y: 0 }, to: { x: 50, y: 0 }, effect: 'punch', attackName: 'Shove', uid: 'u', at: 1, push: 12 };
+  const ev = fxEvent({ ...shot, target: { kind: 'monster', id: 'g1' }, targetAt: { x: 75.25, y: 25, r: 20 } });
+  assert.equal(ev.push, 10);
+  assert.deepEqual(ev.targetAt, { x: 75.25, y: 25 });
+  assert.equal('push' in fxEvent({ ...shot, target: null }), false);
+  assert.equal('push' in fxEvent({ ...shot, push: 0, target: { kind: 'monster', id: 'g1' }, targetAt: { x: 1, y: 1 } }), false);
+});
+
+test('monster attacks keep a push', () => {
+  const a = cleanMonsterAttack({ name: 'Ram', range: 5, effect: '', push: '10' });
+  assert.equal(a.push, 10);
+  assert.equal(monsterAttackList({ attacks: { k: a } })[0].push, 10);
+  assert.equal('push' in cleanMonsterAttack({ name: 'Bite', range: 5, effect: '', push: '' }), false);
+});

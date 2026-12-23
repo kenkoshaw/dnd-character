@@ -1,0 +1,58 @@
+// Carries out the push of an attack that hit. Players may not write monsters,
+// so the campaign owner's browser does it: it sees every attack event, checks
+// it, and moves the target. With the owner away, nothing is pushed.
+import * as store from './store.js';
+import { ctx, fallbackRoom, toast } from './campaign.js';
+import { roomOf } from './rooms.js';
+import { recordMove } from './moves.js';
+import { pushedTo } from './knockback.js';
+import { FX_MAX_AGE_MS } from './attack.js';
+
+const PUSH_DELAY_MS = 450; // about when the blow lands
+
+export function applyPush(ev) {
+  if (!(ev?.push > 0) || !ev.targetAt || !ctx.meta?.owner || ctx.meta.owner !== ctx.uid) return;
+  if (!(store.serverNow() - ev.at <= FX_MAX_AGE_MS)) return;
+  const cid = ctx.cid;
+  setTimeout(() => { if (ctx.cid === cid) push(ev).catch(err => toast(err.message)); }, PUSH_DELAY_MS);
+}
+
+// The room's grid, walls, size and monsters, also when it isn't the one on screen.
+async function roomState(mapId) {
+  if (mapId === ctx.viewMapId && ctx.grid) return { grid: ctx.grid, walls: ctx.walls, mapSize: ctx.mapSize, monsters: ctx.monsterData || {} };
+  const base = `campaigns/${ctx.cid}/maps/${mapId}`;
+  const [grid, walls, w, h, monsters] = await Promise.all(
+    ['grid', 'walls', 'image/w', 'image/h', 'monsters'].map(p => store.readOnce(`${base}/${p}`)));
+  return { grid, walls: new Set(Object.keys(walls || {})), mapSize: { w, h }, monsters: monsters || {} };
+}
+
+async function push(ev) {
+  const { grid, walls, mapSize, monsters } = await roomState(ev.mapId);
+  if (!grid) return;
+  const chars = Object.entries(ctx.characters)
+    .filter(([, ch]) => !ch.hidden && roomOf(ch, fallbackRoom()) === ev.mapId && ch.positions?.[ev.mapId])
+    .map(([id, ch]) => ({ kind: 'char', id, name: ch.name, owner: ch.owner, ...ch.positions[ev.mapId], size: 1 }));
+  const mons = Object.entries(monsters)
+    .map(([id, m]) => ({ kind: 'monster', id, name: ctx.monsterLib?.[m.libRef]?.label || 'monster', x: m.x, y: m.y, size: m.size || 1 }));
+  const all = [...chars, ...mons];
+  const target = all.find(t => t.kind === ev.targetKind && t.id === ev.targetId);
+  // Moved since the shot: pushed already (a second window of mine), or gone.
+  if (!target || Math.hypot(target.x - ev.targetAt.x, target.y - ev.targetAt.y) > 1) return;
+  // A player pushes monsters only, from where their own character stands.
+  if (ev.by !== ctx.uid && !(target.kind === 'monster'
+    && chars.some(c => c.owner === ev.by && Math.hypot(c.x - ev.from.x, c.y - ev.from.y) < grid.cellPx))) return;
+
+  const to = pushedTo({
+    from: ev.from, target, ft: ev.push, grid, mapSize, walls,
+    others: all.filter(t => t !== target && !(Math.abs(t.x - ev.from.x) < 1 && Math.abs(t.y - ev.from.y) < 1)),
+  });
+  if (!to.ft) return;
+  const written = store.patch(target.kind === 'char'
+    ? `campaigns/${ctx.cid}/characters/${target.id}/positions/${ev.mapId}`
+    : `campaigns/${ctx.cid}/maps/${ev.mapId}/monsters/${target.id}`, { x: to.x, y: to.y });
+  const before = { x: target.x, y: target.y };
+  recordMove(target.kind === 'char'
+    ? { kind: 'char', id: target.id, label: target.name, before: { room: ev.mapId, ...before } }
+    : { kind: 'monster', mapId: ev.mapId, id: target.id, label: target.name, before });
+  await written;
+}

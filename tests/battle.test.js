@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   charKey, monsterKey, parseKey, cleanInitiative, combatants, initiativeOf, battleOrder,
-  turnFor, nextTurn, walkSpeed, moveBudget, playerMove,
+  turnFor, nextTurn, walkSpeed, moveBudget, playerMove, monsterMove,
 } from '../js/battle.js';
 
 test('keys: characters and monster kinds, parsed back; junk is null', () => {
@@ -108,4 +108,22 @@ test('playerMove: free outside the battle, locked off-turn, a budget on your tur
   assert.deepEqual(ask(inTurns({ ...turnFor(order, 0, 2, 5), used: 10 })), { left: 20, n: 5 });
   assert.deepEqual(ask(inTurns({ ...turnFor(order, 0, 2, 5), used: 10, dashed: true })), { left: 50, n: 5 });
   assert.equal(ask(inTurns({ ...turnFor(order, 0, 1, 1), used: 10, confirmed: true })).locked, true);
+});
+
+test('monsterMove: free outside turns, locked off-turn, each token its own budget', () => {
+  const lib = { label: 'Goblin', speed: 30 };
+  const monster = { id: 'g1', libRef: 'gob' };
+  const battle = { mapId: 'm1', phase: 'turns', order: [{ key: 'c:a' }, { key: 'm:gob' }], turn: { n: 2, i: 1, round: 1, key: 'm:gob', used: 0, dashed: false } };
+  const ask = (b, extra = {}) => monsterMove({ battle: b, mapId: 'm1', monster, lib, ...extra });
+  assert.deepEqual(ask(null), { free: true });
+  assert.deepEqual(ask({ ...battle, phase: 'initiative' }), { free: true });
+  assert.deepEqual(ask(battle, { mapId: 'm2' }), { free: true });
+  assert.deepEqual(ask(battle, { monster: { id: 'o1', libRef: 'ogre' } }), { free: true }); // joined later
+  assert.deepEqual(ask(battle), { left: 30, n: 2 });
+  const used = { ...battle, turn: { ...battle.turn, moved: { g1: 25, g2: 30 } } };
+  assert.equal(ask(used).left, 5);
+  assert.equal(ask(used, { monster: { id: 'g2', libRef: 'gob' } }).left, 0);
+  assert.equal(ask({ ...used, turn: { ...used.turn, dashed: true } }).left, 35);
+  assert.equal(ask(battle, { lib: { label: 'Goblin' } }).left, 30); // no speed set
+  assert.match(ask({ ...battle, turn: { ...battle.turn, key: 'c:a' } }).reason, /isn't Goblin's turn/);
 });

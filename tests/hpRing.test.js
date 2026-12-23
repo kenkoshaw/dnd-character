@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ringDash, ringSvg, RING_RADIUS } from '../js/hpRing.js';
+import { ringDash, ringSvg, RING_RADIUS, enemyRingSvg } from '../js/hpRing.js';
 
 const C = 2 * Math.PI * RING_RADIUS;
 
@@ -19,4 +19,11 @@ test('ringSvg: starts at 12 o\'clock, rejects non-hex colours, red track at 0 HP
   assert.match(svg, /stroke="#3366ff" stroke-width/);
   assert.match(ringSvg(10, 38, 'red" onload="x'), /stroke="#52c46a"/);
   assert.match(ringSvg(0, 38, '#3366ff'), /stroke="#e05050" stroke-opacity/);
+});
+
+test('enemyRingSvg: a full black ring; health only when given', () => {
+  assert.match(enemyRingSvg(), /stroke="#000"/);
+  assert.doesNotMatch(enemyRingSvg(), /dasharray/);
+  assert.match(enemyRingSvg({ cur: 5, max: 10 }), new RegExp(`stroke-dasharray="${(C / 2).toFixed(2)} `));
+  assert.match(enemyRingSvg({ cur: '"><img>', max: 10 }), /stroke-dasharray="(NaN|0\.00) /); // never the text itself
 });

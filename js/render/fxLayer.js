@@ -1,7 +1,7 @@
 import { ctx } from '../campaign.js';
 import * as store from '../store.js';
-import { playEffect, hitReaction } from '../fx/effects.js';
-import { playableEvent } from '../attack.js';
+import { playEffect, playDeath, hitReaction } from '../fx/effects.js';
+import { playableEvent, FX_MAX_AGE_MS } from '../attack.js';
 import { cellOf, cellKey } from '../geometry.js';
 
 const HIDDEN_SHOT_DELAY_MS = 300;
@@ -34,5 +34,16 @@ export function createFxLayer(worldEl) {
     playEffect(el, ev.effect, ev.from, ev.to, { cellPx: ctx.grid.cellPx, hit: targetId !== null }).then(react);
   }
 
-  return { el, play };
+  // A monster was killed (monsterOps.js). Players see it only on a square they
+  // can see, like the monster itself.
+  function die(ev) {
+    const image = ctx.monsterLib?.[ev.libRef]?.imageB64;
+    if (!ctx.grid || ev.mapId !== ctx.viewMapId || !image || !(store.serverNow() - ev.at <= FX_MAX_AGE_MS)) return;
+    if (![ev.x, ev.y, ev.size].every(Number.isFinite)) return;
+    const c = cellOf(ev.x, ev.y, ctx.grid);
+    if (ctx.role?.kind !== 'dm' && !ctx.revealed.has(cellKey(c.col, c.row))) return;
+    playDeath(el, { x: ev.x, y: ev.y, side: ctx.grid.cellPx * ev.size, image });
+  }
+
+  return { el, play, die };
 }

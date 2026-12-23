@@ -3,8 +3,6 @@ import { sessionId } from '../session.js';
 import { ctx, toast, fallbackRoom } from '../campaign.js';
 import { cellKey } from '../geometry.js';
 import { roomOf } from '../rooms.js';
-import { boardAttacks, attackText } from '../ddb.js';
-import { esc } from '../ui/esc.js';
 import {
   aimProblem, computeAim, visibleMonsterTargets, characterTargets, chosenEffect, fxEvent, FX_LIFETIME_MS,
 } from '../attack.js';
@@ -40,7 +38,8 @@ export function createAttackTool(rail) {
     const problem = aimProblem({ role: ctx.role, attacker, attackerMap: me?.mapId ?? null, viewMapId: ctx.viewMapId });
     if (problem || !ctx.grid) { toast(problem || 'No map to aim on yet.'); return; }
     end();
-    if (rail.getTool()) rail.setTool(null); // one thing at a time on the map
+    rail.closeExclusive(); // one thing at a time on the map
+    if (rail.getTool()) rail.setTool(null);
     aim = { attacker, attack, mapId: ctx.viewMapId, last: null, frame: 0, svg: makeSvg(), off: [] };
     const on = (target, type, fn, opt) => { target.addEventListener(type, fn, opt); aim.off.push(() => target.removeEventListener(type, fn, opt)); };
     aim.off.push(ctx.world.registerHandler(onPointerDown));
@@ -110,7 +109,7 @@ export function createAttackTool(rail) {
     if (hit) set(ring, { cx: hit.x, cy: hit.y, r: hit.r + 5 / z, 'stroke-width': 3 / z });
     else ring.style.display = 'none';
     set(label, { x: r.end.x + 14 / z, y: r.end.y - 14 / z, 'font-size': 18 / z, 'stroke-width': 3 / z });
-    label.textContent = `${aim.attack.name} · ${r.ft} ft${r.longRange ? ' · long range' : ''}`;
+    label.textContent = `${aim.attack.name} · ${r.ft} ft${r.longRange ? ' · long range' : ''}${hit && aim.attack.push ? ` · push ${aim.attack.push} ft` : ''}`;
   }
 
   // Mouse: a press fires (left button) or is swallowed: no pan, no token drag.
@@ -150,7 +149,7 @@ export function createAttackTool(rail) {
   }
 
   // The click that follows the press must not reach the token under the pointer
-  // (it would open a monster's HP panel).
+  // (it would open that token's board).
   function swallowNextClick() {
     const stop = ev => { ev.stopPropagation(); ev.preventDefault(); };
     addEventListener('click', stop, { capture: true, once: true });
@@ -165,6 +164,7 @@ export function createAttackTool(rail) {
     const ev = fxEvent({
       sid: sessionId, mapId, from: c.me.pos, to: c.result.end, effect: chosenEffect(saved, attack),
       target: c.result.target, attackName: attack.name, uid: ctx.uid, at: store.serverNow(),
+      push: attack.push, targetAt: c.hit,
     });
     end();
     store.pushExpiring(`campaigns/${ctx.cid}/fx`, ev, FX_LIFETIME_MS).catch(err => toast(err.message));
@@ -182,23 +182,5 @@ export function createAttackTool(rail) {
     aim = null;
   }
 
-  // ⚔ top bar button (players): my attacks as buttons.
-  function showPopover() {
-    const charId = ctx.role?.kind === 'char' ? ctx.role.charId : null;
-    const ch = ctx.characters?.[charId];
-    if (!ch) return;
-    const list = boardAttacks(ch);
-    rail.showPopover(p => {
-      p.innerHTML = `<h3>Attack</h3>
-        <ul class="card-attacks">${list.map(a =>
-          `<li><button class="card-attack" data-key="${esc(a.key)}">${esc(attackText(a))}</button></li>`).join('')}</ul>
-        <div class="help">Pick an attack, aim with the mouse and click to fire. Esc or right-click cancels. On touch, press and drag to aim, lift to fire, or lift on your own token to cancel.</div>`;
-      p.querySelectorAll('.card-attack').forEach(b => b.addEventListener('click', () => {
-        rail.closePopover();
-        start({ kind: 'char', id: charId }, list.find(a => a.key === b.dataset.key));
-      }));
-    }, { side: 'right', name: 'attack' });
-  }
-
-  return { start, cancel: end, showPopover, dispose: end };
+  return { start, cancel: end, dispose: end };
 }
