@@ -122,11 +122,11 @@ export function createTokenLayer(worldEl) {
       if (ctx.battle?.turn?.key === monsterKey(m.libRef)) el.classList.add('turn');
       el.dataset.monsterId = id;
       el.style.cssText = `width:${side}px;height:${side}px;left:${m.x - side / 2}px;top:${m.y - side / 2}px`;
-      el.innerHTML = `<img src="${lib.imageB64}" draggable="false">`;
+      el.innerHTML = `<img src="${esc(lib.imageB64)}" draggable="false">`;
       el.tipHtml = () => {
         if (!(isDm || m.hpVisible)) return esc(lib.label);
         const pct = Math.max(0, Math.min(100, (m.hp.cur / m.hp.max) * 100));
-        return `${esc(lib.label)} · ${m.hp.cur}/${m.hp.max}<div class="hpbar"><div style="width:${pct}%"></div></div>`;
+        return `${esc(lib.label)} · ${esc(m.hp.cur)}/${esc(m.hp.max)}<div class="hpbar"><div style="width:${pct}%"></div></div>`;
       };
       el.addEventListener('mouseenter', () => showTip(el));
       el.addEventListener('mouseleave', hideTipSoon);
