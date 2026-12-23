@@ -139,6 +139,67 @@ export function segmentBlocked(p1, p2, walls, grid) {
   return scanEdges(p1, p2, walls, grid, k => edgeHit(k, p1, p2, grid) !== null);
 }
 
+// ---- a token's body ----
+
+// A wall may overlap a token by this much of the token's width.
+const OVERLAP = 0.1;
+// How close a token's centre may come to a wall. width: the token's, world px.
+export const wallClearance = width => width * (0.5 - OVERLAP);
+
+const pointSegDist = (p, x1, y1, x2, y2) => {
+  const dx = x2 - x1, dy = y2 - y1;
+  const t = Math.max(0, Math.min(1, ((p.x - x1) * dx + (p.y - y1) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(p.x - x1 - t * dx, p.y - y1 - t * dy);
+};
+
+// Does moving a token's centre p1→p2 push it into a wall: closer than
+// `clearance` AND closer than it started? So a token that already overlaps a
+// wall (a big one, or a wall drawn over it) can still move along it or away.
+// It never crosses one.
+export function bodyBlocked(p1, p2, clearance, walls, grid) {
+  const lo = { x: Math.min(p1.x, p2.x) - clearance, y: Math.min(p1.y, p2.y) - clearance };
+  const hi = { x: Math.max(p1.x, p2.x) + clearance, y: Math.max(p1.y, p2.y) + clearance };
+  const near = [];
+  scanEdges(lo, hi, walls, grid, k => {
+    const s = edgeSegment(k, grid);
+    if (s) near.push([k, s, pointSegDist(p1, s.x1, s.y1, s.x2, s.y2)]);
+    return false;
+  });
+  // How close the centre may come: a long wall is many edges, so the start's
+  // distance is to the nearest of them all.
+  const limit = near.reduce((min, [, , d]) => Math.min(min, d), clearance);
+  return near.some(([k, s, fromStart]) => {
+    if (edgeHit(k, p1, p2, grid) !== null && fromStart > EPS) return true;
+    return Math.min(
+      pointSegDist(p2, s.x1, s.y1, s.x2, s.y2),
+      pointSegDist({ x: s.x1, y: s.y1 }, p1.x, p1.y, p2.x, p2.y),
+      pointSegDist({ x: s.x2, y: s.y2 }, p1.x, p1.y, p2.x, p2.y)) < limit - EPS;
+  });
+}
+
+// The furthest a token's centre gets on the straight line p→q before the walls
+// stop it.
+export function advanceTo(p, q, clearance, walls, grid) {
+  if (!bodyBlocked(p, q, clearance, walls, grid)) return q;
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 20; i++) {
+    const t = (lo + hi) / 2;
+    const m = { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t };
+    if (bodyBlocked(p, m, clearance, walls, grid)) hi = t; else lo = t;
+  }
+  return { x: p.x + (q.x - p.x) * lo, y: p.y + (q.y - p.y) * lo };
+}
+
+// Where a dragged token gets to on its way from `from` to `to`: as far as the
+// walls let it, then sliding along them, across and then down.
+// canStand(point) → boolean, optional: rules out a slide (fog, for players).
+export function slideTo(from, to, clearance, walls, grid, canStand = () => true) {
+  const step = (p, q) => { const r = advanceTo(p, q, clearance, walls, grid); return canStand(r) ? r : p; };
+  let at = step(from, to);
+  at = step(at, { x: to.x, y: at.y });
+  return step(at, { x: at.x, y: to.y });
+}
+
 // ---- the map edge ----
 
 // Is this square on the map? Its centre must lie inside the picture

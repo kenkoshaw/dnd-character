@@ -170,6 +170,10 @@ test('walls stop a monster the DM drags outside a battle; it can go round', asyn
   await expect(dm.locator('#walls path').first()).toHaveAttribute('d', /M/);
   await dragMap(dm, centre(9, 6), centre(13, 6));
   await expect.poll(() => monsterAt('g1')).toEqual([10, 6]);
+  // its edge stops at the wall: the centre stays 40% of a square short of it
+  const square = centre(1, 0).x - centre(0, 0).x;
+  const x = async () => Object.values(await dbRead(`campaigns/${cid}/maps/${mapId}/monsters`))[0].x;
+  await expect.poll(async () => Math.abs(await x() - (centre(10, 6).x + square * 0.1))).toBeLessThan(2);
   // round the end of the wall
   await dragMap(dm, centre(10, 6), centre(10, 8));
   await expect.poll(() => monsterAt('g1')).toEqual([10, 8]);
@@ -198,6 +202,10 @@ test('knockback: a shove moves the target, a wall stops it, monsters push too', 
   await expect(player.locator('.board .card-attack', { hasText: 'push 20 ft' })).toBeVisible();
   await shove(9, 6);
   await expect.poll(() => monsterAt('g1')).toEqual([10, 6]);
+  // one square and then on to the wall: the centre ends 40% of a square short of it
+  const square = centre(1, 0).x - centre(0, 0).x;
+  const x = async () => Object.values(await dbRead(`campaigns/${cid}/maps/${mapId}/monsters`))[0].x;
+  await expect.poll(async () => Math.abs(await x() - (centre(10, 6).x + square * 0.1))).toBeLessThan(2);
 
   // the goblin rams Thorn 10 ft the other way
   await dragMap(dm, centre(10, 6), centre(9, 6));

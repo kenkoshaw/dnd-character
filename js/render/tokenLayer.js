@@ -6,7 +6,7 @@ import { roomOf, moveUpdate } from '../rooms.js';
 import { recordMove } from '../moves.js';
 import { myMove, monsterMoveNow, spendMove } from '../battleOps.js';
 import { charKey, monsterKey, walkSpeed } from '../battle.js';
-import { insideMap, clampIntoMap, segmentBlocked } from '../walls.js';
+import { insideMap, clampIntoMap, slideTo, wallClearance } from '../walls.js';
 import { esc } from '../ui/esc.js';
 import { ringSvg, enemyRingSvg } from '../hpRing.js';
 import { effective, tokenImage, hpText } from '../ddb.js';
@@ -259,8 +259,12 @@ export function createTokenLayer(worldEl) {
           w = clampIntoMap(w.x, w.y, ctx.grid, ctx.mapSize.w, ctx.mapSize.h);
         w = clampToRevealed(w.x, w.y, last, ctx.grid, ctx.revealed);
       }
-      // Walls refuse a step, the DM's monsters too: stay at the last allowed point.
-      if (segmentBlocked(last, w, ctx.walls, ctx.grid)) w = { x: last.x, y: last.y };
+      // Walls stop the token's edge, the DM's monsters too.
+      w = slideTo(last, w, wallClearance(parseFloat(el.style.width)), ctx.walls, ctx.grid,
+        isDm ? undefined : p => {
+          const c = cellOf(p.x, p.y, ctx.grid);
+          return ctx.revealed.has(cellKey(c.col, c.row));
+        });
       // Out of movement: stay at the last point within it.
       if (feetLeft !== null && distanceFt(start, w, ctx.grid) > feetLeft) w = { x: last.x, y: last.y };
       last = w;

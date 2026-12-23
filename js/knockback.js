@@ -1,6 +1,6 @@
 // Pushing a token away from whoever hit it. Pure: no DOM, no Firebase.
 // Spaces as in geometry.js: world px, grid = { cellPx, offX, offY }.
-import { insideMap, segmentBlocked } from './walls.js';
+import { insideMap, advanceTo, wallClearance } from './walls.js';
 
 export const MAX_PUSH_FT = 60;
 
@@ -25,7 +25,7 @@ export function pushDirection(a, b) {
   return { dx: Math.round(Math.cos(angle)), dy: Math.round(Math.sin(angle)) };
 }
 
-// The points of a token that must stay clear of walls and on the map: its
+// The points of a token that must stay on the map: its
 // centre, or the four square centres a 2×2 token covers.
 function bodyPoints(p, size, cellPx) {
   if (size < 2) return [p];
@@ -39,8 +39,8 @@ const overlaps = (a, b, cellPx) => {
 };
 
 // Pushes a token square by square, straight away from `from`, until the
-// distance is used up or the next square is behind a wall, off the map or
-// taken by another token.
+// distance is used up, a wall stops it (part of a square on, if there is room)
+// or the next square is off the map or taken by another token.
 //   target  {x, y, size}; others [{x, y, size}] (size in squares)
 //   mapSize {w, h}; walls: Set of edge keys
 // → {x, y, ft} where it ends up and how far that was
@@ -52,14 +52,15 @@ export function pushedTo({ from, target, ft, grid, mapSize, walls, others = [] }
   const inWay = others.filter(o => !overlaps({ ...at, size }, o, grid.cellPx));
   for (let left = cleanPush(ft); dir && left > 0; left -= 5) {
     const next = { x: at.x + dir.dx * grid.cellPx, y: at.y + dir.dy * grid.cellPx };
-    const before = bodyPoints(at, size, grid.cellPx), after = bodyPoints(next, size, grid.cellPx);
-    const blocked = after.some((p, i) => !insideMap(p.x, p.y, grid, mapSize.w, mapSize.h)
-        || segmentBlocked(before[i], p, walls, grid)
-        || (size >= 2 && segmentBlocked(p, after[(i + 1) % after.length], walls, grid))) // no wall through its middle
-      || inWay.some(o => overlaps({ ...next, size }, o, grid.cellPx));
+    const stop = advanceTo(at, next, wallClearance(size * grid.cellPx), walls, grid);
+    const gone = Math.hypot(stop.x - at.x, stop.y - at.y);
+    const blocked = gone < 1
+      || bodyPoints(stop, size, grid.cellPx).some(p => !insideMap(p.x, p.y, grid, mapSize.w, mapSize.h))
+      || inWay.some(o => overlaps({ ...stop, size }, o, grid.cellPx));
     if (blocked) break;
-    at = next;
-    moved += 5;
+    moved += 5 * gone / Math.hypot(next.x - at.x, next.y - at.y); // the share of this step
+    at = stop;
+    if (stop !== next) break; // against a wall
   }
-  return { ...at, ft: moved };
+  return { ...at, ft: Math.round(moved * 10) / 10 };
 }
