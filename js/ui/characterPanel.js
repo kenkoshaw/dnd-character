@@ -19,7 +19,7 @@ export function showCharacterPanel(rail, charId) {
   rail.showPopover(p => {
     p.innerHTML = `<h3>Your character</h3>
       <label>Name</label><input id="cpName" value="${esc(ch.name)}">
-      ${linked ? '' : `<label>Walk speed (ft)</label><input id="cpSpeed" type="number" step="5" min="0" value="${ch.speed}">`}
+      ${linked ? '' : `<label>Walk speed (ft)</label><input id="cpSpeed" type="number" step="5" min="0" value="${esc(ch.speed)}">`}
       <label>Replace image</label><input id="cpImg" type="file" accept="image/*">
       ${portrait && !ownPicture ? '<div class="help">Using your D&D Beyond picture. Choose a file to use your own instead.</div>' : ''}
       ${portrait && ownPicture ? '<button id="cpDdbPic">Use D&D Beyond picture</button>' : ''}
