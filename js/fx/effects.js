@@ -1,7 +1,7 @@
 // Attack effects: a few SVG elements animated with the Web Animations API,
 // drawn inside a world-space layer so they pan and zoom with the map.
 // Nothing here runs at import time, so the pure parts work in Node.
-import { playSound, playHitSound } from './sounds.js';
+import { playSound, playHitSound, isAttackSound } from './sounds.js';
 
 // kind: 'ranged' flies from attacker to target, 'melee' plays at the target.
 // color is used by the reduced-motion version.
@@ -475,9 +475,9 @@ function dispose(e) {
 // lands, so ranged effects end with an impact burst (fireball always bursts).
 // The effect's sound plays at launch. Resolves at the impact moment, then the
 // effect removes its own elements. Never rejects.
-export function playEffect(layerEl, id, from, to, { cellPx = 50, hit = true } = {}) {
+export function playEffect(layerEl, id, from, to, { cellPx = 50, hit = true, sound = null } = {}) {
   const def = effectById(id);
-  playSound(def.sound);
+  playSound(isAttackSound(sound) ? sound : def.sound);
   const doc = layerEl?.ownerDocument;
   if (!doc || !from || !to) return Promise.resolve();
   let root = null;

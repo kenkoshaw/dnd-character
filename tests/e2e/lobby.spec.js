@@ -69,9 +69,9 @@ test('a synced character\'s board shows each attack\'s dice', async ({ browser }
   await expect(player.locator('#lbChars .lobby-item')).toHaveCount(1);
   await joinCampaign(player, await createCampaign(dm, 'Dice'), 'Seth');
   await player.keyboard.press('c');
-  const attack = name => player.locator('.card-attack', { hasText: name });
-  await expect(attack('Claws of Fury')).toHaveText('Claws of Fury · 1d6 · 5 ft');
-  await expect(attack('Acupuncture Needle')).toHaveText('Acupuncture Needle · 1d4 · 20/60 ft');
+  const attack = name => player.locator('.skill', { hasText: name });
+  await expect(attack('Claws of Fury')).toHaveAttribute('aria-label', 'Claws of Fury · 1d6 · 5 ft');
+  await expect(attack('Acupuncture Needle')).toHaveAttribute('aria-label', 'Acupuncture Needle · 1d4 · 20/60 ft');
   expect(errors).toEqual([]);
 });
 

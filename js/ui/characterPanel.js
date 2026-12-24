@@ -47,7 +47,7 @@ export function showCharacterPanel(rail, charId) {
       await store.patch(charDataPath(ctx.cid, charId), { imageChoice: null });
       showCharacterPanel(rail, charId);
     });
-    bindAttackEffects(p, charId);
+    bindAttackEffects(p, charId, () => showCharacterPanel(rail, charId));
     if (ddbEnabled()) bindDdb(rail, p, charId, ch);
   }, { side: 'right', name: 'character' });
 }

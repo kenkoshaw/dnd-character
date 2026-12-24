@@ -81,8 +81,13 @@ with HP tracking, live token movement with distance rulers.
   (upload a picture in the panel to use your own instead). Take damage
   on D&D Beyond, then press **Resync**. The DM can resync anyone with ↻ in
   ⚙ Settings. Needs the one-off proxy setup in `docs/ddb-proxy-setup.md`.
-- Attacks: open your board (or, as the DM, a monster's), click an attack, aim
-  with the mouse and click to fire. Each attack synced from
+- Skills: open your board (or, as the DM, a monster's). Each attack is a card
+  with the picture of its effect; hover it for its distance and damage roll.
+  Click it, aim with the mouse and click to fire. The window beside the card
+  stays open while you aim: **Edit** there changes the effect, sound, distance
+  and damage roll (the roll is only shown, the board never rolls), and
+  **Delete** removes the skill. A character's deleted skills come back under
+  *Edit my character*; an NPC's do not. Each attack synced from
   D&D Beyond shows its damage dice (such as 1d8) so you can compare them;
   bonuses are not included (press **Resync** once for a character linked before
   this existed). Attacks are added per NPC in
@@ -94,7 +99,7 @@ with HP tracking, live token movement with distance rulers.
   which the board doesn't point out). Walls, fog (for players) and the first target
   stop it. Esc or right-click cancels. Everyone looking at that room sees the
   effect and hears it, and the target shakes red. No attack changes HP. Pick
-  each attack's effect in the 🧝 panel; 🔊/🔇 mutes sound for yourself.
+  each attack's effect on its card or in the 🧝 panel; 🔊/🔇 mutes sound for yourself.
 - Knockback: an attack marked "push 10 ft" moves its target straight away from
   the attacker, until a wall, the map edge or another token stops it. Against
   a wall it goes as far as it fits, even part of a square. The

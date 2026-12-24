@@ -1,0 +1,206 @@
+// The small window beside a skill card on a token's board.
+//   hover a card   its distance and damage roll
+//   click it       the window stays while you aim, and goes once you fire or cancel
+//   Edit           stops the aim and turns the window into a form
+//   Delete         asks first
+import { toast } from '../campaign.js';
+import { rangeText } from '../ddb.js';
+import { EFFECTS, effectById } from '../fx/effects.js';
+import { effectIcon } from '../fx/icons.js';
+import { ATTACK_SOUNDS, playSound } from '../fx/sounds.js';
+import { askConfirm } from './ask.js';
+import { esc } from './esc.js';
+
+const GAP = 10; // px between the window and the board
+
+// host (tokenBoard.js):
+//   find(key)          the skill now, or null when it is gone
+//   card(key), cards() its card on the board; all of them
+//   aim(skill, onEnd)  starts aiming → a function that cancels it, or null; no aim: look only
+//   canEdit(skill), note (shown in the form), save(skill, typed) → promise, or null when the range is no good
+//   removeText(skill), remove(skill) → promise
+export function createSkillPopup(host) {
+  let open = null; // { key, mode: 'hover' | 'pinned' | 'edit', el, stopAim }
+
+  function show(key, mode) {
+    const skill = host.find(key);
+    if (!skill) return;
+    close();
+    const el = document.createElement('div');
+    el.className = 'skill-pop';
+    document.body.appendChild(el);
+    open = { key, mode, el, stopAim: null };
+    draw(skill);
+  }
+
+  // Closing also ends the aim, unless keepAim (the board went, the aim goes on).
+  function close(keepAim = false) {
+    if (!open) return;
+    const { el, stopAim, key } = open;
+    open = null; // first: ending the aim calls back here
+    el.remove();
+    host.card(key)?.classList.remove('on');
+    if (!keepAim) stopAim?.();
+  }
+
+  function draw(skill) {
+    const { el, mode, key } = open;
+    el.classList.toggle('hovering', mode === 'hover');
+    el.classList.toggle('aiming', mode === 'pinned' && Boolean(open.stopAim));
+    el.classList.remove('faded');
+    el.innerHTML = mode === 'edit' ? formHtml(skill) : infoHtml(skill);
+    host.card(key)?.classList.toggle('on', mode !== 'hover');
+    if (mode === 'edit') bindForm(skill);
+    else if (mode === 'pinned') bindInfo(skill);
+    place();
+  }
+
+  // Left of the board, level with the card; under the card where there is no
+  // room for that (a phone). Always whole on the screen.
+  function place() {
+    const card = host.card(open.key);
+    if (!card) return;
+    const { el } = open;
+    const c = card.getBoundingClientRect(), board = card.closest('.popover').getBoundingClientRect();
+    const beside = board.left - GAP - el.offsetWidth;
+    const left = beside >= 8 ? beside : innerWidth - el.offsetWidth - 8;
+    const top = beside >= 8 ? c.top : c.bottom + 6;
+    el.classList.toggle('on-board', beside < 8); // covers cards, not the map: no clicks through it
+    el.style.left = `${Math.max(8, left)}px`;
+    el.style.top = `${Math.max(8, Math.min(innerHeight - el.offsetHeight - 8, top))}px`;
+  }
+
+  // ---- hover and aim ----
+
+  function infoHtml(s) {
+    const aiming = open.mode === 'pinned' && open.stopAim;
+    return `<div class="skill-head"><img src="${effectIcon(s.effect)}" alt=""><h4>${esc(s.name)}</h4></div>
+      <dl class="skill-facts"><div><dt>Distance</dt><dd>${esc(rangeText(s))}</dd></div>
+        <div><dt>Damage roll</dt><dd>${esc(s.dice || '–')}</dd></div>
+        ${s.push ? `<div><dt>Pushes</dt><dd>${esc(s.push)} ft</dd></div>` : ''}</dl>
+      ${s.save ? '<p>The target makes a saving throw.</p>' : ''}
+      ${aiming ? '<p>Click a target on the map. Esc cancels.</p>' : ''}
+      ${open.mode === 'pinned' && host.canEdit(s) ? '<div class="skill-buttons"><button data-s="edit">Edit</button><button class="danger" data-s="delete">Delete</button></div>' : ''}`;
+  }
+
+  function pin(key) {
+    show(key, 'pinned');
+    if (!open || !host.aim) return;
+    const mine = open;
+    // Esc, firing, or anything else that ends the aim takes the window along.
+    open.stopAim = host.aim(host.find(key), () => { if (open === mine && mine.mode === 'pinned') close(); });
+    draw(host.find(key));
+  }
+
+  function bindInfo(skill) {
+    const on = (name, fn) => open.el.querySelector(`[data-s=${name}]`)?.addEventListener('click', fn);
+    on('edit', () => {
+      const { stopAim } = open;
+      open.mode = 'edit'; // first, so that ending the aim leaves the window open
+      open.stopAim = null;
+      stopAim?.();
+      draw(host.find(skill.key) || skill);
+    });
+    on('delete', async () => {
+      if (!await askConfirm(host.removeText(skill), { ok: 'Delete', danger: true })) return;
+      close();
+      try { await host.remove(skill); } catch (e) { toast(e.message); }
+    });
+  }
+
+  // ---- edit ----
+
+  function formHtml(s) {
+    return `<form><div class="skill-head"><img src="${effectIcon(s.effect)}" alt=""><h4>${esc(s.name)}</h4></div>
+      <fieldset><legend>Effect: <b data-s="effect">${esc(effectById(s.effect).label)}</b></legend><div class="skill-effects">${EFFECTS.map(e =>
+        `<label title="${esc(e.label)}"><input type="radio" name="effect" value="${e.id}" aria-label="${esc(e.label)}"${e.id === s.effect ? ' checked' : ''}><img src="${effectIcon(e.id)}" alt=""></label>`).join('')}</div></fieldset>
+      <label>Sound<select name="sound"><option value="">Goes with the effect</option>${ATTACK_SOUNDS.map(([id, label]) =>
+        `<option value="${id}"${id === s.sound ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></label>
+      <div class="skill-pair"><label>Distance (ft)<input name="range" type="number" min="5" step="any" value="${esc(s.range)}"></label>
+        <label>Long range (ft)<input name="long" type="number" min="0" step="any" placeholder="none" value="${esc(s.long ?? '')}"></label></div>
+      <label>Damage roll<input name="dice" maxlength="40" autocomplete="off" placeholder="e.g. 1d8 + 3" value="${esc(s.dice ?? '')}"></label>
+      ${host.note ? `<p>${esc(host.note)}</p>` : ''}
+      <div class="skill-buttons"><button class="primary">Save</button><button type="button" data-s="cancel">Cancel</button></div></form>`;
+  }
+
+  function bindForm(skill) {
+    const { el } = open;
+    const form = el.querySelector('form'), field = name => form.elements[name];
+    const listen = () => playSound(field('sound').value || effectById(field('effect').value).sound);
+    field('sound').addEventListener('change', listen);
+    form.querySelector('.skill-effects').addEventListener('change', () => {
+      const id = field('effect').value;
+      el.querySelector('.skill-head img').src = effectIcon(id);
+      el.querySelector('[data-s=effect]').textContent = effectById(id).label;
+      listen();
+    });
+    form.querySelector('[data-s=cancel]').addEventListener('click', () => close());
+    form.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const now = host.find(skill.key);
+      if (!now) { close(); return; }
+      const typed = Object.fromEntries(['effect', 'sound', 'range', 'long', 'dice'].map(name => [name, field(name).value]));
+      const saving = host.save(now, typed);
+      if (!saving) { toast('The distance must be at least 5 ft.'); field('range').focus(); return; }
+      close();
+      try { await saving; } catch (err) { toast(err.message); }
+    });
+  }
+
+  // ---- the cards ----
+
+  const cardOf = e => e.target.closest?.('.skill');
+  const hoverable = () => !open || open.mode === 'hover';
+
+  // The board was drawn again: wire its new cards, and keep up with the skill.
+  function refresh() {
+    host.cards().forEach(card => {
+      const { key } = card.dataset;
+      const enter = () => { if (hoverable()) show(key, 'hover'); };
+      const leave = () => { if (open?.mode === 'hover') close(); };
+      card.addEventListener('mouseenter', enter);
+      card.addEventListener('mouseleave', leave);
+      card.addEventListener('focus', () => { if (card.matches(':focus-visible')) enter(); });
+      card.addEventListener('blur', leave);
+      card.addEventListener('click', e => {
+        if (e.detail) card.blur(); // a mouse click must not leave Space or Enter pressing it again
+        if (open?.key === key && open.mode !== 'hover') close(); else pin(key);
+      });
+    });
+    if (!open) return;
+    const skill = host.find(open.key);
+    if (!skill || open.mode === 'hover') close();
+    else if (open.mode === 'edit') host.card(open.key)?.classList.add('on'); // leaves what is typed
+    else draw(skill);
+  }
+
+  // Pinned without an aim (it can't be aimed now): a press elsewhere closes it.
+  const onPress = e => {
+    if (open?.mode === 'pinned' && !open.stopAim && !open.el.contains(e.target) && !cardOf(e) && !e.target.closest('.modal-backdrop')) close();
+  };
+  // While aiming, the map under the window can still be hit: only its buttons
+  // take the pointer, and the rest fades to show what is behind it.
+  const onMove = e => {
+    if (!open?.stopAim) return;
+    const r = open.el.getBoundingClientRect();
+    const over = e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom;
+    open.el.classList.toggle('faded', over && !e.target.closest?.('.skill-pop'));
+  };
+  const onScroll = () => { if (open?.mode === 'hover') close(); else if (open) place(); };
+  addEventListener('pointerdown', onPress, true);
+  addEventListener('pointermove', onMove, { passive: true });
+  addEventListener('resize', onScroll);
+  addEventListener('scroll', onScroll, true);
+
+  return {
+    refresh,
+    dispose() {
+      close(true);
+      removeEventListener('pointerdown', onPress, true);
+      removeEventListener('pointermove', onMove);
+      removeEventListener('resize', onScroll);
+      removeEventListener('scroll', onScroll, true);
+    },
+  };
+}

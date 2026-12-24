@@ -7,6 +7,7 @@ import { castRay } from './walls.js';
 import { roomOf } from './rooms.js';
 import { isEffectId, defaultEffect } from './fx/effects.js';
 import { cleanPush } from './knockback.js';
+import { isAttackSound } from './fx/sounds.js';
 
 export const FX_LIFETIME_MS = 5000;  // the firer deletes its event after this long
 export const FX_MAX_AGE_MS = 10000;  // events older than this are not played
@@ -125,14 +126,16 @@ const point = p => ({ x: round1(p.x), y: round1(p.y) });
 
 // The one record written for a shot. `by` only when signed in (rules need it
 // once accounts exist). target: {kind, id} | null. push: feet the target is
-// pushed, with targetAt, where it stood (pushOps.js).
-export function fxEvent({ sid, mapId, from, to, effect, target, attackName, uid, at, push = 0, targetAt = null }) {
+// pushed, with targetAt, where it stood (pushOps.js). sound: the skill's own,
+// left out when it goes with the effect.
+export function fxEvent({ sid, mapId, from, to, effect, sound = null, target, attackName, uid, at, push = 0, targetAt = null }) {
   const ev = {
     sid, mapId, from: point(from), to: point(to), effect,
     targetKind: target ? target.kind : null, targetId: target ? target.id : null,
     attackName: String(attackName ?? ''), at,
   };
   if (uid) ev.by = uid;
+  if (isAttackSound(sound)) ev.sound = sound;
   if (target && push && targetAt) Object.assign(ev, { push: cleanPush(push), targetAt: { x: targetAt.x, y: targetAt.y } });
   return ev;
 }
@@ -147,30 +150,57 @@ export function playableEvent(ev, { now, viewMapId, maxAge = FX_MAX_AGE_MS }) {
     && isNum(ev.at) && now - ev.at <= maxAge;
 }
 
-// ---- monster attacks (stored on the library entry as attacks/<key>) ----
+// ---- what a person typed ----
 
-// Tidy the 👾 form's input into {name, range, long, effect, push?}, or null when the
-// name or range is missing. long is kept only when it is longer than range.
-export function cleanMonsterAttack({ name, range, long, effect, push }) {
-  const n = String(name ?? '').trim().slice(0, 40);
+// {range, long} in feet, or null without a range of at least 5. long is kept
+// only when it is longer than range.
+function cleanRange(range, long) {
   const r = Math.min(1000, Math.round(Number(range)));
-  if (!n || !(r >= 5)) return null;
+  if (!(r >= 5)) return null;
   const l = Math.min(1000, Math.round(Number(long)));
-  const longRange = l > r ? l : null;
+  return { range: r, long: l > r ? l : null };
+}
+
+// A damage roll is only shown, never rolled, so any short text will do.
+const cleanDice = dice => String(dice ?? '').trim().slice(0, 40);
+
+// What to store for a character's skill edited on its card, or null when the
+// range is no good. sheet: the attack without the player's changes. Only what
+// differs from it is kept, so a resync still updates the rest.
+export function skillEdit(sheet, { range, long, dice, sound }) {
+  const r = cleanRange(range, long), roll = cleanDice(dice);
+  if (!r) return null;
   return {
-    name: n, range: r, long: longRange, effect: isEffectId(effect) ? effect : defaultEffect({ name: n, range: r, long: longRange }),
-    ...(cleanPush(push) ? { push: cleanPush(push) } : {}),
+    ...(r.range !== sheet.range || r.long !== (sheet.long || null) ? r : {}),
+    ...(roll !== (sheet.dice || '') ? { dice: roll } : {}),
+    ...(isAttackSound(sound) ? { sound } : {}),
   };
 }
 
-// A library entry's attacks as [{key, name, range, long, effect, push?}], oldest
+// ---- monster attacks (stored on the library entry as attacks/<key>) ----
+
+// Tidy a form's input into {name, range, long, effect, push?, dice?, sound?},
+// or null when the name or range is missing.
+export function cleanMonsterAttack({ name, range, long, effect, push, dice, sound }) {
+  const n = String(name ?? '').trim().slice(0, 40);
+  const r = cleanRange(range, long);
+  if (!n || !r) return null;
+  return {
+    name: n, ...r, effect: isEffectId(effect) ? effect : defaultEffect({ name: n, ...r }),
+    ...(cleanPush(push) ? { push: cleanPush(push) } : {}),
+    ...(cleanDice(dice) ? { dice: cleanDice(dice) } : {}),
+    ...(isAttackSound(sound) ? { sound } : {}),
+  };
+}
+
+// A library entry's attacks as [{key, name, range, long, effect, push?, dice?, sound?}], oldest
 // first (keys sort by creation time).
 export function monsterAttackList(lib) {
   return Object.entries(lib?.attacks || {})
     .filter(([, a]) => a && a.name && Number(a.range) >= 5)
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([key, a]) => ({ key, name: String(a.name), range: Number(a.range), long: Number(a.long) > Number(a.range) ? Number(a.long) : null, effect: a.effect,
-      ...(cleanPush(a.push) ? { push: cleanPush(a.push) } : {}) }));
+      ...(cleanPush(a.push) ? { push: cleanPush(a.push) } : {}), ...(a.dice ? { dice: String(a.dice) } : {}), ...(a.sound ? { sound: a.sound } : {}) }));
 }
 
 // Time-ordered, Firebase-safe key for a new attack.

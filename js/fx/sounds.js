@@ -198,6 +198,13 @@ const SOUNDS = {
 export const SOUND_IDS = Object.freeze(Object.keys(SOUNDS));
 export const HIT_SOUND_IDS = Object.freeze(['hit1', 'hit2', 'hit3']);
 
+// The sounds a skill can be given, as [id, label].
+export const ATTACK_SOUNDS = Object.freeze([
+  ['twang', 'Bowstring'], ['thunk', 'Crossbow'], ['whoosh', 'Whoosh'], ['swish', 'Blade'], ['punch', 'Punch'], ['claw', 'Claws'],
+  ['fire', 'Fire'], ['thunder', 'Thunder'], ['zap', 'Zap'], ['ice', 'Ice'], ['splash', 'Splash'], ['magic', 'Sparkle'],
+]);
+export const isAttackSound = id => ATTACK_SOUNDS.some(([known]) => known === id);
+
 export function playSound(id) {
   try {
     const make = SOUNDS[id];

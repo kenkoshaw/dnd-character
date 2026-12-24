@@ -62,7 +62,7 @@ test('boards: a click opens one, a drag does not; players see *** for a monster'
   // the DM sees the numbers and can show the health
   await click(dm, 11, 6);
   await expect(board(dm).locator('dd')).toHaveText(['7/7', '15', '30 ft']);
-  await expect(board(dm).locator('.card-attacks')).toContainText('push 10 ft');
+  await expect(board(dm).locator('.skill', { hasText: 'Ram' })).toHaveAttribute('aria-label', 'Ram · 5 ft · push 10 ft');
   await dragMap(dm, centre(11, 6), centre(12, 6));
   await expect.poll(() => monsterAt('g1')).toEqual([12, 6]);
   await expect(board(dm).locator('h3')).toHaveText('Goblin');
@@ -138,13 +138,13 @@ test('monster health: typed points, never past the maximum, and death at 0', asy
 test('a 20/60 attack: 20 ft is not a minimum, and past it the label says disadv.', async ({ browser }) => {
   const { dm, player, errors, cid } = await table(browser, 'Ranges', { near: [9, 6], far: [16, 6] }); // Thorn is at 8,6
   await dbPut(`campaigns/${cid}/monsterLibrary/gob/attacks/k2`, { name: 'Dagger', range: 20, long: 60, effect: 'arrow' });
-  const dagger = dm.locator('.card-attack', { hasText: 'Dagger' });
+  const dagger = dm.locator('.skill', { hasText: 'Dagger' });
   const label = dm.locator('#aim text'), ring = dm.locator('#aim circle');
   const pointAt = async (col, row) => { const p = await mapPoint(dm, centre(col, row).x, centre(col, row).y); await dm.mouse.move(p.x, p.y); };
 
   // the far goblin aims: 3 squares is normal range, 6 squares is long range
   await click(dm, 16, 6);
-  await expect(dagger).toHaveText('Dagger · 20/60 ft');
+  await expect(dagger).toHaveAttribute('aria-label', 'Dagger · 20/60 ft');
   await dagger.click();
   await pointAt(13, 6);
   await expect(label).toHaveText('Dagger · 15 ft');
@@ -185,8 +185,8 @@ test('walls stop a monster the DM drags outside a battle; it can go round', asyn
 test('knockback: a shove moves the target, a wall stops it, monsters push too', async ({ browser }) => {
   const { dm, player, errors, cid, mapId, charId, monsterAt, charAt } = await table(browser, 'Knockback', { g1: [9, 6] });
   const shove = async (col, row) => {
-    if (!await player.locator('.board .card-attack').count()) await player.keyboard.press('c');
-    await player.locator('.board .card-attack', { hasText: 'Shove' }).click();
+    if (!await player.locator('.board .skill').count()) await player.keyboard.press('c');
+    await player.locator('.board .skill', { hasText: 'Shove' }).click();
     await click(player, col, row);
   };
   await shove(9, 6);
@@ -199,7 +199,7 @@ test('knockback: a shove moves the target, a wall stops it, monsters push too', 
   // the player's own distance, cut short by a wall one square on
   await dbPut(`characters/${charId}/attackPush/shove`, 20);
   await dbPut(`campaigns/${cid}/maps/${mapId}/walls/v_11_6`, true);
-  await expect(player.locator('.board .card-attack', { hasText: 'push 20 ft' })).toBeVisible();
+  await expect(player.locator('.board .skill[aria-label*="push 20 ft"]')).toBeVisible();
   await shove(9, 6);
   await expect.poll(() => monsterAt('g1')).toEqual([10, 6]);
   // one square and then on to the wall: the centre ends 45% of a square short of it
@@ -211,7 +211,7 @@ test('knockback: a shove moves the target, a wall stops it, monsters push too', 
   await dragMap(dm, centre(10, 6), centre(9, 6));
   await expect.poll(() => monsterAt('g1')).toEqual([9, 6]);
   await click(dm, 9, 6);
-  await dm.locator('.board .card-attack', { hasText: 'Ram' }).click();
+  await dm.locator('.board .skill', { hasText: 'Ram' }).click();
   await click(dm, 8, 6);
   await expect.poll(charAt).toEqual([6, 6]);
   expect(errors).toEqual([]);

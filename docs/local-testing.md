@@ -44,7 +44,7 @@ the design (join, leave, claim, DM powers, drags, signed-out reads). The root
 player signs up, makes a character and joins by the invite link, and each
 window sees the other's changes. One more file per feature plays that feature
 through with a DM window and a player window: `start-tile`, `walls`, `ping`,
-`measure`, `account` and `battle`. `escaping.spec.js` plants script-carrying
+`measure`, `account`, `battle` and `skills`. `escaping.spec.js` plants script-carrying
 values in the database and checks that none of them runs. The suite starts its own emulators (ports 9000 and 9099, so stop the ones
 above first) and serves the site on port 8090. Once:
 
