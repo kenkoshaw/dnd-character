@@ -93,19 +93,28 @@ export function createTokenLayer(worldEl) {
   // holding pointer capture and kill the drag. draggingId guards against that.
   let draggingId = null;
 
-  // A ring colour being tried out in the character panel: drawn on this screen
-  // only, until the panel closes.
-  let ringPreview = null; // {charId, color}
-  const ringOf = (id, ch) => {
+  // Looks being tried out in an open panel (ring colour, picture, size): drawn
+  // on this screen only, over what is saved, until the panel closes.
+  const previews = new Map(); // 'char:<id>' | 'monster:<id>' → the fields not saved yet
+  const withPreview = (key, record) => ({ ...record, ...previews.get(key) });
+  const ringOf = ch => {
     const eff = effective(ch.ddb);
-    return ringSvg(eff.hpCur, eff.hpMax, ringPreview?.charId === id ? ringPreview.color : ch.ringColor);
+    return ringSvg(eff.hpCur, eff.hpMax, ch.ringColor);
   };
-  function previewRing(charId, color) {
-    ringPreview = color ? { charId, color } : null;
-    // Only the ring is redrawn: picking sends many colours a second.
-    const ring = elementOf({ kind: 'char', id: charId })?.querySelector('.hp-ring');
-    const ch = ctx.characters?.[charId];
-    if (ring && ch?.ddb?.hp) ring.outerHTML = ringOf(charId, ch);
+  // changes: the fields to show instead of the saved ones, or null to stop.
+  function preview(kind, id, changes) {
+    const key = `${kind}:${id}`;
+    if (!changes && !previews.has(key)) return;
+    if (changes) previews.set(key, changes); else previews.delete(key);
+    if (kind === 'monster') { renderMonsters(ctx.monsterData); return; }
+    // Changed in place: picking a colour sends many a second.
+    const el = elementOf({ kind, id });
+    if (!el || !ctx.characters?.[id]) return;
+    const ch = withPreview(key, ctx.characters[id]);
+    const img = el.querySelector('img'), src = tokenImage(ch);
+    if (img.getAttribute('src') !== src) img.src = src;
+    const ring = el.querySelector('.hp-ring');
+    if (ring && ch.ddb?.hp) ring.outerHTML = ringOf(ch);
   }
 
   // ---- characters ----
@@ -117,7 +126,8 @@ export function createTokenLayer(worldEl) {
     if (!ctx.grid) return;
     // One Small/Medium creature per 5 ft square (5e SRD), with a small gap.
     const size = ctx.grid.cellPx * CHARACTER_SIZE;
-    for (const [id, ch] of Object.entries(chars || {})) {
+    for (const [id, saved] of Object.entries(chars || {})) {
+      const ch = withPreview(`char:${id}`, saved);
       if (ch.hidden || id === draggingId) continue;
       if (roomOf(ch, fallbackRoom()) !== ctx.viewMapId) continue; // in another room
       const pos = ch.positions?.[ctx.viewMapId];
@@ -131,7 +141,7 @@ export function createTokenLayer(worldEl) {
       if (selected?.kind === 'char' && selected.id === id) el.classList.add('selected');
       el.dataset.charId = id;
       el.style.cssText = `width:${size}px;height:${size}px;left:${pos.x - size / 2}px;top:${pos.y - size / 2}px`;
-      el.innerHTML = `<img src="${esc(tokenImage(ch))}" draggable="false">${linked ? ringOf(id, ch) : ''}`;
+      el.innerHTML = `<img src="${esc(tokenImage(ch))}" draggable="false">${linked ? ringOf(ch) : ''}`;
       el.tipHtml = () => `${esc(ch.name)}${linked ? ` · ${esc(hpText(eff))}` : ''}`;
       el.addEventListener('mouseenter', () => showTip(el));
       el.addEventListener('mouseleave', hideTipSoon);
@@ -166,8 +176,9 @@ export function createTokenLayer(worldEl) {
     for (const child of [...monstersEl.children]) if (child !== keep) child.remove();
     if (!ctx.grid || !(ctx.grid.cellPx > 0)) return;
     const isDm = ctx.role?.kind === 'dm';
-    for (const [id, m] of Object.entries(monsters || {})) {
+    for (const [id, saved] of Object.entries(monsters || {})) {
       if (id === draggingId) continue;
+      const m = withPreview(`monster:${id}`, saved);
       const lib = libCache[m.libRef];
       if (!lib) continue;
       if (!isDm) { // players: culled when center cell is fogged
@@ -341,5 +352,5 @@ export function createTokenLayer(worldEl) {
     });
   }
 
-  return { renderCharacters, renderMonsters, dragHandler, monstersEl, charsEl, showTip, hideTip, select, expectSlide, previewRing };
+  return { renderCharacters, renderMonsters, dragHandler, monstersEl, charsEl, showTip, hideTip, select, expectSlide, preview };
 }

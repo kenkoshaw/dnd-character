@@ -5,66 +5,77 @@ import { cropCircle } from './cropper.js';
 import { esc } from './esc.js';
 import { askConfirm } from './ask.js';
 import { ddbEnabled, syncCharacter, setOverride, setAttackHidden, unlink } from '../ddbSync.js';
-import { effective, ago, attackText } from '../ddb.js';
+import { effective, ago, attackText, tokenImage } from '../ddb.js';
 import { attackEffectsHtml, bindAttackEffects } from './attackEffects.js';
 
 const OVERRIDES = [['walk', 'Walk (ft)'], ['jumpLong', 'Long jump (ft)'], ['jumpHigh', 'High jump (ft)'], ['hpMax', 'Max HP']];
 
-// A ring colour picked but not saved yet: {charId, color}. Only this screen
-// shows it.
-let unsavedRing = null;
+// The ring colour and picture chosen but not saved yet: {charId, changes}.
+// Only this screen shows them.
+let unsaved = null;
 
 export function showCharacterPanel(rail, charId) {
   const ch = ctx.characters?.[charId];
   if (!ch) return;
   const linked = ddbEnabled() && Boolean(ch.ddb?.id); // proxy off → plain walk box again
-  // A D&D Beyond portrait is used until the player uploads their own picture.
-  const portrait = ch.ddb?.avatar;
-  const ownPicture = ch.imageChoice === 'own';
   // Kept when the panel redraws itself (a resync, say), dropped when it closes.
-  const ringColor = unsavedRing?.charId === charId ? unsavedRing.color : null;
-  const previewRing = color => {
-    unsavedRing = color ? { charId, color } : null;
-    ctx.layers?.tokens?.previewRing(charId, color);
+  const kept = unsaved?.charId === charId ? unsaved.changes : null;
+  const setUnsaved = changes => {
+    unsaved = changes && { charId, changes };
+    ctx.layers?.tokens?.preview('char', charId, changes);
   };
+  const shown = () => ({ ...ch, ...unsaved?.changes });
   rail.showPopover(p => {
+    setUnsaved(kept); // closing the panel this one replaces dropped it
     p.innerHTML = `<h3>Your character</h3>
       <label>Name</label><input id="cpName" value="${esc(ch.name)}">
       ${linked ? '' : `<label>Walk speed (ft)</label><input id="cpSpeed" type="number" step="5" min="0" value="${esc(ch.speed)}">`}
-      <label>Replace image</label><input id="cpImg" type="file" accept="image/*">
-      ${portrait && !ownPicture ? '<div class="help">Using your D&D Beyond picture. Choose a file to use your own instead.</div>' : ''}
-      ${portrait && ownPicture ? '<button id="cpDdbPic">Use D&D Beyond picture</button>' : ''}
-      ${linked ? `<label>Ring colour</label><input id="cpRing" type="color" value="${esc(ringColor || ch.ringColor || '#52c46a')}">
-      <div class="help">Your token shows the colour as you pick it. The others see it once you press Save.</div>` : ''}
+      <label for="cpImg">Picture</label>
+      <div class="pic-row"><img id="cpPic" alt=""><input id="cpImg" type="file" accept="image/*"></div>
+      <div class="help" id="cpDdbHelp">Using your D&D Beyond picture. Choose a file to use your own instead.</div>
+      <button id="cpDdbPic">Use D&D Beyond picture</button>
+      ${linked ? `<label for="cpRing">Ring colour</label><input id="cpRing" type="color" value="${esc(kept?.ringColor || ch.ringColor || '#52c46a')}">` : ''}
+      <div class="help">Your token changes as you choose. The others see it once you press Save.</div>
       <button class="primary" id="cpSave">Save</button>
       ${attackEffectsHtml(ch)}
       ${ddbEnabled() ? ddbSection(ch) : ''}`;
-    p.querySelector('#cpRing')?.addEventListener('input', e => previewRing(e.target.value));
+    // A D&D Beyond portrait is used until the player uploads their own picture.
+    const drawPicture = () => {
+      const now = shown(), portrait = Boolean(now.ddb?.avatar), own = now.imageChoice === 'own';
+      p.querySelector('#cpPic').src = tokenImage(now);
+      p.querySelector('#cpDdbHelp').hidden = !portrait || own;
+      p.querySelector('#cpDdbPic').hidden = !portrait || !own;
+    };
+    const change = changes => { setUnsaved({ ...unsaved?.changes, ...changes }); drawPicture(); };
+    p.querySelector('#cpRing')?.addEventListener('input', e => change({ ringColor: e.target.value }));
+    p.querySelector('#cpImg').onchange = async e => {
+      const file = e.target.files[0];
+      e.target.value = ''; // so that the same file can be chosen again
+      if (!file) return;
+      try {
+        const imageB64 = await cropCircle(file);
+        // 'own' beats the D&D Beyond portrait, also after resyncs
+        if (imageB64 && p.isConnected) change({ imageB64, imageChoice: 'own' });
+      } catch (err) { toast(err.message); }
+    };
+    p.querySelector('#cpDdbPic').onclick = () => {
+      const { imageB64, ...rest } = unsaved?.changes ?? {}; // a picture not saved yet is dropped
+      setUnsaved({ ...rest, imageChoice: null });
+      drawPicture();
+    };
     p.querySelector('#cpSave').onclick = async () => {
       const updates = { name: p.querySelector('#cpName').value.trim() || ch.name };
       // Once linked, walk speed comes from D&D Beyond (or the override box below).
       if (!linked) updates.speed = Math.max(0, Number(p.querySelector('#cpSpeed').value) || ch.speed);
-      if (linked && unsavedRing) updates.ringColor = unsavedRing.color;
       try {
-        const file = p.querySelector('#cpImg').files[0];
-        if (file) {
-          const b64 = await cropCircle(file);
-          if (!b64) return; // crop cancelled — keep editing
-          updates.imageB64 = b64;
-          updates.imageChoice = 'own'; // beats the D&D Beyond portrait, also after resyncs
-        }
-        await store.patch(charDataPath(ctx.cid, charId), updates);
+        await store.patch(charDataPath(ctx.cid, charId), { ...updates, ...unsaved?.changes });
         rail.closePopover();
       } catch (e) { toast(e.message); }
     };
-    p.querySelector('#cpDdbPic')?.addEventListener('click', async () => {
-      await store.patch(charDataPath(ctx.cid, charId), { imageChoice: null });
-      showCharacterPanel(rail, charId);
-    });
+    drawPicture();
     bindAttackEffects(p, charId, () => showCharacterPanel(rail, charId));
     if (ddbEnabled()) bindDdb(rail, p, charId, ch);
-  }, { side: 'right', name: 'character', onClose: () => previewRing(null) });
-  if (ringColor) previewRing(ringColor); // showPopover closed the panel this one replaces
+  }, { side: 'right', name: 'character', onClose: () => setUnsaved(null) });
 }
 
 function ddbSection(ch) {

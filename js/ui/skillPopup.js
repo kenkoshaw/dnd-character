@@ -1,5 +1,5 @@
 // The small window beside a skill card on a token's board.
-//   hover a card   its distance and damage roll
+//   hover a card   its distance and damage roll; rest on it to see the effect
 //   click it       the window stays while you aim, and goes once you fire or cancel
 //   Edit           stops the aim and turns the window into a form
 //   Delete         asks first
@@ -7,6 +7,7 @@ import { toast } from '../campaign.js';
 import { rangeText } from '../ddb.js';
 import { EFFECTS, effectById } from '../fx/effects.js';
 import { effectIcon } from '../fx/icons.js';
+import { playOnHover } from '../fx/iconPreview.js';
 import { ATTACK_SOUNDS, playSound } from '../fx/sounds.js';
 import { askConfirm } from './ask.js';
 import { esc } from './esc.js';
@@ -46,6 +47,7 @@ export function createSkillPopup(host) {
   function draw(skill) {
     const { el, mode, key } = open;
     el.classList.toggle('hovering', mode === 'hover');
+    el.classList.toggle('editing', mode === 'edit');
     el.classList.toggle('aiming', mode === 'pinned' && Boolean(open.stopAim));
     el.classList.remove('faded');
     el.innerHTML = mode === 'edit' ? formHtml(skill) : infoHtml(skill);
@@ -128,6 +130,8 @@ export function createSkillPopup(host) {
     const form = el.querySelector('form'), field = name => form.elements[name];
     const listen = () => playSound(field('sound').value || effectById(field('effect').value).sound);
     field('sound').addEventListener('change', listen);
+    form.querySelectorAll('.skill-effects label').forEach(tile =>
+      playOnHover(tile, tile.querySelector('img'), () => tile.querySelector('input').value));
     form.querySelector('.skill-effects').addEventListener('change', () => {
       const id = field('effect').value;
       el.querySelector('.skill-head img').src = effectIcon(id);
@@ -161,6 +165,7 @@ export function createSkillPopup(host) {
       const leave = () => { if (open?.mode === 'hover') close(); };
       card.addEventListener('mouseenter', enter);
       card.addEventListener('mouseleave', leave);
+      playOnHover(card, card.querySelector('img'), () => host.find(key)?.effect);
       card.addEventListener('focus', () => { if (card.matches(':focus-visible')) enter(); });
       card.addEventListener('blur', leave);
       card.addEventListener('click', e => {

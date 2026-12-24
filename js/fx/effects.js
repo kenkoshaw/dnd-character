@@ -473,11 +473,11 @@ function dispose(e) {
 // Draw effect `id` inside world-space layer `layerEl`, from -> to in world
 // pixels ({x, y}). cellPx sizes everything; hit (default true) = the attack
 // lands, so ranged effects end with an impact burst (fireball always bursts).
-// The effect's sound plays at launch. Resolves at the impact moment, then the
+// The effect's sound plays at launch, unless silent. Resolves at the impact moment, then the
 // effect removes its own elements. Never rejects.
-export function playEffect(layerEl, id, from, to, { cellPx = 50, hit = true, sound = null } = {}) {
+export function playEffect(layerEl, id, from, to, { cellPx = 50, hit = true, sound = null, silent = false } = {}) {
   const def = effectById(id);
-  playSound(isAttackSound(sound) ? sound : def.sound);
+  if (!silent) playSound(isAttackSound(sound) ? sound : def.sound);
   const doc = layerEl?.ownerDocument;
   if (!doc || !from || !to) return Promise.resolve();
   let root = null;
