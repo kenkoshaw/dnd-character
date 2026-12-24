@@ -4,11 +4,15 @@ import { charDataPath } from '../paths.js';
 import { cropCircle } from './cropper.js';
 import { esc } from './esc.js';
 import { askConfirm } from './ask.js';
-import { ddbEnabled, syncCharacter, setOverride, setAttackHidden, setRingColor, unlink } from '../ddbSync.js';
+import { ddbEnabled, syncCharacter, setOverride, setAttackHidden, unlink } from '../ddbSync.js';
 import { effective, ago, attackText } from '../ddb.js';
 import { attackEffectsHtml, bindAttackEffects } from './attackEffects.js';
 
 const OVERRIDES = [['walk', 'Walk (ft)'], ['jumpLong', 'Long jump (ft)'], ['jumpHigh', 'High jump (ft)'], ['hpMax', 'Max HP']];
+
+// A ring colour picked but not saved yet: {charId, color}. Only this screen
+// shows it.
+let unsavedRing = null;
 
 export function showCharacterPanel(rail, charId) {
   const ch = ctx.characters?.[charId];
@@ -17,6 +21,12 @@ export function showCharacterPanel(rail, charId) {
   // A D&D Beyond portrait is used until the player uploads their own picture.
   const portrait = ch.ddb?.avatar;
   const ownPicture = ch.imageChoice === 'own';
+  // Kept when the panel redraws itself (a resync, say), dropped when it closes.
+  const ringColor = unsavedRing?.charId === charId ? unsavedRing.color : null;
+  const previewRing = color => {
+    unsavedRing = color ? { charId, color } : null;
+    ctx.layers?.tokens?.previewRing(charId, color);
+  };
   rail.showPopover(p => {
     p.innerHTML = `<h3>Your character</h3>
       <label>Name</label><input id="cpName" value="${esc(ch.name)}">
@@ -24,13 +34,17 @@ export function showCharacterPanel(rail, charId) {
       <label>Replace image</label><input id="cpImg" type="file" accept="image/*">
       ${portrait && !ownPicture ? '<div class="help">Using your D&D Beyond picture. Choose a file to use your own instead.</div>' : ''}
       ${portrait && ownPicture ? '<button id="cpDdbPic">Use D&D Beyond picture</button>' : ''}
+      ${linked ? `<label>Ring colour</label><input id="cpRing" type="color" value="${esc(ringColor || ch.ringColor || '#52c46a')}">
+      <div class="help">Your token shows the colour as you pick it. The others see it once you press Save.</div>` : ''}
       <button class="primary" id="cpSave">Save</button>
       ${attackEffectsHtml(ch)}
       ${ddbEnabled() ? ddbSection(ch) : ''}`;
+    p.querySelector('#cpRing')?.addEventListener('input', e => previewRing(e.target.value));
     p.querySelector('#cpSave').onclick = async () => {
       const updates = { name: p.querySelector('#cpName').value.trim() || ch.name };
       // Once linked, walk speed comes from D&D Beyond (or the override box below).
       if (!linked) updates.speed = Math.max(0, Number(p.querySelector('#cpSpeed').value) || ch.speed);
+      if (linked && unsavedRing) updates.ringColor = unsavedRing.color;
       try {
         const file = p.querySelector('#cpImg').files[0];
         if (file) {
@@ -49,7 +63,8 @@ export function showCharacterPanel(rail, charId) {
     });
     bindAttackEffects(p, charId, () => showCharacterPanel(rail, charId));
     if (ddbEnabled()) bindDdb(rail, p, charId, ch);
-  }, { side: 'right', name: 'character' });
+  }, { side: 'right', name: 'character', onClose: () => previewRing(null) });
+  if (ringColor) previewRing(ringColor); // showPopover closed the panel this one replaces
 }
 
 function ddbSection(ch) {
@@ -78,7 +93,6 @@ function ddbSection(ch) {
     <div class="help">HP ${esc(`${eff.hpCur}/${eff.hpMax}${eff.hpTemp ? ` (+${eff.hpTemp} temp)` : ''}`)}</div>
     <div class="help">Leave a box empty to use the D&D Beyond value.</div>
     ${overrideRows}
-    <label>Ring colour</label><input id="ddbRing" type="color" value="${esc(ch.ringColor || '#52c46a')}">
     <label>Attacks shown on the board</label>
     ${attackRows || '<div class="help">No attacks found.</div>'}`;
 }
@@ -106,5 +120,4 @@ function bindDdb(rail, p, charId, ch) {
   }));
   p.querySelectorAll('[data-attack]').forEach(box => box.addEventListener('change',
     () => setAttackHidden(ctx.cid, charId, box.dataset.attack, !box.checked)));
-  q('#ddbRing')?.addEventListener('change', e => setRingColor(ctx.cid, charId, e.target.value));
 }

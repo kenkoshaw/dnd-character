@@ -78,7 +78,9 @@ with HP tracking, live token movement with distance rulers.
 - D&D Beyond (optional): in the 🧝 panel, paste your D&D Beyond character
   link (the character must be **Public**). The board reads your walk speed,
   jump, HP, attacks and portrait, and draws a health ring round your token
-  (upload a picture in the panel to use your own instead). Take damage
+  (upload a picture in the panel to use your own instead). Pick the ring's
+  colour in the panel: your token changes as you pick, and everyone else sees
+  it once you press **Save**. Take damage
   on D&D Beyond, then press **Resync**. The DM can resync anyone with ↻ in
   ⚙ Settings. Needs the one-off proxy setup in `docs/ddb-proxy-setup.md`.
 - Skills: open your board (or, as the DM, a monster's). Each attack is a card
