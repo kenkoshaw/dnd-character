@@ -15,6 +15,8 @@ const RING = '#ffd23f';
 // puts a line from the attacker to the pointer: solid to normal range,
 // dashed to long range, stopped by walls, fog (players) and the first
 // target. Click fires, Esc or right-click cancels. Nothing runs while not aiming.
+// start's onEnd runs once when the aim is over, fired or not; start returns a
+// function that cancels this aim, or null when it can't be aimed now.
 export function createAttackTool(rail) {
   const viewport = document.querySelector('#viewport');
   let aim = null; // while aiming: everything below, dropped in end()
@@ -32,15 +34,15 @@ export function createAttackTool(rail) {
     return m ? { mapId: ctx.viewMapId, pos: { x: m.x, y: m.y }, extra: Math.max(0, ((m.size || 1) - 1) / 2) } : null;
   }
 
-  function start(attacker, attack) {
-    if (rail !== ctx.rail || !attack || !attacker) return;
+  function start(attacker, attack, onEnd = null) {
+    if (rail !== ctx.rail || !attack || !attacker) return null;
     const me = whereIs(attacker);
     const problem = aimProblem({ role: ctx.role, attacker, attackerMap: me?.mapId ?? null, viewMapId: ctx.viewMapId });
-    if (problem || !ctx.grid) { toast(problem || 'No map to aim on yet.'); return; }
+    if (problem || !ctx.grid) { toast(problem || 'No map to aim on yet.'); return null; }
     end();
     rail.closeExclusive(); // one thing at a time on the map
     if (rail.getTool()) rail.setTool(null);
-    aim = { attacker, attack, mapId: ctx.viewMapId, last: null, frame: 0, svg: makeSvg(), off: [] };
+    aim = { attacker, attack, mapId: ctx.viewMapId, last: null, frame: 0, svg: makeSvg(), off: [], onEnd };
     const on = (target, type, fn, opt) => { target.addEventListener(type, fn, opt); aim.off.push(() => target.removeEventListener(type, fn, opt)); };
     aim.off.push(ctx.world.registerHandler(onPointerDown));
     on(viewport, 'pointermove', onMove, { passive: true });
@@ -49,6 +51,8 @@ export function createAttackTool(rail) {
     on(window, 'contextmenu', onContext, true);
     viewport.classList.add('aiming');
     ctx.world.el.appendChild(aim.svg.root);
+    const mine = aim;
+    return () => { if (aim === mine) end(); };
   }
 
   function makeSvg() {
@@ -162,7 +166,7 @@ export function createAttackTool(rail) {
     if (!c) { end(); return; }
     const saved = attacker.kind === 'char' ? ctx.characters[attacker.id]?.attackFx?.[attack.key] : attack.effect;
     const ev = fxEvent({
-      sid: sessionId, mapId, from: c.me.pos, to: c.result.end, effect: chosenEffect(saved, attack),
+      sid: sessionId, mapId, from: c.me.pos, to: c.result.end, effect: chosenEffect(saved, attack), sound: attack.sound,
       target: c.result.target, attackName: attack.name, uid: ctx.uid, at: store.serverNow(),
       push: attack.push, targetAt: c.hit,
     });
@@ -179,7 +183,9 @@ export function createAttackTool(rail) {
     aim.off.forEach(f => f());
     aim.svg.root.remove();
     viewport.classList.remove('aiming');
+    const { onEnd } = aim;
     aim = null;
+    onEnd?.();
   }
 
   return { start, cancel: end, dispose: end };

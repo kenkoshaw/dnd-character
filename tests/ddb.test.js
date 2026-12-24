@@ -269,3 +269,12 @@ test('boardActions: the attacks plus a shove; the player\'s own push wins', () =
   assert.deepEqual(boardActions(ch).map(a => [a.name, a.push]), [['Unarmed Strike', 15], ['Shove', undefined]]);
   assert.equal(attackText(SHOVE), 'Shove · 5 ft · action · save · push 5 ft');
 });
+
+test('boardActions: the player\'s own range, roll and sound win; deleted skills are left out', () => {
+  const longbow = { name: 'Longbow', range: 150, long: 600, dice: '1d8', act: 'A', save: false, order: 0 };
+  const own = edits => boardActions({ ddb: { attacks: { w: longbow } }, attackEdits: { w: edits } })[0];
+  assert.deepEqual(own({ dice: '1d8 + 4', sound: 'zap' }), { key: 'w', name: 'Longbow', range: 150, long: 600, act: 'A', save: false, dice: '1d8 + 4', sound: 'zap' });
+  assert.deepEqual([own({ range: 60 }).range, own({ range: 60 }).long], [60, null]); // an own range without a long one
+  assert.equal('dice' in own({ dice: '' }), false);
+  assert.deepEqual(boardActions({ attackHidden: { shove: true } }).map(a => a.key), ['u-1']);
+});

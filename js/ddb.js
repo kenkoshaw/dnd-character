@@ -224,10 +224,25 @@ export function boardAttacks(ch) {
 // Anyone can shove: 5 ft, to a creature next to them.
 export const SHOVE = Object.freeze({ key: 'shove', name: 'Shove', range: 5, long: null, act: 'A', save: true, push: 5 });
 
-// Everything a character can aim at a target: its attacks, with the pushes
-// the player set themselves (attackPush/<key>, feet; 0 = none), and a shove.
+// What the player changed on a skill's card (attackEdits/<key>, see skillEdit
+// in attack.js) over what the sheet says. An own range brings its own long
+// range, or none.
+function withEdits(attack, edits) {
+  if (!edits) return attack;
+  const { dice, ...rest } = attack;
+  const text = typeof edits.dice === 'string' ? edits.dice : dice;
+  return {
+    ...rest, ...(text ? { dice: text } : {}), ...(edits.sound ? { sound: edits.sound } : {}),
+    ...(Number(edits.range) >= 5 ? { range: Number(edits.range), long: Number(edits.long) || null } : {}),
+  };
+}
+
+// Everything a character can aim at a target: its attacks and a shove, with
+// the player's own changes and pushes (attackPush/<key>, feet; 0 = none) and
+// without the skills they deleted (attackHidden/<key>).
 export function boardActions(ch) {
-  return [...boardAttacks(ch), SHOVE].map(a => {
+  return [...boardAttacks(ch), SHOVE].filter(a => !ch?.attackHidden?.[a.key]).map(sheet => {
+    const a = withEdits(sheet, ch?.attackEdits?.[sheet.key]);
     const own = ch?.attackPush?.[a.key];
     if (!Number.isFinite(own)) return a;
     const { push, ...rest } = a;

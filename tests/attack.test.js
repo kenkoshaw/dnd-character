@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   reachPx, maxRangeFt, distFt, visibleMonsterTargets, characterTargets, aimProblem, computeAim,
-  chosenEffect, fxEvent, playableEvent, cleanMonsterAttack, monsterAttackList, newAttackKey,
+  chosenEffect, fxEvent, playableEvent, cleanMonsterAttack, monsterAttackList, newAttackKey, skillEdit,
   FX_MAX_AGE_MS,
 } from '../js/attack.js';
 
@@ -288,4 +288,28 @@ test('monster attacks keep a push', () => {
   assert.equal(a.push, 10);
   assert.equal(monsterAttackList({ attacks: { k: a } })[0].push, 10);
   assert.equal('push' in cleanMonsterAttack({ name: 'Bite', range: 5, effect: '', push: '' }), false);
+});
+
+test('fxEvent: a skill\'s own sound travels along, anything else is left out', () => {
+  const base = { sid: 's', mapId: 'm', from: { x: 0, y: 0 }, to: { x: 1, y: 1 }, effect: 'arrow', target: null, attackName: 'Bow', at: 1 };
+  assert.equal(fxEvent({ ...base, sound: 'thunder' }).sound, 'thunder');
+  for (const sound of [undefined, '', 'nope', 'ping']) assert.equal('sound' in fxEvent({ ...base, sound }), false);
+});
+
+test('skillEdit: keeps only what differs from the sheet', () => {
+  const bow = { range: 80, long: 320, dice: '1d6' };
+  const same = { range: '80', long: '320', dice: '1d6', sound: '' };
+  assert.deepEqual(skillEdit(bow, same), {});
+  assert.deepEqual(skillEdit(bow, { ...same, dice: ' 2d6 + 3 ', sound: 'zap' }), { dice: '2d6 + 3', sound: 'zap' });
+  assert.deepEqual(skillEdit(bow, { ...same, dice: '' }), { dice: '' });
+  assert.deepEqual(skillEdit(bow, { ...same, long: '' }), { range: 80, long: null });
+  assert.equal(skillEdit(bow, { ...same, range: '2' }), null);
+  assert.deepEqual(skillEdit({ range: 5, long: null }, { range: '5', long: '', dice: '', sound: 'ping' }), {});
+});
+
+test('monster attacks keep a damage roll and a sound', () => {
+  const bite = cleanMonsterAttack({ name: 'Bite', range: 5, effect: 'claws', dice: ' 1d6 + 2 ', sound: 'claw' });
+  assert.deepEqual(bite, { name: 'Bite', range: 5, long: null, effect: 'claws', dice: '1d6 + 2', sound: 'claw' });
+  assert.deepEqual(monsterAttackList({ attacks: { k: bite } }), [{ key: 'k', ...bite }]);
+  assert.equal('sound' in cleanMonsterAttack({ name: 'Bite', range: 5, sound: 'death' }), false);
 });

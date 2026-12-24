@@ -1,7 +1,7 @@
 import * as store from '../store.js';
 import { ctx } from '../campaign.js';
 import { charDataPath } from '../paths.js';
-import { boardActions } from '../ddb.js';
+import { boardActions, boardAttacks, SHOVE } from '../ddb.js';
 import { cleanPush, MAX_PUSH_FT } from '../knockback.js';
 import { EFFECTS } from '../fx/effects.js';
 import { chosenEffect } from '../attack.js';
@@ -21,10 +21,23 @@ export function attackEffectsHtml(ch) {
       <input type="number" min="0" max="${MAX_PUSH_FT}" step="5" data-push="${esc(a.key)}" placeholder="${synced.get(a.key)}" value="${esc(ch.attackPush?.[a.key] ?? '')}" aria-label="${esc(a.name)} pushes, in feet"></div>`;
   }).join('');
   return `<h3 class="ddb-head">Attack effects and pushes</h3>
-    <div class="help">Right: how many feet it pushes the target. Leave it empty to use your sheet.</div>${rows}`;
+    <div class="help">Right: how many feet it pushes the target. Leave it empty to use your sheet.</div>${rows}
+    ${deletedHtml(ch)}`;
 }
 
-export function bindAttackEffects(p, charId) {
+// Skills deleted on the board that have no switch of their own in the D&D
+// Beyond list below.
+function deletedHtml(ch) {
+  const gone = [...boardAttacks(ch), SHOVE].filter(a => ch.attackHidden?.[a.key]);
+  return gone.length ? `<label>Deleted skills</label>${gone.map(a => `<button data-restore="${esc(a.key)}">Bring back ${esc(a.name)}</button>`).join('')}` : '';
+}
+
+// reopen: draws the panel again
+export function bindAttackEffects(p, charId, reopen) {
+  p.querySelectorAll('[data-restore]').forEach(b => b.addEventListener('click', async () => {
+    await store.patch(charDataPath(ctx.cid, charId), { [`attackHidden/${b.dataset.restore}`]: null });
+    reopen();
+  }));
   p.querySelectorAll('[data-fx]').forEach(select => select.addEventListener('change',
     () => store.patch(charDataPath(ctx.cid, charId), { [`attackFx/${select.dataset.fx}`]: select.value })));
   p.querySelectorAll('[data-push]').forEach(input => input.addEventListener('change', () => {

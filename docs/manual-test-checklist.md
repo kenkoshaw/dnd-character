@@ -90,12 +90,15 @@
 - [ ] Take damage on D&D Beyond → Resync (player) or ↻ (DM roster) → ring shrinks anticlockwise
 - [ ] Walk override drives the ruler and survives Resync; clearing it restores the synced value
 - [ ] Attacks synced from D&D Beyond show their dice (a longsword "1d8 (1d10 two-handed)", a monk's unarmed strike the Martial Arts die); a character synced earlier shows them after Resync
-- [ ] Hidden attack survives Resync; ring colour syncs to other windows
+- [ ] Hidden or deleted attack survives Resync, and so do a skill's own distance, roll, effect and sound; ring colour syncs to other windows
 - [ ] Private character → Public message; junk link → link message; Worker down → "Couldn't reach"
 - [ ] Unlink → ring gone, walk box back with the last speed
 - [ ] Linked token shows the D&D Beyond portrait; uploading a picture replaces it, "Use D&D Beyond picture" brings it back
 - [ ] Hover shows name · HP only and can't be clicked; a click on a token opens its board on the right, a drag never does; clicking another token swaps the board, the same one closes it
-- [ ] Boards: actions are buttons only on your own (DM: on monsters); players see `***` for a monster's health (unless shown), armour class, walk and actions; it closes when the token dies, is fogged or you change room
+- [ ] Boards: each skill is a card with the picture of its effect; only your own aim (DM: a monster's); players see `***` for a monster's health (unless shown), armour class, walk and actions; it closes when the token dies, is fogged or you change room
+- [ ] Skill window: hovering a card shows its distance and damage roll; clicking keeps the window open while aiming, and firing, Esc or right-click closes it; the map behind it can still be hit, and it fades while the pointer is there
+- [ ] Skill window, Edit: stops the aim; effect (plays its sound), sound, distance, long range and damage roll; Save changes the card's picture and what every window sees and hears; the distance changes how far it aims, the roll is only shown
+- [ ] Skill window, Delete: asks first; a character's skill comes back under "Edit my character"; an NPC's is gone for every one of that kind; an NPC's Shove has neither button
 - [ ] Knockback: Shove moves the target 5 ft straight away; it stops at the map edge or another token, and goes right up to a wall (part of a square if that is all there is); a push of 0–60 ft can be set beside each attack in 🧝; monsters push characters too; a player's push works while the DM's window is open
 - [ ] Drag a token, keep the mouse still, Ctrl+Z → the hover label closes
 - [ ] Walls (DM 🧱): press on a grid corner, hold, pull → a thick red line snaps to the grid corners and is saved on release; swinging the pointer from across to down mid-pull turns the wall, and it ends straight; Esc or letting go outside the window saves nothing
@@ -108,7 +111,7 @@
 - [ ] Aim line: solid to normal range, dashed to long range, label shows attack name · feet (· disadv. past normal range); 5 ft per square, diagonals included (a diagonal line reaches as many squares as a straight one)
 - [ ] Aim stops: at a wall, at the first hidden square (player), at the first monster the player can see; DM monster attacks ignore fog, stop at walls and at the first character; allies and the shooter never get a ring; the target gets a yellow ring
 - [ ] Aim controls: Esc and right-click cancel (no context menu, no monster menu); left click fires and leaves aim mode; no pan, no token drag and no board opens while aiming; Mac Ctrl+click cancels
-- [ ] Aim refusals: a player can't aim another character (only your own board has buttons); your character in another room → toast "in another room"; DM sees "No attacks" hint on a monster with none
+- [ ] Aim refusals: a player can't aim another character (their cards only show what they do); your character in another room → toast "in another room"; DM sees "No attacks" hint on a monster with none
 - [ ] Firing: every window viewing that room sees the effect and hears its sound, then the target token shakes red and a hit sound plays; a window on another room sees and hears nothing; the DB node `campaigns/<cid>/fx/<id>` disappears after ~5 s (and at once if the firing tab is closed); reloading afterwards replays nothing
 - [ ] Effect choice: 🧝 panel "Attack effects and pushes" lists each attack (an unlinked character: Unarmed Strike and Shove) with a select; choice survives reload and Resync; the fired effect matches it; unchosen attacks use the default
 - [ ] Monster attacks: 👾 "Monster attacks": pick a monster, add (name, range, long, push, effect), remove; the right-click menu lists "Attack: <name>" and fires that effect; a 2×2 monster can hit a character standing next to it

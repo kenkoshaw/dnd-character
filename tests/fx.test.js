@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EFFECTS, effectById, defaultEffect, isEffectId, playEffect, hitReaction, resumeHit } from '../js/fx/effects.js';
-import { SOUND_IDS, HIT_SOUND_IDS, playSound, playHitSound, setMuted, isMuted } from '../js/fx/sounds.js';
+import { effectIcon, ICON_IDS } from '../js/fx/icons.js';
+import { ATTACK_SOUNDS, SOUND_IDS, HIT_SOUND_IDS, playSound, playHitSound, setMuted, isMuted } from '../js/fx/sounds.js';
 
 const WANTED = ['arrow', 'bolt', 'dagger', 'firebolt', 'fireball', 'missile', 'lightning', 'ice', 'acid', 'eldritch', 'radiant', 'slash', 'punch', 'claws'];
 
@@ -15,7 +16,15 @@ test('EFFECTS: the 14 effects, unique ids and labels, valid kind, existing sound
   assert.deepEqual(EFFECTS.filter(e => e.kind === 'melee').map(e => e.id).sort(), ['claws', 'punch', 'slash']);
 });
 
+test('every effect has a picture of its own, and unknown ids get the default one', () => {
+  assert.deepEqual([...ICON_IDS].sort(), [...WANTED].sort());
+  assert.equal(new Set(WANTED.map(effectIcon)).size, WANTED.length);
+  for (const id of WANTED) assert.match(effectIcon(id), /^data:image\/svg\+xml,[^"<>\s]*$/); // safe inside src="…"
+  assert.equal(effectIcon('nope'), effectIcon('missile'));
+});
+
 test('SOUND_IDS: attack sounds and three hit sounds exist', () => {
+  assert.ok(ATTACK_SOUNDS.every(([id]) => SOUND_IDS.includes(id)));
   for (const id of ['twang', 'thunk', 'whoosh', 'fire', 'zap', 'thunder', 'ice', 'splash', 'magic', 'swish', 'punch', 'claw']) {
     assert.ok(SOUND_IDS.includes(id), id);
   }

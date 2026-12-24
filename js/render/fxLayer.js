@@ -31,7 +31,7 @@ export function createFxLayer(worldEl) {
       if (targetId !== null) setTimeout(react, HIDDEN_SHOT_DELAY_MS);
       return;
     }
-    playEffect(el, ev.effect, ev.from, ev.to, { cellPx: ctx.grid.cellPx, hit: targetId !== null }).then(react);
+    playEffect(el, ev.effect, ev.from, ev.to, { cellPx: ctx.grid.cellPx, hit: targetId !== null, sound: ev.sound }).then(react);
   }
 
   // A monster was killed (monsterOps.js). Players see it only on a square they
