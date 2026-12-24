@@ -4,6 +4,8 @@ import { charDataPath } from '../paths.js';
 import { boardActions, boardAttacks, SHOVE } from '../ddb.js';
 import { cleanPush, MAX_PUSH_FT } from '../knockback.js';
 import { EFFECTS } from '../fx/effects.js';
+import { effectIcon } from '../fx/icons.js';
+import { playOnHover } from '../fx/iconPreview.js';
 import { chosenEffect } from '../attack.js';
 import { esc } from './esc.js';
 
@@ -16,12 +18,12 @@ export function attackEffectsHtml(ch) {
   const synced = new Map(boardActions({ ...ch, attackPush: null }).map(a => [a.key, a.push || 0]));
   const rows = boardActions(ch).map(a => {
     const now = chosenEffect(ch.attackFx?.[a.key], a);
-    return `<label>${esc(a.name)}</label><div class="fx-row"><select data-fx="${esc(a.key)}">${
+    return `<label>${esc(a.name)}</label><div class="fx-row"><img src="${effectIcon(now)}" alt=""><select data-fx="${esc(a.key)}">${
       EFFECTS.map(e => `<option value="${e.id}"${e.id === now ? ' selected' : ''}>${esc(e.label)}</option>`).join('')}</select>
       <input type="number" min="0" max="${MAX_PUSH_FT}" step="5" data-push="${esc(a.key)}" placeholder="${synced.get(a.key)}" value="${esc(ch.attackPush?.[a.key] ?? '')}" aria-label="${esc(a.name)} pushes, in feet"></div>`;
   }).join('');
   return `<h3 class="ddb-head">Attack effects and pushes</h3>
-    <div class="help">Right: how many feet it pushes the target. Leave it empty to use your sheet.</div>${rows}
+    <div class="help">Rest the mouse on a picture to see the effect. Right: how many feet it pushes the target. Leave it empty to use your sheet.</div>${rows}
     ${deletedHtml(ch)}`;
 }
 
@@ -38,8 +40,14 @@ export function bindAttackEffects(p, charId, reopen) {
     await store.patch(charDataPath(ctx.cid, charId), { [`attackHidden/${b.dataset.restore}`]: null });
     reopen();
   }));
-  p.querySelectorAll('[data-fx]').forEach(select => select.addEventListener('change',
-    () => store.patch(charDataPath(ctx.cid, charId), { [`attackFx/${select.dataset.fx}`]: select.value })));
+  p.querySelectorAll('[data-fx]').forEach(select => {
+    const img = select.parentElement.querySelector('img');
+    playOnHover(img, img, () => select.value);
+    select.addEventListener('change', () => {
+      img.src = effectIcon(select.value);
+      store.patch(charDataPath(ctx.cid, charId), { [`attackFx/${select.dataset.fx}`]: select.value });
+    });
+  });
   p.querySelectorAll('[data-push]').forEach(input => input.addEventListener('change', () => {
     const value = input.value === '' ? null : cleanPush(input.value);
     input.value = value ?? '';

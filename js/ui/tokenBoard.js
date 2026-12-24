@@ -48,6 +48,12 @@ function find(who) {
 
 function open(rail, who, openMonsters) {
   let popup;
+  // An NPC's size being tried out: only this screen shows it, until Save.
+  let size = null; // {picked, saved: the size it had then}
+  const trySize = picked => {
+    size = picked && { picked, saved: find(who)?.size };
+    ctx.layers?.tokens?.preview('monster', who.id, picked && { size: picked });
+  };
   rail.showPopover(p => {
     const el = document.createElement('div');
     el.className = 'board';
@@ -57,16 +63,17 @@ function open(rail, who, openMonsters) {
     const refresh = () => {
       const data = find(who);
       if (!data) { rail.closePopover('right'); return; }
+      if (size && data.size !== size.saved) trySize(null); // saved, here or in the token's menu
       const field = document.activeElement;
       // Not under someone's fingers, nor over something typed and not used yet.
       if ((el.contains(field) && field.matches('input, select'))
         || [...el.querySelectorAll('input:not([type=checkbox])')].some(i => i.value !== i.defaultValue)) return;
-      const html = who.kind === 'char' ? characterHtml(who, data) : monsterHtml(data);
+      const html = who.kind === 'char' ? characterHtml(who, data) : monsterHtml(size ? { ...data, size: size.picked } : data);
       if (html === drawn) return;
       const wasOpen = el.querySelector('details')?.open;
       el.innerHTML = drawn = html;
       if (wasOpen) el.querySelector('details').open = true;
-      bind(rail, el, who, openMonsters);
+      bind(rail, el, who, openMonsters, trySize);
       popup.refresh();
     };
     el.addEventListener('focusout', () => setTimeout(() => { if (el.isConnected) refresh(); }));
@@ -75,7 +82,7 @@ function open(rail, who, openMonsters) {
     ctx.layers.tokens.select(who);
   }, {
     side: 'right', name: boardName(who),
-    onClose: () => { popup?.dispose(); ctx.tokenBoard = null; ctx.layers?.tokens?.select(null); },
+    onClose: () => { trySize(null); popup?.dispose(); ctx.tokenBoard = null; ctx.layers?.tokens?.select(null); },
   });
 }
 
@@ -141,6 +148,7 @@ function monsterHtml(m) {
       <label for="mbAc">Armour class</label><input id="mbAc" type="number" min="0" value="${esc(lib.ac ?? '')}">
       <label for="mbSpeed">Walk speed (ft)</label><input id="mbSpeed" type="number" min="0" step="5" value="${esc(walkSpeed(lib))}">
       <label for="mbSize">Size</label><select id="mbSize">${SIZES.map(([v, t]) => `<option value="${v}"${v === (m.size || 1) ? ' selected' : ''}>${t}</option>`).join('')}</select>
+      <div class="help">The players see a new size once you press Save.</div>
       <div class="help">Name, armour class and speed change for every ${esc(lib.label)}.</div>
       <button class="primary" data-b="save">Save</button>
     </details>
@@ -192,7 +200,7 @@ function skillHost(el, who) {
 
 // ---- what the buttons do ----
 
-function bind(rail, el, who, openMonsters) {
+function bind(rail, el, who, openMonsters, trySize) {
   const q = sel => el.querySelector(sel);
   const attempt = promise => promise.catch(err => toast(err.message));
   const on = (name, fn) => q(`[data-b=${name}]`)?.addEventListener('click', fn);
@@ -218,6 +226,7 @@ function bind(rail, el, who, openMonsters) {
   on('attacks', () => openMonsters(ctx.monsterData[who.id].libRef));
   const base = `campaigns/${ctx.cid}/maps/${ctx.viewMapId}/monsters/${who.id}`;
   q('#mbVis').addEventListener('change', e => { e.target.blur(); attempt(store.patch(base, { hpVisible: e.target.checked })); });
+  q('#mbSize').addEventListener('change', e => trySize(Number(e.target.value)));
   on('save', () => {
     const m = find(who);
     const max = Math.round(Number(q('#mbMax').value));

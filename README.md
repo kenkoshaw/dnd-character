@@ -73,18 +73,20 @@ with HP tracking, live token movement with distance rulers.
 - Monsters: a thick black ring marks every monster. On a monster's board the DM
   types points and presses **Damage** or **Heal** (or types `-5` / `+5` and
   Enter), shows or hides its health for the players, attacks, and edits its
-  name, max health, armour class and speed. At 0 health, or with **Kill**, it
+  name, max health, armour class, speed and size (the DM sees a new size at
+  once, the players after **Save**). At 0 health, or with **Kill**, it
   dies with an effect everyone sees; Ctrl/⌘+Z brings it back.
 - D&D Beyond (optional): in the 🧝 panel, paste your D&D Beyond character
   link (the character must be **Public**). The board reads your walk speed,
   jump, HP, attacks and portrait, and draws a health ring round your token
-  (upload a picture in the panel to use your own instead). Pick the ring's
-  colour in the panel: your token changes as you pick, and everyone else sees
-  it once you press **Save**. Take damage
+  (upload a picture in the panel to use your own instead). Pick a picture
+  or the ring's colour in the panel: your token changes as you pick, and
+  everyone else sees it once you press **Save**. Take damage
   on D&D Beyond, then press **Resync**. The DM can resync anyone with ↻ in
   ⚙ Settings. Needs the one-off proxy setup in `docs/ddb-proxy-setup.md`.
 - Skills: open your board (or, as the DM, a monster's). Each attack is a card
-  with the picture of its effect; hover it for its distance and damage roll.
+  with the picture of its effect; hover it for its distance and damage roll,
+  and rest the mouse on it for a second to see the effect play in the picture.
   Click it, aim with the mouse and click to fire. The window beside the card
   stays open while you aim: **Edit** there changes the effect, sound, distance
   and damage roll (the roll is only shown, the board never rolls), and

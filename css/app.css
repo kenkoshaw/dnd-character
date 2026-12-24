@@ -236,15 +236,19 @@ body:has(#toolopts) .toast { bottom: 76px; }
 .board details { margin: 10px 0; }
 .board summary { cursor: pointer; color: #8ab4ff; font-size: 13px; }
 .popover button.danger { background: #a83a3a; color: #fff; }
-.fx-row { display: grid; grid-template-columns: 1fr 64px; gap: 6px; }
+.fx-row { position: relative; display: grid; grid-template-columns: 44px 1fr 64px; gap: 6px; align-items: center; }
+.fx-row img { width: 44px; height: 44px; border-radius: 6px; }
+/* an effect playing over its own picture (fx/iconPreview.js) */
+.fx-stage { position: absolute; overflow: hidden; border-radius: 6px; background: radial-gradient(#3a3548, #121018); pointer-events: none; }
 /* skill cards and the window beside them (tokenBoard.js, skillPopup.js) */
 .skills { display: grid; gap: 6px; margin: 4px 0 8px; }
-.board .skill { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0; padding: 5px; border: 1px solid #4a4338; border-radius: 10px; background: linear-gradient(#2b2830, #1d1b22); color: #ece4d2; text-align: left; transition: border-color .12s, background .12s; }
+.board .skill { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; margin: 0; padding: 5px; border: 1px solid #4a4338; border-radius: 10px; background: linear-gradient(#2b2830, #1d1b22); color: #ece4d2; text-align: left; transition: border-color .12s, background .12s; }
 .board .skill:hover, .board .skill:focus-visible { border-color: #c9a24e; background: linear-gradient(#37323a, #25222a); outline: none; }
 .board .skill.on { border-color: #ffd36b; box-shadow: 0 0 0 1px #ffd36b, 0 0 12px rgba(255, 190, 70, .35); }
 .skill img { width: 46px; height: 46px; flex: none; border-radius: 7px; box-shadow: 0 0 0 1px #0a090c; }
 .skill span, .skill-head h4 { font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; font-size: 15px; font-weight: 600; line-height: 1.2; min-width: 0; overflow-wrap: anywhere; }
 .skill-pop { position: fixed; width: 250px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow-y: auto; padding: 12px; border: 1px solid #c9a24e; border-radius: 12px; background: linear-gradient(#2b2830, #1a181e); color: #ece4d2; font-size: 13px; box-shadow: 0 8px 28px rgba(0, 0, 0, .6); z-index: 60; }
+.skill-pop.editing { width: 300px; }
 .skill-pop.hovering, .skill-pop.aiming:not(.on-board) { pointer-events: none; }
 .skill-pop.aiming { transition: opacity .12s; }
 .skill-pop.faded { opacity: .3; }
@@ -268,7 +272,7 @@ body:has(#toolopts) .toast { bottom: 76px; }
 .skill-pop form > label, .skill-pair label { display: block; margin-top: 8px; }
 .skill-pop input:not([type=radio]), .skill-pop select { width: 100%; margin-top: 3px; padding: 7px 8px; border: 1px solid #4a4338; border-radius: 7px; background: #131217; color: #f2ecdf; }
 .skill-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.skill-effects { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 5px; }
+.skill-effects { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-top: 5px; }
 .skill-effects label { position: relative; cursor: pointer; }
 .skill-effects input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .skill-effects img { display: block; width: 100%; aspect-ratio: 1; border-radius: 5px; opacity: .6; }
