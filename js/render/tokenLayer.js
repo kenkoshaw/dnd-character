@@ -93,6 +93,21 @@ export function createTokenLayer(worldEl) {
   // holding pointer capture and kill the drag. draggingId guards against that.
   let draggingId = null;
 
+  // A ring colour being tried out in the character panel: drawn on this screen
+  // only, until the panel closes.
+  let ringPreview = null; // {charId, color}
+  const ringOf = (id, ch) => {
+    const eff = effective(ch.ddb);
+    return ringSvg(eff.hpCur, eff.hpMax, ringPreview?.charId === id ? ringPreview.color : ch.ringColor);
+  };
+  function previewRing(charId, color) {
+    ringPreview = color ? { charId, color } : null;
+    // Only the ring is redrawn: picking sends many colours a second.
+    const ring = elementOf({ kind: 'char', id: charId })?.querySelector('.hp-ring');
+    const ch = ctx.characters?.[charId];
+    if (ring && ch?.ddb?.hp) ring.outerHTML = ringOf(charId, ch);
+  }
+
   // ---- characters ----
   function renderCharacters(chars) {
     // The dragged element must stay ATTACHED — even a detach+reappend drops
@@ -116,7 +131,7 @@ export function createTokenLayer(worldEl) {
       if (selected?.kind === 'char' && selected.id === id) el.classList.add('selected');
       el.dataset.charId = id;
       el.style.cssText = `width:${size}px;height:${size}px;left:${pos.x - size / 2}px;top:${pos.y - size / 2}px`;
-      el.innerHTML = `<img src="${esc(tokenImage(ch))}" draggable="false">${linked ? ringSvg(eff.hpCur, eff.hpMax, ch.ringColor) : ''}`;
+      el.innerHTML = `<img src="${esc(tokenImage(ch))}" draggable="false">${linked ? ringOf(id, ch) : ''}`;
       el.tipHtml = () => `${esc(ch.name)}${linked ? ` · ${esc(hpText(eff))}` : ''}`;
       el.addEventListener('mouseenter', () => showTip(el));
       el.addEventListener('mouseleave', hideTipSoon);
@@ -326,5 +341,5 @@ export function createTokenLayer(worldEl) {
     });
   }
 
-  return { renderCharacters, renderMonsters, dragHandler, monstersEl, charsEl, showTip, hideTip, select, expectSlide };
+  return { renderCharacters, renderMonsters, dragHandler, monstersEl, charsEl, showTip, hideTip, select, expectSlide, previewRing };
 }

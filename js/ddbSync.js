@@ -51,8 +51,5 @@ export async function setOverride(cid, charId, ddb, field, raw) {
 export const setAttackHidden = (cid, charId, key, hidden) =>
   store.patch(charPath(cid, charId), { [`ddb/hiddenAttacks/${key}`]: hidden ? true : null });
 
-export const setRingColor = (cid, charId, color) =>
-  store.patch(charPath(cid, charId), { ringColor: color });
-
 // Removes the ring and synced data; `speed` keeps its last value (spec §4).
 export const unlink = (cid, charId) => store.del(`${charPath(cid, charId)}/ddb`);
