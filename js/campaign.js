@@ -17,6 +17,8 @@ import { createBattlePanel } from './ui/battlePanel.js';
 import { startBattle, askEndBattle } from './battleOps.js';
 import { charKey } from './battle.js';
 import { createFogTool } from './tools/fogTool.js';
+import { revealedArea } from './fogLogic.js';
+import { cellOf, cellKey } from './geometry.js';
 import { createWallTool } from './tools/wallTool.js';
 import { createPingTool } from './tools/pingTool.js';
 import { createMonsterTool } from './tools/monsterTool.js';
@@ -67,7 +69,7 @@ export function enterCampaign(root, cid, meta) {
   viewport.id = 'viewport';
   root.appendChild(viewport);
 
-  ctx.world = createWorld(viewport, () => ctx.mapSize);
+  ctx.world = createWorld(viewport);
   ctx.layers = {
     map: createMapLayer(ctx.world.el),
     grid: createGridLayer(ctx.world.el),
@@ -113,9 +115,13 @@ export function enterCampaign(root, cid, meta) {
   // other sessions' streamed drags.
   let remoteDrags = {};
   let myDrag = null;
+  // Players don't see a ruler that starts or ends under fog (the DM measuring
+  // there, or moving an NPC): it would show that there is map.
+  const open = (x, y) => { const c = cellOf(x, y, ctx.grid); return ctx.revealed.has(cellKey(c.col, c.row)); };
   const redrawRulers = () => {
     const rulers = Object.entries(remoteDrags)
       .filter(([sid, d]) => sid !== sessionId && (!d.mapId || d.mapId === ctx.viewMapId))
+      .filter(([, d]) => ctx.role?.kind === 'dm' || (ctx.grid && open(d.startX, d.startY) && open(d.x, d.y)))
       .map(([, d]) => ({
         startX: d.startX, startY: d.startY, x: d.x, y: d.y,
         speed: d.charId ? ctx.characters?.[d.charId]?.speed ?? null : null,
@@ -167,7 +173,7 @@ export function enterCampaign(root, cid, meta) {
   // the tab it is looking at.
   ctx.viewMapId = null; ctx.roomIndex = null; ctx.legacyActiveId = null;
   ctx.rooms = []; ctx.followedRoom = undefined;
-  ctx.world.el.style.visibility = 'hidden'; // until a room is chosen
+  refreshArea(); // nothing on screen until a room is chosen
   let unsubMap = null;
   ctx.unsubs.push(() => unsubMap?.());
   function chooseView() {
@@ -190,6 +196,10 @@ export function enterCampaign(root, cid, meta) {
   ctx.unsubs.push(bindUndoKey());
 
   function setView(mapId) {
+    if (ctx.fogSession && ctx.fogSession.mapId !== mapId) { // its room was deleted from another window
+      ctx.fogSession.drop();
+      toast('The room changed, so the fog you were painting is gone.');
+    }
     ctx.viewMapId = mapId;
     if (mapId && ctx.role?.kind === 'dm') localStorage.setItem(`vtt_view_${cid}`, mapId);
     unsubMap?.();
@@ -197,7 +207,7 @@ export function enterCampaign(root, cid, meta) {
     ctx.grid = null; // no snapping/rendering against the old map's grid while the new map loads
     ctx.walls = new Set();
     ctx.layers.walls.render();
-    ctx.world.el.style.visibility = mapId ? '' : 'hidden'; // no open room: show nothing
+    refreshArea(); // no open room: show nothing
     redrawRulers(); // rulers belong to one room
     ctx.layers.pings.clear();
     ctx.tabBar?.render();
@@ -208,16 +218,14 @@ export function enterCampaign(root, cid, meta) {
       ctx.mapSize = { w: map.image.w, h: map.image.h };
       ctx.startTile = map.startTile || null;
       ctx.revealed = new Set(Object.keys(map.fog || {}));
-      ctx.layers.fog.draw(ctx.revealed, ctx.fogPreview || null);
+      ctx.layers.fog.draw();
       ctx.walls = new Set(Object.keys(map.walls || {}));
       ctx.layers.walls.render(); // skips itself unless walls, room, grid or role changed
       ctx.monsterData = map.monsters || {};
       ctx.layers.tokens.renderMonsters(ctx.monsterData, ctx.monsterLib);
       ctx.layers.map.setImage(map.image);
-      if (ctx.fittedMap !== mapId) { // fit + center once per map switch
-        ctx.fittedMap = mapId;
-        ctx.world.fitTo(map.image.w, map.image.h);
-      }
+      refreshArea({ fit: ctx.fittedMap !== mapId }); // fit + center once per map switch
+      ctx.fittedMap = mapId;
       ctx.layers.grid.draw(map.grid, map.image.w, map.image.h);
       ctx.layers.tokens.renderCharacters(ctx.characters);
       ctx.battlePanel?.render(); // the line-up and hidden names depend on this room's monsters and fog
@@ -250,7 +258,7 @@ export function closeCampaign() {
   document.querySelectorAll('.tooltip, .banner, .claim-banner, .ctx-menu')
     .forEach(el => el.remove());
   Object.assign(ctx, { cid: null, role: null, meta: null, rail: null, tabBar: null, characters: {}, board: null,
-    chooseView: null, setView: null, onDragUpdate: null, refreshRolePopup: null, openBoard: null, tokenBoard: null });
+    chooseView: null, setView: null, fogSession: null, onDragUpdate: null, refreshRolePopup: null, openBoard: null, tokenBoard: null });
 }
 
 // Campaigns made before accounts have no owner: any signed-in user may
@@ -275,13 +283,28 @@ function renderClaimBanner() {
   document.body.appendChild(b);
 }
 
-// Fog wash (DM 50% vs player black) and monster culling render from ctx.role,
+// What this role may look at: the DM the whole map, a player only the part of
+// it that is revealed. Panning and zooming stop there, so the view never gives
+// away how big the map is. With nothing revealed the window stays empty.
+function refreshArea(options) {
+  if (!ctx.world) return;
+  const { w, h } = ctx.mapSize;
+  const area = !ctx.viewMapId || !(w > 0) ? null
+    : ctx.role?.kind === 'dm' ? { x: 0, y: 0, w, h }
+    : revealedArea(ctx.revealed, ctx.grid, w, h);
+  ctx.hasView = Boolean(area);
+  ctx.world.el.style.visibility = area ? '' : 'hidden';
+  ctx.world.setArea(area, options);
+}
+
+// Fog wash (DM 50% vs the page's colour for players) and monster culling render from ctx.role,
 // so every role change must repaint them or the previous role's view lingers.
 function refreshRoleViews() {
   ctx.followedRoom = undefined; // a new role starts on its own character's room
   resetMoves(); // undo only ever covers this role's own moves
   ctx.chooseView?.(); // players never keep a locked room the DM was viewing
-  ctx.layers?.fog?.draw(ctx.revealed, ctx.fogPreview || null);
+  ctx.layers?.fog?.draw();
+  refreshArea();
   ctx.layers?.walls?.render(); // DM-only
   ctx.layers?.tokens?.renderMonsters(ctx.monsterData || {}, ctx.monsterLib);
   ctx.layers?.tokens?.renderCharacters(ctx.characters);
@@ -361,10 +384,10 @@ function startUi(root, role) {
   if (isDm) {
     const fogTool = createFogTool(rail, viewport);
     toolCleanups.push(fogTool.dispose);
-    rail.onToolChange(t => { if (t !== 'fog') fogTool.hidePreview(); });
-    tool('fog', '☁', 'F', 'Fog of war', 'Press or drag to hide squares; hold Ctrl (⌘) to reveal them. '
+    rail.onToolChange(t => { if (t !== 'fog') fogTool.drop(); });
+    tool('fog', '☁', 'F', 'Fog of war', 'Press or drag to hide squares; hold Ctrl (⌘) to reveal them. Players see nothing change until you press Finished. '
       + 'Scroll, swipe with two fingers, or press [ and ] to change the brush size. Pinch or Ctrl+scroll zooms; hold Space and drag to look around.',
-    fogTool.pointerHandler, fogTool.showOptions);
+    fogTool.pointerHandler, fogTool.start);
     const wallTool = createWallTool(rail, viewport);
     toolCleanups.push(wallTool.dispose);
     rail.onToolChange(t => { if (t !== 'wall') ctx.layers.walls.hidePreview(); });
@@ -415,7 +438,7 @@ function startUi(root, role) {
   key('P', 'Ping where the mouse is', pingTool.pingAtMouse);
   const shortcuts = () => rail.togglePopover('shortcuts', () => rail.showPopover(p => {
     p.innerHTML = shortcutsHtml(keys, [
-      ...(isDm ? [['[ ]', 'Fog brush smaller or bigger'], ['Ctrl/⌘', 'Reveal fog or erase walls (hold)']] : []),
+      ...(isDm ? [['[ ]', 'Fog brush smaller or bigger'], ['Ctrl/⌘', 'Reveal fog or erase walls (hold)'], ['Ctrl/⌘ Z', 'While painting fog: undo the last stroke']] : []),
       ['Click', 'A token: open its board'], ['Ctrl/⌘ Z', isDm ? 'Undo your last move, kill or fog change' : 'Undo your last move'], ['Arrows', 'Move the map'], ['Space', 'Drag the map with any tool (hold)'],
       ['Esc', 'Put the tool away, close the panel'],
     ]);

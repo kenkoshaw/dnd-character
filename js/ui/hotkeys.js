@@ -31,8 +31,9 @@ export function bindHotkeys(rail, viewport, keys) {
     }
     if (e.repeat) return;
     // An attack being aimed cancels itself on Esc; the rest stays as it is.
+    if (e.key === 'Escape' && ctx.fogSession) { ctx.fogSession.cancel(); return; }
     if (e.key === 'Escape') { if (!viewport.classList.contains('aiming')) rail.escape(); return; }
-    if (rail.hasExclusive()) return; // map setup is on
+    if (rail.hasExclusive() || ctx.fogSession) return; // map setup is on, or fog is being painted
     const run = byKey.get(e.key.toLowerCase());
     if (!run) return;
     e.preventDefault();

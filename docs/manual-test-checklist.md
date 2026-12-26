@@ -67,12 +67,19 @@
       clears on release; killed tab mid-drag leaves no ghost
 - [ ] Fog: one fast drag across the map paints an unbroken line (no skipped squares), also diagonally
 - [ ] Fog: press/drag hides; Ctrl/⌘+press reveals (green preview); brush up to 15×15;
-      Mac Ctrl+click no context menu; player updates only on release; reveal all / hide all
-      act at once, and Ctrl/⌘+Z brings the old fog back
+      Mac Ctrl+click no context menu; Ctrl/⌘+Z takes back one stroke, *Reveal all* or *Hide all*
+- [ ] Fog is a session: while it is on, the other tools, tabs, top bar and panels are dimmed and do nothing, by mouse
+      or key; the player sees no change until **Finished**, then all of it at once; **Cancel** or Esc asks first when
+      something changed; Ctrl/⌘+Z after Finished brings the old fog back in both windows
+- [ ] Player view: hidden squares are the page's background with no trace of the map's edge or grid; zooming out stops at
+      the revealed part and panning can't leave it; revealing another room widens it; with everything hidden the window is
+      empty and stays so when zooming; the DM still sees and pans the whole map
+- [ ] Player, outside the map picture: right-click says "That square is hidden", the same as on hidden map; the DM's rulers
+      and NPC drags under fog don't show
 - [ ] Fog brush size: slider, mouse wheel, two fingers, `[` `]` → the yellow square changes size while you do it and the zoom stays; pinch and Ctrl+wheel zoom; Space+drag and arrow keys move the map
 - [ ] HUD: tools left, battle/settings/sound/lobby top right, panels right; a hint shows on hover and goes on click; every key in the ? list works, none while typing or in a dialog; with any tool but Move on, tokens can't be dragged
 - [ ] Every question (delete, unlink, rename, end battle) is the app's own dialog, never a browser pop-up; Esc cancels
-- [ ] View can't pan off the map at any zoom; zoom-out stops at fit; window resize re-clamps
+- [ ] DM: view can't pan off the map at any zoom; zoom-out stops at fit; window resize re-clamps
 - [ ] Character tokens nearly fill a square; ruler counts diagonals as 5 ft
 - [ ] NPCs (👾 or M): the panel lists each kind with its picture, name, HP, armour class and attack count; "Add NPC" opens its own form (picture cropped to a circle, HP, armour class, speed); click a kind to edit and Save it; adding or removing one of its attacks there keeps unsaved details; copy (stays in bounds), kill, remove quietly, resize ¼/1×1/2×2, fog culling
       for players; every monster has a thick black ring, with red health on it only when shown to players

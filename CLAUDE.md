@@ -48,6 +48,8 @@ python3 -m http.server 8080                            # serve the site; there i
 - One square is 5 ft. Movement and attack range count 5 ft per square, diagonals included (`distanceFt`). The ruler tool measures the straight line to the nearest foot (`straightFt`).
 - Attacks never change health, and the board never rolls dice.
 - Walls block movement and attacks. Only the DM sees them.
+- A player must not be able to tell hidden map from no map: fog is the page's background colour, and their view reaches only as far as the revealed squares (`refreshArea` in `js/campaign.js`).
+- Fog is painted in a session (`ctx.fogSession`). Players get it all at once when the DM presses **Finished**.
 - The DM's browser carries out knockback, because only the campaign's owner may move monsters in the database.
 - Read `docs/ddb-calculations.md` before changing `js/ddb.js`. When a sheet's numbers differ from the board's, add the rule there too.
 

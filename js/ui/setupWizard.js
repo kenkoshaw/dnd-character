@@ -59,10 +59,12 @@ export function runSetup(rail) {
       p.innerHTML = `<h3>Fog of war — step 3 of 3</h3>
         <p class="help">The map starts fully visible. Paint fog over anything the
         party shouldn't see yet: <b>press or drag</b> to hide squares; hold
-        <b>Ctrl</b> (or ⌘) to reveal them again. You can change fog any time
+        <b>Ctrl</b> (or ⌘) to reveal them again. Players can't tell hidden map from
+        no map. You can change fog any time
         during play with the ☁ tool (press <b>F</b>).</p>
         <button class="primary" id="suDone">Finish setup</button>`;
       p.querySelector('#suDone').onclick = async () => {
+        ctx.fogSession?.finish(); // the fog as painted
         await store.write(`campaigns/${ctx.cid}/meta/setupDone`, true);
         share();
       };

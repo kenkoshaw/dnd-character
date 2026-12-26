@@ -50,17 +50,24 @@ export function distanceFt(a, b, grid) {
   return Math.max(Math.abs(cb.col - ca.col), Math.abs(cb.row - ca.row)) * 5;
 }
 
-// Keeps the map covering the viewport, so the view never pans into empty
-// space. On an axis where the scaled map is smaller than the viewport (only
-// at minimum zoom), the map is centred instead. No map yet → unchanged.
-export function clampView(view, viewW, viewH, mapW, mapH) {
-  if (!(mapW > 0 && mapH > 0)) return view;
-  const axis = (pan, viewLen, mapLen) => {
-    const scaled = mapLen * view.zoom;
-    if (scaled <= viewLen) return (viewLen - scaled) / 2;
-    return Math.min(0, Math.max(viewLen - scaled, pan));
+// The part of the map a view may show: area = { x, y, w, h } in world px.
+// The Dungeon Master's is the whole map, a player's is revealedArea (fogLogic.js).
+export const ZOOM_MAX = 4;
+
+// The zoom at which the whole area just fits the viewport: the zoom-out limit.
+export const fitZoom = (viewW, viewH, area) => Math.min(ZOOM_MAX, viewW / area.w, viewH / area.h);
+
+// Keeps the area covering the viewport, so the view never pans past it. On an
+// axis where the scaled area is smaller than the viewport, it is centred
+// instead. No area → unchanged.
+export function clampView(view, viewW, viewH, area) {
+  if (!(area?.w > 0 && area.h > 0)) return view;
+  const axis = (pan, viewLen, from, len) => {
+    const start = from * view.zoom, scaled = len * view.zoom;
+    if (scaled <= viewLen) return (viewLen - scaled) / 2 - start;
+    return Math.min(0 - start, Math.max(viewLen - scaled - start, pan));
   };
-  return { ...view, panX: axis(view.panX, viewW, mapW), panY: axis(view.panY, viewH, mapH) };
+  return { ...view, panX: axis(view.panX, viewW, area.x, area.w), panY: axis(view.panY, viewH, area.y, area.h) };
 }
 
 // Two points on grid intersections, with the tile counts between them along

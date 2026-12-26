@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { strokeModeFor, strokeUpdates, allCellKeys, cellsBetween, brushWheel, clampBrush } from '../js/fogLogic.js';
+import { strokeModeFor, paint, unpaint, fogUpdates, revealedArea, allCellKeys, cellsBetween, brushWheel, clampBrush } from '../js/fogLogic.js';
 
 test('strokeModeFor: press hides, Ctrl or ⌘ + press reveals', () => {
   assert.equal(strokeModeFor({ ctrlKey: false, metaKey: false }), 'addFog');
@@ -8,16 +8,32 @@ test('strokeModeFor: press hides, Ctrl or ⌘ + press reveals', () => {
   assert.equal(strokeModeFor({ ctrlKey: false, metaKey: true }), 'removeFog');
 });
 
-test('strokeUpdates addFog: nulls only currently-revealed cells', () => {
+test('paint: hides or reveals in the set, reports only what changed, and unpaint takes it back', () => {
   const revealed = new Set(['0_0', '1_0']);
-  const u = strokeUpdates('addFog', ['0_0', '1_0', '2_0'], revealed);
-  assert.deepEqual(u, { '0_0': null, '1_0': null });
+  const hidden = paint('addFog', ['0_0', '2_0'], revealed);
+  assert.deepEqual(hidden, ['0_0']);
+  assert.deepEqual([...revealed], ['1_0']);
+  const shown = paint('removeFog', ['1_0', '3_0'], revealed);
+  assert.deepEqual(shown, ['3_0']);
+  unpaint('removeFog', shown, revealed);
+  unpaint('addFog', hidden, revealed);
+  assert.deepEqual([...revealed].sort(), ['0_0', '1_0']);
 });
 
-test('strokeUpdates removeFog: sets true only currently-fogged cells', () => {
-  const revealed = new Set(['0_0']);
-  const u = strokeUpdates('removeFog', ['0_0', '1_0', '2_0'], revealed);
-  assert.deepEqual(u, { '1_0': true, '2_0': true });
+test('fogUpdates: only the difference, so an unfinished or undone change writes nothing', () => {
+  assert.deepEqual(fogUpdates(new Set(['0_0', '1_0']), new Set(['1_0', '2_0'])), { '0_0': null, '2_0': true });
+  assert.deepEqual(fogUpdates(new Set(['0_0']), new Set(['0_0'])), {});
+});
+
+test('revealedArea: a box round everything revealed, cut off at the map edge, null when nothing is', () => {
+  const g = { cellPx: 50, offX: 10, offY: 0 };
+  assert.equal(revealedArea(new Set(), g, 500, 400), null);
+  assert.equal(revealedArea(new Set(['1_1']), null, 500, 400), null);
+  assert.deepEqual(revealedArea(new Set(['1_1']), g, 500, 400), { x: 60, y: 50, w: 50, h: 50 });
+  assert.deepEqual(revealedArea(new Set(['1_1', '3_4']), g, 500, 400), { x: 60, y: 50, w: 150, h: 200 });
+  assert.deepEqual(revealedArea(new Set(['-1_0']), g, 500, 400), { x: 0, y: 0, w: 10, h: 50 });
+  assert.equal(revealedArea(new Set(['40_40']), g, 500, 400), null, 'squares off the map show nothing');
+  assert.deepEqual(revealedArea(new Set(allCellKeys(g, 500, 400)), g, 500, 400), { x: 0, y: 0, w: 500, h: 400 });
 });
 
 test('allCellKeys covers every cell overlapping the map, including offset edges', () => {

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   screenToWorld, worldToScreen, cellOf, cellKey, parseCellKey, cellRect,
-  distanceFt, clampView, calibrate, clampToRevealed, squareCentre,
+  distanceFt, clampView, fitZoom, calibrate, clampToRevealed, squareCentre,
 } from '../js/geometry.js';
 
 const view = { panX: 100, panY: 50, zoom: 2 };
@@ -86,19 +86,36 @@ test('clampToRevealed blocks moves into fogged cells', () => {
   assert.deepEqual(clampToRevealed(200, 200, last, grid, revealed), { x: 70, y: 80 });
 });
 
+const map = { x: 0, y: 0, w: 1000, h: 1000 };
 test('clampView keeps the map covering the viewport', () => {
   // viewport 800×600, map 1000×1000 at zoom 1: pan must stay in [-200, 0] × [-400, 0]
-  assert.deepEqual(clampView({ panX: 50, panY: 30, zoom: 1 }, 800, 600, 1000, 1000), { panX: 0, panY: 0, zoom: 1 });
-  assert.deepEqual(clampView({ panX: -900, panY: -900, zoom: 1 }, 800, 600, 1000, 1000), { panX: -200, panY: -400, zoom: 1 });
-  assert.deepEqual(clampView({ panX: -100, panY: -100, zoom: 1 }, 800, 600, 1000, 1000), { panX: -100, panY: -100, zoom: 1 });
+  assert.deepEqual(clampView({ panX: 50, panY: 30, zoom: 1 }, 800, 600, map), { panX: 0, panY: 0, zoom: 1 });
+  assert.deepEqual(clampView({ panX: -900, panY: -900, zoom: 1 }, 800, 600, map), { panX: -200, panY: -400, zoom: 1 });
+  assert.deepEqual(clampView({ panX: -100, panY: -100, zoom: 1 }, 800, 600, map), { panX: -100, panY: -100, zoom: 1 });
 });
 
 test('clampView centres an axis where the map is smaller than the viewport', () => {
   // map 1000×1000 at zoom 0.6 = 600×600 in an 800×600 viewport: x centred, y exact fit
-  assert.deepEqual(clampView({ panX: -50, panY: 20, zoom: 0.6 }, 800, 600, 1000, 1000), { panX: 100, panY: 0, zoom: 0.6 });
+  assert.deepEqual(clampView({ panX: -50, panY: 20, zoom: 0.6 }, 800, 600, map), { panX: 100, panY: 0, zoom: 0.6 });
 });
 
 test('clampView leaves the view alone before a map loads', () => {
   const v = { panX: 40, panY: 40, zoom: 0.4 };
-  assert.equal(clampView(v, 800, 600, 0, 0), v);
+  assert.equal(clampView(v, 800, 600, null), v);
+  assert.equal(clampView(v, 800, 600, { x: 0, y: 0, w: 0, h: 0 }), v);
+});
+
+test('clampView keeps to an area inside the map: a player never pans past what is revealed', () => {
+  const area = { x: 400, y: 200, w: 1000, h: 300 };
+  // x: wider than the window, so its edges stop the pan; y: smaller, so it is centred
+  assert.deepEqual(clampView({ panX: 0, panY: 0, zoom: 1 }, 800, 600, area), { panX: -400, panY: -50, zoom: 1 });
+  assert.deepEqual(clampView({ panX: -5000, panY: 0, zoom: 1 }, 800, 600, area), { panX: -600, panY: -50, zoom: 1 });
+  // the same at another zoom: the area's left edge sits on the window's
+  assert.equal(clampView({ panX: 0, panY: 0, zoom: 2 }, 800, 600, area).panX, -800);
+});
+
+test('fitZoom: the whole area just fits, and never closer than the closest zoom', () => {
+  assert.equal(fitZoom(800, 600, { x: 0, y: 0, w: 1600, h: 600 }), 0.5);
+  assert.equal(fitZoom(800, 600, { x: 90, y: 50, w: 100, h: 200 }), 3);
+  assert.equal(fitZoom(800, 600, { x: 0, y: 0, w: 50, h: 50 }), 4);
 });

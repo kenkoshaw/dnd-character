@@ -67,16 +67,29 @@ export function createRail(role) {
     toolListeners.forEach(fn => fn(activeTool));
   }
 
-  // The strip at the bottom while a tool is on.
-  function showOptions(buildFn) {
+  // The strip at the bottom while a tool is on. onDone: in place of putting the tool away.
+  function showOptions(buildFn, { done: label = 'Done', onDone = null } = {}) {
     options?.remove();
     options = add('toolopts');
     buildFn(options);
     const done = document.createElement('button');
-    done.textContent = 'Done';
-    done.onclick = () => setTool(null);
+    done.textContent = label;
+    if (onDone) done.className = 'primary';
+    done.onclick = () => (onDone ? onDone() : setTool(null));
     options.appendChild(done);
   }
+
+  // While a tool has to be finished first (fog), nothing around the map can be used.
+  const around = () => [rail, topbar, side, document.querySelector('#tabs')].filter(Boolean);
+  function lock(on) {
+    hideHint(); // its button may never see the mouse leave
+    around().forEach(el => { el.inert = on; });
+  }
+  // Is this press on a locked button or panel? (An inert element lets it through to the map.)
+  const covers = e => around().some(el => el.inert && (el === side || el.id === 'tabs' ? [...el.children] : [el]).some(x => {
+    const r = x.getBoundingClientRect();
+    return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+  }));
 
   // name: lets togglePopover close the panel its own button opened.
   // onClose: runs when it goes, also when another panel takes its place.
@@ -118,7 +131,7 @@ export function createRail(role) {
 
   return {
     button, toolButton, setTool, showOptions, showPopover, closePopover, togglePopover, escape,
-    setExclusive, clearExclusive, closeExclusive,
+    lock, covers, setExclusive, clearExclusive, closeExclusive,
     hasExclusive: () => Boolean(exclusiveClose),
     getTool: () => activeTool,
     onToolChange: fn => toolListeners.push(fn),

@@ -33,7 +33,7 @@ with HP tracking, live token movement with distance rulers.
 - DM: upload map → place two points on grid intersections (pan/zoom freely,
   a third click adjusts) → OK → fine-tune → set start tile. New maps start
   fully revealed with the grid hidden — press to paint fog on, Ctrl+press
-  (⌘ on Mac) to reveal, and toggle the grid as you like. Walls (also for closed doors), monsters, and HP tracking live in the left rail.
+  (⌘ on Mac) to reveal, press **Finished**, and toggle the grid as you like. Walls (also for closed doors), monsters, and HP tracking live in the left rail.
   A wall stops a token at its edge: it can overlap a twentieth of the token's width,
   and a dragged token slides along it. A 2×2 monster needs a gap two squares wide.
 - The screen: tools on the left, battle and settings at the top right, panels on
@@ -42,8 +42,16 @@ with HP tracking, live token movement with distance rulers.
   the Move tool (**V** or Esc).
 - Fog (**F**): the brush is a square you can size with the slider, the mouse
   wheel, two fingers up or down, or **[** and **]**. Pinch or Ctrl+wheel zooms,
-  hold Space and drag to look around. *Reveal all* and *Hide all* act at once;
-  Ctrl/⌘+Z undoes them.
+  hold Space and drag to look around. While the fog tool is on, nothing else can
+  be used and players keep seeing the old fog. **Finished** shows them every
+  change at once; **Cancel** (or Esc) drops the changes, as does leaving or
+  reloading the page. Ctrl/⌘+Z takes back the last stroke, or, after
+  **Finished**, the whole change.
+- What players see of a map: hidden squares look like the empty page, so they
+  can't tell hidden map from no map. They can pan and zoom out only as far as
+  the revealed squares reach (a box round all of them), and that grows as the
+  DM reveals more. With nothing revealed their window is empty. The DM always
+  sees the whole map.
 - Rooms: each map is a room, shown as a tab along the top. The DM adds rooms
   with **＋** (one picture can be cropped into several), and unlocks a tab when
   the party gets there; players only see unlocked tabs. Right-click or
@@ -115,6 +123,8 @@ with HP tracking, live token movement with distance rulers.
   chime (on a touch screen, hold a finger on the map). Everyone looking at that room sees
   it, in your health ring's colour with your character's name (yellow for the
   DM). Each player has one pin at a time: a new ping replaces the last.
+- Rulers that start or end under fog (the DM measuring or moving an NPC there)
+  are not shown to players.
 - Measure: press 📏 (**R**), then press and drag on the map. A blue ruler shows the
   straight-line distance to the nearest foot, from any point to any point; everyone
   sees it, and it goes when you let go. Esc puts the ruler away.
@@ -134,6 +144,7 @@ with HP tracking, live token movement with distance rulers.
   characters with **This is mine** (`docs/firebase-setup.md`).
 - **Token under fog:** if the DM re-fogs the square a character stands on,
   that player can't move until the DM reveals it or moves them out — intended.
+  Their token may also be outside the part of the map they can look at.
 - **Knockback needs the campaign owner's window open:** only the owner may move
   monsters in the database, so their browser carries out every push.
 - **`***` hides a monster's numbers on screen only.** They are still in the
