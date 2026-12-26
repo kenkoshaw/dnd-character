@@ -19,7 +19,8 @@ button { cursor: pointer; }
 .role-row img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
 
 /* world */
-#viewport { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
+/* nothing on the map can be selected: the browser would drag the selection instead of the token */
+#viewport { position: absolute; inset: 0; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
 #world { position: absolute; transform-origin: 0 0; }
 #world > * { position: absolute; left: 0; top: 0; }
 #mapImg { pointer-events: none; user-select: none; }
