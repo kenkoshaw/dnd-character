@@ -1,0 +1,91 @@
+# D&D Campaign Map
+
+Shared battle map for remote D&D. `README.md` describes every feature as it works today. GitHub Pages serves `main` at https://kenkoshaw.github.io/dnd-character/, so a merge goes live.
+
+## Commands
+
+```bash
+node --test                                            # unit tests, no setup needed
+npm --prefix tests/rules ci && npm --prefix tests/rules test   # database rules (needs Java and firebase-tools)
+npm --prefix tests/e2e ci && npm --prefix tests/e2e test       # browser tests (also needs Playwright's Chromium)
+python3 -m http.server 8080                            # serve the site; there is no build step
+```
+
+- To use the app without live data: start `firebase emulators:start --project demo-dnd`, then open `http://localhost:8080/?emu`. Details: `docs/local-testing.md`.
+- The browser tests start their own emulators on ports 9000 and 9099. Stop yours first.
+- On a Mac where `java` is a stub, put Homebrew's first: `PATH="/opt/homebrew/opt/openjdk/bin:$PATH"`.
+- A browser may keep old JS and CSS for a port it has used before. Serve each checkout on a fresh port.
+- `node --check` misses errors in files that use `export`. Copy the file to `.mjs` first, or import it.
+
+### In a cloud session
+
+- `gh pr` and `gh issue` fail there. Use `gh api repos/kenkoshaw/dnd-character/...`.
+- D&D Beyond is out of reach. Use the saved sheets in `tests/fixtures/ddb/`.
+- If a suite cannot run, say so and give the command to run on the owner's machine.
+
+### Which tests to run
+
+- Always: the unit tests.
+- When the screen or live updates between players change: the browser tests.
+- When `database.rules.json` changes: the rules tests.
+
+## Code rules
+
+- Plain JavaScript modules. No framework, no bundler, no runtime npm packages. The Firebase SDK loads from gstatic, pinned at 10.12.2.
+- Only `js/store.js` imports Firebase. Everything else goes through `store`.
+- Keep logic in pure modules (no DOM, no Firebase) so `node --test` covers it. Writes live beside it in an `…Ops.js` file: `battle.js` and `battleOps.js`, `rooms.js` and `roomOps.js`, `accounts.js` and `accountOps.js`.
+- Every stored value put into `innerHTML` (names, labels, numbers, URLs) goes through `esc()` from `js/ui/esc.js`. `tests/e2e/escaping.spec.js` checks this.
+- Every subscription made for a campaign is pushed to `ctx.unsubs`, so leaving the campaign stops it.
+- Write character data to `charDataPath(cid, charId)` (`js/paths.js`), never to a path built by hand. Characters made before accounts keep their data elsewhere.
+- Use `store.serverNow()` for times that other browsers compare.
+- Ask questions with `askConfirm` and `askText` (`js/ui/ask.js`), never the browser's own pop-ups.
+- Appearance choices (ring colour, picture, NPC size) preview live for the person choosing. Others see them after **Save**; closing without saving restores the old look. Follow `preview` in `js/render/tokenLayer.js`.
+- On screen, monsters are called **NPCs**. The code and the database say `monster`.
+- Start a module with a short comment saying what it is for, as the existing ones do.
+
+## Game rules the board follows
+
+- One square is 5 ft. Movement and attack range count 5 ft per square, diagonals included (`distanceFt`). The ruler tool measures the straight line to the nearest foot (`straightFt`).
+- Attacks never change health, and the board never rolls dice.
+- Walls block movement and attacks. Only the DM sees them.
+- The DM's browser carries out knockback, because only the campaign's owner may move monsters in the database.
+- Read `docs/ddb-calculations.md` before changing `js/ddb.js`. When a sheet's numbers differ from the board's, add the rule there too.
+
+## Where things are
+
+| Area | Files |
+|---|---|
+| Start-up and routing | `js/main.js`, `js/ui/authScreen.js`, `js/ui/lobby.js` |
+| The board and its shared state (`ctx`) | `js/campaign.js`, `js/world.js` (pan, zoom, pointer events) |
+| Drawing, one file per layer | `js/render/` |
+| DM and player tools | `js/tools/` |
+| Panels and dialogs | `js/ui/` (`rail.js` buttons, `tokenBoard.js` token board, `skillPopup.js` skill window) |
+| Movement and undo | `js/moves.js`, `js/ui/moveHere.js`, `js/walls.js`, `js/geometry.js` |
+| Attacks, effects, sounds | `js/attack.js`, `js/tools/attackTool.js`, `js/knockback.js`, `js/pushOps.js`, `js/fx/` |
+| D&D Beyond | `js/ddb.js` (maths), `js/ddbSync.js` (network), `workers/ddb-proxy/` |
+
+## Database
+
+```
+users/<uid>                     profile, and the list of campaigns they run
+characters/<charId>             name, picture, sheet data, owner, campaign
+campaigns/<cid>/
+  meta                          name, owner (the DM), ownerName
+  characters/<charId>           place on the board: owner, room, positions, hidden
+  rooms/<mapId>                 tab: name, unlocked, order
+  maps/<mapId>                  image, grid, startTile, fog, walls, monsters
+  monsterLibrary/<id>           NPC kinds
+  battle                        phase, initiative, order, turn
+  drags/<sessionId>             live drags and rulers, removed on release
+  fx/<id>                       attack, death and ping events, removed after seconds
+```
+
+- `database.rules.json` decides who may write what. A new path or a new kind of write usually needs a rule and a case in `tests/rules/rules.test.js`.
+- Rules are **not** published by a merge. The owner runs `firebase deploy --only database`. Say so in the PR.
+- Existing campaigns must keep working, including those made before accounts or before rooms.
+
+## Pull requests
+
+- Branch `feat/…`, `fix/…` or `chore/…` from `main`. Title: `feat: <what the user gets>`.
+- Body: what changed, what stayed the same, whether the database rules changed, what was tested.
+- Update `README.md` when behaviour changes, and `docs/manual-test-checklist.md` when there is something new to check by hand.
