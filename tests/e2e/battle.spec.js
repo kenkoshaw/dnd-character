@@ -4,7 +4,9 @@ import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, mapPoin
 const centre = (col, row) => ({ x: (col + 0.5) * MAP.cell, y: (row + 0.5) * MAP.cell });
 const DOT = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
-const drag = (page, from, to) => dragMap(page, from, to, 24);
+// A short hold before the pull, as people do. On a Mac, Chromium only drags
+// selected text (instead of the token) once the press is 0.15 s old.
+const drag = (page, from, to) => dragMap(page, from, to, 24, 300);
 
 test('battle: initiative, turn order, movement budget, undo, dash, confirm, end turn', async ({ browser }) => {
   const { dm, player, errors } = await openTwo(browser);

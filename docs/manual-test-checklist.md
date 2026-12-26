@@ -62,6 +62,7 @@
 - [ ] Tabs: DM rename, reorder by drag, delete (characters move to another open room)
 - [ ] Old campaign (made before rooms) opens with its map as the only open room
 - [ ] Grid visible toggle + color/opacity sync to the player window
+- [ ] In a battle, pull a token further than its movement, press Dash, then drag it again at once: it moves on the first try (Windows too)
 - [ ] Player drag: live in DM window, blocked by fog, snaps back on fog drop
 - [ ] Ruler: shows both directions, red past walk speed,
       clears on release; killed tab mid-drag leaves no ghost

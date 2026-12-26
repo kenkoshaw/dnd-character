@@ -62,12 +62,14 @@ export async function clickMap(page, x, y) {
   await page.mouse.click(p.x, p.y);
 }
 
-// Press at one map point, move to another in steps, release.
-export async function dragMap(page, from, to, steps = 8) {
+// Press at one map point, move to another in steps, release. hold = how long
+// the mouse stays still after the press, in milliseconds.
+export async function dragMap(page, from, to, steps = 8, hold = 0) {
   const a = await mapPoint(page, from.x, from.y);
   const b = await mapPoint(page, to.x, to.y);
   await page.mouse.move(a.x, a.y);
   await page.mouse.down();
+  if (hold) await page.waitForTimeout(hold);
   await page.mouse.move(b.x, b.y, { steps });
   await page.mouse.up();
 }
