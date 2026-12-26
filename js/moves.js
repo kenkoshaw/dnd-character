@@ -60,7 +60,8 @@ export function bindUndoKey() {
     if (e.target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
     if (!ctx.role) return;
     e.preventDefault();
-    undoLastMove();
+    if (ctx.fogSession) ctx.fogSession.undo(); // the last brush stroke, not yet sent
+    else undoLastMove();
   };
   addEventListener('keydown', onKey);
   return () => removeEventListener('keydown', onKey);

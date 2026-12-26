@@ -70,10 +70,10 @@ test('canMoveHere: players need an unlocked room and a revealed square; the DM a
   assert.deepEqual(canMoveHere({ isDm: true, unlocked: false, revealed, key: '2_2' }), { ok: true });
 });
 
-test('canMoveHere: off the map stops everyone, a wall in the way stops players only', () => {
+test('canMoveHere: off the map stops everyone (to a player it reads as hidden), a wall in the way stops players only', () => {
   const revealed = new Set(['1_1']);
   assert.deepEqual(canMoveHere({ isDm: true, unlocked: true, revealed, key: '1_1', inMap: false }), { ok: false, reason: 'That spot is off the map' });
-  assert.deepEqual(canMoveHere({ isDm: false, unlocked: true, revealed, key: '1_1', inMap: false }), { ok: false, reason: 'That spot is off the map' });
+  assert.deepEqual(canMoveHere({ isDm: false, unlocked: true, revealed, key: '1_1', inMap: false }), { ok: false, reason: 'That square is hidden' });
   assert.deepEqual(canMoveHere({ isDm: false, unlocked: true, revealed, key: '1_1', pathBlocked: true }), { ok: false, reason: 'A wall is in the way' });
   assert.deepEqual(canMoveHere({ isDm: true, unlocked: true, revealed, key: '1_1', pathBlocked: true }), { ok: true });
   // the cheaper reasons come first

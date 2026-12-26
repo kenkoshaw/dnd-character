@@ -52,12 +52,13 @@ export function fallbackRoomId(list, legacyActiveId) {
 
 // Can this role put a character on this square? Everyone: on the map
 // (inMap). Players: open room, revealed square, and no wall in the way
-// (pathBlocked: the character is in this room and can't walk there).
+// (pathBlocked: the character is in this room and can't walk there). To a
+// player off the map reads the same as hidden, or it would tell them where
+// the map ends.
 export function canMoveHere({ isDm, unlocked, revealed, key, inMap = true, pathBlocked = false }) {
-  if (!inMap) return { ok: false, reason: 'That spot is off the map' };
-  if (isDm) return { ok: true };
+  if (isDm) return inMap ? { ok: true } : { ok: false, reason: 'That spot is off the map' };
   if (!unlocked) return { ok: false, reason: 'That room was just locked' };
-  if (!revealed.has(key)) return { ok: false, reason: 'That square is hidden' };
+  if (!inMap || !revealed.has(key)) return { ok: false, reason: 'That square is hidden' };
   if (pathBlocked) return { ok: false, reason: 'A wall is in the way' };
   return { ok: true };
 }

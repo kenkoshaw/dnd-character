@@ -26,13 +26,14 @@ test('hud: hints on hover, hotkeys, one tool at a time, panels on the right', as
   await expect(dm.locator('.hint')).toHaveCount(0);
   await expect(tool(dm)).toHaveAttribute('data-tool', 'fog');
   await expect(dm.locator('.popover')).toHaveCount(0); // nothing over the map but the strip
+  await dm.keyboard.press('Escape');
   await dm.getByRole('button', { name: 'Settings' }).hover();
   await expect(dm.locator('.hint')).toContainText('Invite link');
   await dm.mouse.move(600, 400);
   await expect(dm.locator('.hint')).toHaveCount(0);
 
   // hotkeys: one tool at a time, Esc back to moving
-  for (const [key, name] of [['w', 'wall'], ['r', 'measure'], ['f', 'fog'], ['v', 'move'], ['f', 'fog'], ['Escape', 'move']]) {
+  for (const [key, name] of [['w', 'wall'], ['r', 'measure'], ['v', 'move'], ['r', 'measure'], ['Escape', 'move'], ['f', 'fog'], ['Escape', 'move']]) {
     await dm.keyboard.press(key);
     await expect(tool(dm)).toHaveCount(1);
     await expect(tool(dm)).toHaveAttribute('data-tool', name);
@@ -78,7 +79,7 @@ test('hud: hints on hover, hotkeys, one tool at a time, panels on the right', as
   expect(errors).toEqual([]);
 });
 
-test('fog: the brush follows the slider, the wheel and the keys; hide all has no pop-up and can be undone', async ({ page }) => {
+test('fog: the brush follows the slider, the wheel and the keys; undo, and undo after Finished', async ({ page }) => {
   const problems = [];
   page.on('dialog', d => { problems.push(d.message()); d.dismiss(); });
   page.on('pageerror', e => problems.push(e.message));
@@ -126,15 +127,23 @@ test('fog: the brush follows the slider, the wheel and the keys; hide all has no
   expect(sizes[0]).toBeLessThan(sizes[1]);
   expect(sizes[1]).toBeLessThan(sizes[2]);
   await page.mouse.up();
-  await page.keyboard.press('v'); // keys still work with the slider focused
+  await page.keyboard.press('Escape'); // keys still work with the slider focused
   await expect(tool(page)).toHaveAttribute('data-tool', 'move');
 
   await page.keyboard.press('f');
   await page.locator('#fogHideAll').click();
+  await page.keyboard.press('Control+z'); // takes back the last step, still in the tool
+  await page.getByRole('button', { name: 'Finished' }).click();
+  await page.waitForTimeout(200);
+  expect(await revealed()).toBe(all);
+  await page.keyboard.press('f');
+  await page.locator('#fogHideAll').click();
+  await page.waitForTimeout(200);
+  expect(await revealed()).toBe(all); // nothing is sent before Finished
+  await page.getByRole('button', { name: 'Finished' }).click();
   await expect.poll(revealed).toBe(0);
-  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z'); // and the whole change can be taken back
   await expect.poll(revealed).toBe(all);
-  await page.getByRole('button', { name: 'Done' }).click();
   await clickMap(page, 625, 425); // no longer painting
   await page.waitForTimeout(200);
   expect(await revealed()).toBe(all);

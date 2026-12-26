@@ -1,16 +1,20 @@
 import { cellOf, cellKey, cellRect } from '../geometry.js';
-import { strokeModeFor, strokeUpdates, allCellKeys, cellsBetween, brushWheel, clampBrush, BRUSH_MAX } from '../fogLogic.js';
+import { strokeModeFor, paint, unpaint, fogUpdates, allCellKeys, cellsBetween, brushWheel, clampBrush, BRUSH_MAX } from '../fogLogic.js';
 import * as store from '../store.js';
 import { ctx, toast } from '../campaign.js';
 import { recordMove } from '../moves.js';
 import { isTyping } from '../ui/hotkeys.js';
+import { askConfirm } from '../ui/ask.js';
 
 // DM-only. Press/drag hides squares; Ctrl/⌘+press/drag reveals them (the
-// key state at press time fixes the mode). Other clients see the result
-// only on commit (pointer release).
+// key state at press time fixes the mode).
+// Turning the tool on starts a session (ctx.fogSession): it paints a copy of
+// the fog that only this window shows, and everything else is out of reach
+// until Finished sends the lot to the players at once, or Cancel drops it.
 export function createFogTool(rail, viewport) {
   let brush = clampBrush(Number(localStorage.getItem('vtt_fog_brush'))); // side, in cells
-  const active = () => rail === ctx.rail && rail.getTool() === 'fog' && ctx.role?.kind === 'dm' && ctx.grid;
+  let session = null; // { mapId, before, revealed, onMap, strokes, undo, cancel, finish, drop }
+  const active = () => Boolean(session) && rail === ctx.rail && ctx.grid;
 
   // All cells of a brush×brush square centered (biased up-left) on c.
   function brushCells(c) {
@@ -88,56 +92,120 @@ export function createFogTool(rail, viewport) {
   function pointerHandler(e) {
     // rail !== ctx.rail: stale closure from a released role must self-disable
     if (!active()) return false;
+    if (rail.covers(e)) return true; // a press on a dimmed button must not paint the map behind it
     const startW = ctx.world.toWorld(e);
     const startCell = cellOf(startW.x, startW.y, ctx.grid);
     const mode = strokeModeFor(e);
-    const cells = new Set(brushCells(startCell));
-    // Live preview shared via ctx so the map subscription's redraws (concurrent
-    // writes land mid-stroke) keep the in-progress stroke visible.
-    ctx.fogPreview = { mode, cells };
-    ctx.layers.fog.draw(ctx.revealed, ctx.fogPreview);
-
+    const own = session;
+    const stroke = { mode, changed: [] };
+    own.strokes.push(stroke); // at once: Ctrl/⌘+Z mid-stroke takes back this one
     let frame = 0; // big maps: redraw at most once per screen frame
-    const redraw = () => { frame = 0; ctx.layers.fog.draw(ctx.revealed, ctx.fogPreview); };
+    const redraw = () => { frame = 0; ctx.layers.fog.draw(); };
+    const paintAt = cell => {
+      const changed = paint(mode, brushCells(cell).filter(k => own.onMap.has(k)), own.revealed);
+      stroke.changed.push(...changed);
+      if (changed.length && !frame) frame = requestAnimationFrame(redraw);
+    };
+    paintAt(startCell);
     let lastCell = startCell;
     const move = ev => {
       if (ev.pointerId !== e.pointerId) return;
       const w = ctx.world.toWorld(ev);
       const c = cellOf(w.x, w.y, ctx.grid);
-      let grew = false;
       // Every cell since the last position: a fast drag skips over some.
-      for (const step of cellsBetween(lastCell, c))
-        for (const k of brushCells(step)) if (!cells.has(k)) { cells.add(k); grew = true; }
+      cellsBetween(lastCell, c).forEach(paintAt);
       lastCell = c;
-      if (grew && !frame) frame = requestAnimationFrame(redraw);
     };
-    // Commit on release AND on pointer cancel — a half-painted stroke is
-    // better committed than silently lost with a stale preview on screen.
-    const up = ev => {
-      if (ev.pointerId !== e.pointerId) return;
+    const stop = () => {
       removeEventListener('pointermove', move);
       removeEventListener('pointerup', up);
       removeEventListener('pointercancel', up);
-      cancelAnimationFrame(frame);
-      ctx.fogPreview = null;
-      const updates = strokeUpdates(mode, [...cells], ctx.revealed);
-      if (Object.keys(updates).length)
-        store.patch(`campaigns/${ctx.cid}/maps/${ctx.viewMapId}/fog`, updates);
-      else ctx.layers.fog.draw(ctx.revealed); // no-op stroke: clear the preview
+      own.stopStroke = null;
+      if (!stroke.changed.length) own.strokes = own.strokes.filter(s => s !== stroke);
     };
+    const up = ev => { if (ev.pointerId === e.pointerId) stop(); };
+    own.stopStroke?.(); // a second finger takes over
+    own.stopStroke = stop;
     addEventListener('pointermove', move);
     addEventListener('pointerup', up);
     addEventListener('pointercancel', up);
     return true;
   }
 
-  // Both take the whole map at once, so Ctrl/⌘+Z brings the old fog back.
-  function setAll(fog, done) {
-    const base = `campaigns/${ctx.cid}/maps/${ctx.viewMapId}`;
-    const before = ctx.revealed.size ? Object.fromEntries([...ctx.revealed].map(k => [k, true])) : null;
-    store.write(`${base}/fog`, fog);
-    recordMove({ kind: 'restore', path: `${base}/fog`, needs: `${base}/grid`, value: before, label: 'the fog change' });
-    toast(`${done} Ctrl+Z (⌘Z) undoes it.`);
+  // ---- the session ----
+  function start() {
+    if (session) return;
+    if (rail !== ctx.rail || ctx.role?.kind !== 'dm') return;
+    if (!ctx.viewMapId || !ctx.grid) {
+      toast('Open a room with a map first.');
+      queueMicrotask(() => { if (rail.getTool() === 'fog' && !session) rail.setTool(null); }); // after the switch in progress
+      return;
+    }
+    session = {
+      mapId: ctx.viewMapId,
+      before: ctx.revealed,             // what the players see
+      revealed: new Set(ctx.revealed),  // what they will see
+      onMap: new Set(allCellKeys(ctx.grid, ctx.mapSize.w, ctx.mapSize.h)),
+      strokes: [], stopStroke: null,
+      undo, cancel, finish, drop,
+    };
+    ctx.fogSession = session;
+    document.querySelector('.ctx-menu')?.remove();
+    rail.lock(true);
+    showOptions();
+  }
+
+  // Close the session. The tool goes with it.
+  function end() {
+    session.stopStroke?.();
+    session = null;
+    ctx.fogSession = null;
+    hidePreview();
+    rail.lock(false);
+    if (rail.getTool() === 'fog') rail.setTool(null);
+    ctx.layers.fog.draw();
+  }
+
+  // One write, so the players see every change at the same moment. Only what
+  // changed is written, and Ctrl/⌘+Z afterwards brings the old fog back.
+  function finish() {
+    if (!session) return;
+    const { mapId, before, revealed } = session;
+    end();
+    const updates = fogUpdates(before, revealed);
+    if (!Object.keys(updates).length) return;
+    const base = `campaigns/${ctx.cid}/maps/${mapId}`;
+    store.patch(`${base}/fog`, updates).catch(err => toast(err.message));
+    recordMove({
+      kind: 'restore', path: `${base}/fog`, needs: `${base}/grid`, label: 'the fog change',
+      value: before.size ? Object.fromEntries([...before].map(k => [k, true])) : null,
+    });
+    toast('Players see the new fog now. Ctrl+Z (⌘Z) undoes it.');
+  }
+
+  async function cancel() {
+    const own = session;
+    if (!own) return;
+    const changed = Object.keys(fogUpdates(own.before, own.revealed)).length > 0;
+    if (changed && !await askConfirm('Throw away these fog changes? Players keep what they see now.', { ok: 'Throw away', danger: true })) return;
+    if (session === own) end();
+  }
+
+  // The room went away, or the board closed, under the session.
+  function drop() { if (session) end(); }
+
+  function undo() {
+    const last = session.strokes.pop();
+    if (!last) { toast('Nothing to undo in this fog change.'); return; }
+    session.stopStroke?.();
+    unpaint(last.mode, last.changed, session.revealed);
+    ctx.layers.fog.draw();
+  }
+
+  function paintAll(mode) {
+    const changed = paint(mode, mode === 'addFog' ? [...session.revealed] : session.onMap, session.revealed);
+    if (changed.length) session.strokes.push({ mode, changed });
+    ctx.layers.fog.draw();
   }
 
   function showOptions() {
@@ -146,18 +214,21 @@ export function createFogTool(rail, viewport) {
         <label>Brush <b id="fogBrushVal">${brush}×${brush}</b>
           <input id="fogBrush" type="range" min="1" max="${BRUSH_MAX}" step="1" value="${brush}"></label>
         <button id="fogRevealAll">Reveal all</button>
-        <button id="fogHideAll">Hide all</button>`;
+        <button id="fogHideAll">Hide all</button>
+        <small>Players see it when you finish</small>
+        <button id="fogCancel">Cancel</button>`;
       p.querySelector('#fogBrush').oninput = e => setBrush(Number(e.target.value));
       p.addEventListener('wheel', onWheel, { passive: false });
-      p.querySelector('#fogRevealAll').onclick = () => setAll(
-        Object.fromEntries(allCellKeys(ctx.grid, ctx.mapSize.w, ctx.mapSize.h).map(k => [k, true])), 'The whole map is revealed.');
-      p.querySelector('#fogHideAll').onclick = () => setAll(null, 'The whole map is hidden from players.');
-    });
+      p.querySelector('#fogRevealAll').onclick = () => paintAll('removeFog');
+      p.querySelector('#fogHideAll').onclick = () => paintAll('addFog');
+      p.querySelector('#fogCancel').onclick = cancel;
+    }, { done: 'Finished', onDone: finish });
   }
 
   return {
-    pointerHandler, showOptions, hidePreview,
+    pointerHandler, start, drop,
     dispose: () => {
+      drop();
       viewport.removeEventListener('pointermove', onMove);
       viewport.removeEventListener('pointerleave', onLeave);
       viewport.removeEventListener('wheel', onWheel, { capture: true });

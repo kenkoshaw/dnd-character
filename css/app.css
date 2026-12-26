@@ -206,6 +206,9 @@ button { cursor: pointer; }
 #toolopts label { display: flex; align-items: center; gap: 8px; }
 #toolopts #fogBrushVal { min-width: 44px; }
 #toolopts button { padding: 6px 10px; border-radius: 6px; border: 0; background: #3a3a44; color: #ddd; }
+#toolopts button.primary { background: #4a72b0; color: #fff; }
+#toolopts small { color: #9aa; }
+#rail[inert], #topbar[inert], #tabs[inert], #side[inert] { opacity: .35; } /* fog is being painted: finish that first */
 .hint { position: fixed; max-width: 260px; background: #14141a; border: 1px solid #3a3a44; border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.45; z-index: 400; pointer-events: none; }
 .hint b { font-size: 13px; }
 .hint p { margin-top: 4px; color: #b8b8c4; }
@@ -219,6 +222,7 @@ body:has(#toolopts) .toast { bottom: 76px; }
 @media (max-width: 760px) {
   #tabs { top: 58px; right: 10px; }
   #side { top: 104px; width: 240px; }
+  #toolopts small { display: none; }
 }
 /* the app's own yes/no and "type to confirm" dialogs, over any other dialog */
 .modal-backdrop.ask { z-index: 120; }

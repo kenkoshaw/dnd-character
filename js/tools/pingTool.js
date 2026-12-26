@@ -15,7 +15,9 @@ export function createPingTool(rail, viewport) {
 
   function send(p) {
     if (!ctx.role || !ctx.grid || !ctx.viewMapId) return;
-    if (!insideMap(p.x, p.y, ctx.grid, ctx.mapSize.w, ctx.mapSize.h)) return;
+    // Players may ping anywhere they can point: a ping that fails only past the
+    // map's edge would tell them where that is. With nothing revealed, nowhere.
+    if (ctx.role.kind === 'dm' ? !insideMap(p.x, p.y, ctx.grid, ctx.mapSize.w, ctx.mapSize.h) : !ctx.hasView) return;
     if (Date.now() - lastSent < PING_COOLDOWN_MS) return;
     lastSent = Date.now();
     const me = ctx.role.kind === 'char' ? ctx.characters[ctx.role.charId] : null;

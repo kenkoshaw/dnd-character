@@ -90,7 +90,7 @@ export function openCalibration(rail, mapId, map, onDone) {
     // Repaint synced state so an abandoned calibration's preview doesn't linger.
     if (ctx.grid && ctx.mapSize.w) {
       ctx.layers.grid.draw(ctx.grid, ctx.mapSize.w, ctx.mapSize.h);
-      ctx.layers.fog.draw(ctx.revealed, ctx.fogPreview || null);
+      ctx.layers.fog.draw();
     }
   };
   rail.setExclusive(cancel); // closes any previously-open calibration too

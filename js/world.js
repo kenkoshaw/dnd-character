@@ -1,9 +1,10 @@
-import { screenToWorld, clampView } from './geometry.js';
+import { screenToWorld, clampView, fitZoom, ZOOM_MAX } from './geometry.js';
 
 // Creates the transformed world container + pan/zoom + pointer dispatch.
 // Tools/tokens register handlers; first handler returning true wins, else pan.
-// getMapSize (optional): () => {w, h} — bounds zoom-out to "whole map visible".
-export function createWorld(viewport, getMapSize) {
+// setArea says which part of the map the view may show: panning stops at its
+// edges and zooming out stops when all of it is on screen.
+export function createWorld(viewport) {
   const el = document.createElement('div');
   el.id = 'world';
   viewport.appendChild(el);
@@ -11,39 +12,37 @@ export function createWorld(viewport, getMapSize) {
   const handlers = [];
   let panPointer = null;
   let panHeld = false; // Space is down: a press pans, whatever tool is on
+  let area = null;     // { x, y, w, h } in world px; null: nothing to show
+  const minZoom = () => (area ? fitZoom(viewport.clientWidth, viewport.clientHeight, area) : 0.1);
+  // Zoom keeping the world point under (cx, cy) on the screen where it is.
+  const zoomTo = (cx, cy, z) => {
+    const w = screenToWorld(cx, cy, view);
+    Object.assign(view, { panX: cx - w.x * z, panY: cy - w.y * z, zoom: z });
+  };
   // Every pan/zoom goes through apply(), so clamping here covers drag pan,
-  // trackpad pan, wheel/pinch zoom and fitTo alike.
+  // trackpad pan, wheel/pinch zoom, a resized window and a new area alike.
   const apply = () => {
-    const ms = getMapSize?.() || { w: 0, h: 0 };
-    Object.assign(view, clampView(view, viewport.clientWidth, viewport.clientHeight, ms.w, ms.h));
+    if (view.zoom < minZoom()) zoomTo(viewport.clientWidth / 2, viewport.clientHeight / 2, minZoom());
+    Object.assign(view, clampView(view, viewport.clientWidth, viewport.clientHeight, area));
     el.style.transform = `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})`;
   };
   apply();
   window.addEventListener('resize', apply); // a smaller window must re-clamp
 
-  // Zoom-out floor: the whole map just fits the viewport (fallback 0.1).
-  function minZoom() {
-    const ms = getMapSize?.();
-    return ms?.w > 0 && ms?.h > 0
-      ? Math.min(4, Math.min(viewport.clientWidth / ms.w, viewport.clientHeight / ms.h))
-      : 0.1;
-  }
-
   function zoomAt(cx, cy, factor) {
-    const z = Math.min(4, Math.max(minZoom(), view.zoom * factor));
-    const w = screenToWorld(cx, cy, view);
-    view.panX = cx - w.x * z;
-    view.panY = cy - w.y * z;
-    view.zoom = z;
+    zoomTo(cx, cy, Math.min(ZOOM_MAX, Math.max(minZoom(), view.zoom * factor)));
     apply();
   }
 
-  // Fit the whole map in the viewport, centered (also the zoom-out floor).
-  function fitTo(w, h) {
-    const z = Math.min(4, Math.min(viewport.clientWidth / w, viewport.clientHeight / h));
-    view.zoom = z;
-    view.panX = (viewport.clientWidth - w * z) / 2;
-    view.panY = (viewport.clientHeight - h * z) / 2;
+  // The area changed (a room opened, fog lifted, another role). Someone who was
+  // looking at all of the old one sees all of the new one; anyone zoomed in
+  // stays where they are. fit: show all of it whatever the view was.
+  function setArea(next, { fit = false } = {}) {
+    const sawAll = !area || view.zoom <= minZoom() * 1.001;
+    const same = area && next && ['x', 'y', 'w', 'h'].every(k => area[k] === next[k]);
+    area = next;
+    if (!area) return;
+    if (fit || (sawAll && !same)) view.zoom = minZoom(); // apply() centres it
     apply();
   }
 
@@ -95,7 +94,7 @@ export function createWorld(viewport, getMapSize) {
   }
 
   return {
-    el, view, fitTo,
+    el, view, setArea,
     panBy: (dx, dy) => { view.panX += dx; view.panY += dy; apply(); },
     holdToPan: on => { panHeld = on; viewport.classList.toggle('panning', on); },
     registerHandler: fn => {
