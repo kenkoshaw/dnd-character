@@ -341,3 +341,22 @@ test('a buff goes to an ally or yourself, past the enemy, and nobody shakes; a d
   await expect(token(dm, 'g1')).toHaveClass(/\bhit\b/);
   expect(errors).toEqual([]);
 });
+
+test('the recorded sounds load at the first click and can be played', async ({ page }) => {
+  const loaded = [];
+  page.on('response', r => { if (r.url().includes('/sounds/')) loaded.push([r.url().split('/').pop(), r.status()]); });
+  await page.addInitScript(() => {
+    const decode = AudioContext.prototype.decodeAudioData;
+    window.decoded = [];
+    AudioContext.prototype.decodeAudioData = async function (...args) {
+      const buffer = await decode.apply(this, args);
+      window.decoded.push(buffer.duration);
+      return buffer;
+    };
+  });
+  await page.goto('/?emu');
+  await page.evaluate(() => import('/js/fx/sounds.js')); // the board does this
+  await page.mouse.click(5, 5);
+  await expect.poll(() => page.evaluate(() => window.decoded.length)).toBe(5);
+  expect(loaded.sort()).toEqual(['arrow', 'dagger', 'hit1', 'hit2', 'hit3'].map(name => [`${name}.wav`, 200]));
+});

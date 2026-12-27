@@ -156,6 +156,9 @@ with HP tracking, live token movement with distance rulers.
   each attack's effect on its card or in the 🧝 panel, and its colour,
   size and speed (both 50% to 200%) on the card under **Edit**. The size is only how big it
   looks: it hits the same tokens; 🔊/🔇 mutes sound for yourself.
+  Arrows, thrown daggers and hits are recordings (`sounds/`). The sound of an
+  arrow or a thrown dagger lasts as long as its flight, at the same pitch: further
+  is longer, up to about 65 ft, and a slower effect sounds longer too.
 - Knockback: an attack marked "push 10 ft" moves its target straight away from
   the attacker (an area attack moves everyone it hits), until a wall, the map edge or another token stops it. Against
   a wall it goes as far as it fits, even part of a square. The

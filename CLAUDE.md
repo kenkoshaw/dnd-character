@@ -67,7 +67,7 @@ python3 -m http.server 8080                            # serve the site; there i
 | Panels and dialogs | `js/ui/` (`rail.js` buttons, `tokenBoard.js` token board, `skillPopup.js` skill window, `colorPicker.js`) |
 | Movement and undo | `js/moves.js`, `js/ui/moveHere.js`, `js/walls.js`, `js/geometry.js` |
 | Attack effects: the list and defaults, the drawings, playing them | `js/fx/catalogue.js`, `js/fx/melee.js` and `js/fx/ranged.js` (brushes in `svgKit.js`), `js/fx/paintMagic.js` (brushes in `kit.js`), `js/fx/paintSupport.js` (buffs and debuffs), `js/fx/stage.js`, `js/fx/effects.js` |
-| Attacks, effects, sounds | `js/attack.js`, `js/area.js`, `js/tools/attackTool.js`, `js/knockback.js`, `js/pushOps.js`, `js/hp.js` and `js/damageOps.js` (typed damage), `js/fx/` |
+| Attacks, effects, sounds | `js/attack.js`, `js/area.js`, `js/tools/attackTool.js`, `js/knockback.js`, `js/pushOps.js`, `js/hp.js` and `js/damageOps.js` (typed damage), `js/fx/`, `js/fx/sounds.js` with the recordings in `sounds/`, fitted to a shot's flight by `js/fx/stretch.js` |
 | D&D Beyond | `js/ddb.js` (maths), `js/ddbSync.js` (network), `workers/ddb-proxy/` |
 
 ## Database

@@ -30,7 +30,7 @@ export const EFFECT_GROUPS = Object.freeze([
   { id: 'ranged', label: 'Ranged', cover: 'arrow-1', effects: [
     ...ranged('arrow', { sound: 'twang', color: '#c9a36b' }, [[1, 'Trueflight'], [2, 'Hawk’s Descent'], [3, 'Serpent Fletch']]),
     ...ranged('bolt', { sound: 'thunk', color: '#9aa0aa' }, [[2, 'Siegebreaker'], [3, 'Barbed Lock']]),
-    ...ranged('dagger', { sound: 'whoosh', color: '#e8edf5' }, [[2, 'Blade Carousel'], [3, 'Last-Turn Trick']]),
+    ...ranged('dagger', { sound: 'dagger', color: '#e8edf5' }, [[2, 'Blade Carousel'], [3, 'Last-Turn Trick']]),
     ...ranged('javelin', { sound: 'whoosh', color: '#d8b98a' }, [[2, 'Skyspike'], [3, 'Tomahawk']]),
     ...ranged('stone', { sound: 'thunk', color: '#b8a78f' }, [[1, 'Slingstone'], [2, 'Giant’s Pitch'], [3, 'Skipping Shot']]),
     ...ranged('whip', { sound: 'swish', color: '#c98a5a', still: 1.1 }, [[1, 'Cracklash']]),
