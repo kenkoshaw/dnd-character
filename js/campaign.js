@@ -33,6 +33,7 @@ import { bindUndoKey, resetMoves } from './moves.js';
 import { bindHotkeys, shortcutsHtml } from './ui/hotkeys.js';
 import { toggleBoard } from './ui/tokenBoard.js';
 import { applyPush } from './pushOps.js';
+import { applyDamage } from './damageOps.js';
 import { eventPushes } from './attack.js';
 import { createMemberWatcher } from './accounts.js';
 import { claimCampaign } from './accountOps.js';
@@ -109,7 +110,7 @@ export function enterCampaign(root, cid, meta) {
     if (ev?.kind === 'death') { ctx.layers.fx.die(ev); return; }
     if (ev?.mapId === ctx.viewMapId) eventPushes(ev).forEach(t => ctx.layers.tokens.expectSlide(t.kind, t.id));
     ctx.layers.fx.play(ev);
-    applyPush(ev); // the owner's browser moves the target
+    applyDamage(id, ev, applyPush(ev)); // the owner's browser moves the target and changes its health
   }));
 
   // Drag rulers: my own in-flight drag (via the tokenLayer hook) merged with

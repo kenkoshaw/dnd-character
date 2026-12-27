@@ -1,6 +1,7 @@
 // Carries out the push of an attack that hit. Players may not write monsters,
 // so the campaign owner's browser does it: it sees every attack event, checks
-// it, and moves the target. With the owner away, nothing is pushed.
+// it, and moves the target. With the owner away, nothing is pushed. Typed
+// damage works the same way (damageOps.js).
 import * as store from './store.js';
 import { ctx, fallbackRoom, toast } from './campaign.js';
 import { roomOf } from './rooms.js';
@@ -9,16 +10,18 @@ import { pushedTo } from './knockback.js';
 import { FX_MAX_AGE_MS, eventPushes } from './attack.js';
 import { effectScale } from './fx/catalogue.js';
 
-const PUSH_DELAY_MS = 450; // about when the blow lands
+const HIT_DELAY_MS = 450;
+// Resolves about when the blow of an event lands.
+export const blowLands = ev => new Promise(done => setTimeout(done, HIT_DELAY_MS / effectScale(ev.fxSpeed)));
 
-export function applyPush(ev) {
+// Resolves when it is done.
+export async function applyPush(ev) {
   const pushes = eventPushes(ev);
   if (!pushes.length || !ctx.meta?.owner || ctx.meta.owner !== ctx.uid) return;
   if (!(store.serverNow() - ev.at <= FX_MAX_AGE_MS)) return;
   const cid = ctx.cid;
-  setTimeout(async () => {
-    try { for (const hit of pushes) if (ctx.cid === cid) await push(ev, hit); } catch (err) { toast(err.message); }
-  }, PUSH_DELAY_MS / effectScale(ev.fxSpeed));
+  await blowLands(ev);
+  try { for (const hit of pushes) if (ctx.cid === cid) await push(ev, hit); } catch (err) { toast(err.message); }
 }
 
 // The room's grid, walls, size and monsters, also when it isn't the one on screen.

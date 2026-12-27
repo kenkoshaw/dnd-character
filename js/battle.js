@@ -72,6 +72,9 @@ export function turnFor(order, i, round, n) {
   return turn;
 }
 
+// Is a battle being fought in room `mapId` (past initiative)?
+export const isFighting = (battle, mapId) => Boolean(mapId && battle?.phase === 'turns' && battle.mapId === mapId);
+
 // The turn after the current one. Combatants that are gone (isPresent(key)
 // false: left the room, or the last monster of its kind was removed) are
 // skipped. A new round starts when the order wraps.

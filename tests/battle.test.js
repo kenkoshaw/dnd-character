@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   charKey, monsterKey, parseKey, cleanInitiative, combatants, initiativeOf, battleOrder,
-  turnFor, nextTurn, walkSpeed, moveBudget, playerMove, monsterMove,
+  turnFor, nextTurn, walkSpeed, moveBudget, playerMove, monsterMove, isFighting,
 } from '../js/battle.js';
 
 test('keys: characters and monster kinds, parsed back; junk is null', () => {
@@ -126,4 +126,12 @@ test('monsterMove: free outside turns, locked off-turn, each token its own budge
   assert.equal(ask({ ...used, turn: { ...used.turn, dashed: true } }).left, 35);
   assert.equal(ask(battle, { lib: { label: 'Goblin' } }).left, 30); // no speed set
   assert.match(ask({ ...battle, turn: { ...battle.turn, key: 'c:a' } }).reason, /isn't Goblin's turn/);
+});
+
+test("isFighting: only in the battle's room, once the turns have begun", () => {
+  const battle = { mapId: 'm', phase: 'turns' };
+  assert.equal(isFighting(battle, 'm'), true);
+  assert.equal(isFighting(battle, 'other'), false);
+  assert.equal(isFighting({ ...battle, phase: 'initiative' }, 'm'), false);
+  assert.equal(isFighting(null, null), false);
 });

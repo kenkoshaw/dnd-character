@@ -7,6 +7,10 @@ import {
   aimProblem, computeAim, visibleMonsterTargets, characterTargets, inTheWay, computeAreaAim, computeHelpAim, helps, chosenEffect, chosenLook, characterLook, fxEvent, FX_LIFETIME_MS,
 } from '../attack.js';
 import { areaText, fromSelf } from '../area.js';
+import { isFighting } from '../battle.js';
+import { SHOVE } from '../ddb.js';
+import { hasHealth, checkApplied } from '../damageOps.js';
+import { askPoints } from '../ui/ask.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const COLOR = '#ff6a4a';
@@ -25,6 +29,8 @@ function outline({ circle: c, points }) {
 // tokens, and one that helps (attack.js) goes to the friend under the pointer,
 // or yourself. Every token it would hit lights up. Click fires, Esc or right-click
 // cancels. Nothing runs while not aiming.
+// In a battle, whoever hits something types the points they rolled before it
+// fires (askRolled), on their turn or not, the DM for the NPCs.
 // start's onEnd runs once when the aim is over, fired or not; start returns a
 // function that cancels this aim, or null when it can't be aimed now.
 export function createAttackTool(rail) {
@@ -103,7 +109,8 @@ export function createAttackTool(rail) {
     const { area } = aim.attack, help = helps(aim.attack, effect);
     const self = { ...aim.attacker, x: me.pos.x, y: me.pos.y, r: (0.45 + me.extra) * ctx.grid.cellPx };
     // A player can't push another player's character (pushOps.js).
-    const pushes = t => Boolean(aim.attack.push) && !help && !(player && t.kind === 'char');
+    const { push } = aim.attack; // asked again once the aim is over (fire)
+    const pushes = t => Boolean(push) && !help && !(player && t.kind === 'char');
     if (area) {
       // One that helps reaches your own side only. Where you aim it, it can catch yourself.
       const reached = help ? (player ? chars : monsters) : [...monsters, ...chars];
@@ -207,17 +214,50 @@ export function createAttackTool(rail) {
     setTimeout(() => removeEventListener('click', stop, true), 500);
   }
 
-  function fire(e) {
+  // Who the points must be typed for: everyone hit that has health on the board.
+  function rolledFor(c) {
+    if (aim.attack.key === SHOVE.key || !isFighting(ctx.battle, aim.mapId)) return [];
+    return c.lit.filter(hasHealth);
+  }
+
+  // Asks for the points → [{kind, id, n}], or null when cancelled or too late.
+  // The aim (svg) stays on the map meanwhile; several targets get a number there.
+  async function askRolled({ attacker, attack, mapId, svg }, targets, help) {
+    const nameOf = ({ kind, id }) => (kind === 'monster' ? ctx.monsterLib?.[ctx.monsterData?.[id]?.libRef]?.label || 'NPC'
+      : `${ctx.characters[id]?.name || 'Character'}${attacker.kind === 'char' && id === attacker.id ? ' (you)' : ''}`);
+    const z = ctx.world.view.zoom;
+    if (targets.length > 1) targets.forEach((t, i) => {
+      const n = svg.root.appendChild(document.createElementNS(NS, 'text'));
+      for (const [k, v] of Object.entries({ x: t.x, y: t.y, fill: '#fff', stroke: '#000', 'paint-order': 'stroke', 'stroke-width': 5 / z, 'font-size': 24 / z, 'font-weight': 700, 'text-anchor': 'middle', 'dominant-baseline': 'central' })) n.setAttribute(k, v);
+      n.textContent = i + 1;
+    });
+    svg.label.style.display = 'none';
+    ctx.world.el.appendChild(svg.root);
+    await new Promise(r => setTimeout(r)); // the rest of the press would take the focus from the box
+    const roll = attack.dice ? ` (${attack.dice})` : '';
+    const points = await askPoints(attack.name, help ? `Type how much it heals${roll}. Leave it empty if it doesn't heal.` : `Type the damage you rolled${roll}. Type 0 for a miss.`,
+      targets.map(nameOf), { ok: 'Fire', optional: help });
+    svg.root.remove();
+    if (!points) return null;
+    if (rail !== ctx.rail || !isFighting(ctx.battle, mapId)) { toast('The battle is over, so nothing was fired.'); return null; }
+    return targets.map(({ kind, id }, i) => ({ kind, id, n: points[i] }));
+  }
+
+  async function fire(e) {
     const c = compute(ctx.world.toWorld(e));
-    const { attack, mapId } = aim;
+    const mine = aim, { attack, mapId } = aim;
     if (!c) { end(); return; }
+    const targets = rolledFor(c), { cid } = ctx;
+    end();
+    const points = targets.length ? await askRolled(mine, targets, Boolean(c.help)) : [];
+    if (!points) return;
     const ev = fxEvent({
       sid: sessionId, mapId, from: c.me.pos, to: c.result.landing, effect: c.effect, ...c.look, sound: attack.sound,
       target: c.result.target, lands: c.lands, help: c.help, caught: attack.area ? c.lit.map(t => (c.pushes(t) ? t : { kind: t.kind, id: t.id })) : [], attackName: attack.name, uid: ctx.uid, at: store.serverNow(),
-      push: c.push, targetAt: c.hit,
+      push: c.push, targetAt: c.hit, points,
     });
-    end();
-    store.pushExpiring(`campaigns/${ctx.cid}/fx`, ev, FX_LIFETIME_MS).catch(err => toast(err.message));
+    store.pushExpiring(`campaigns/${cid}/fx`, ev, FX_LIFETIME_MS)
+      .then(id => { if (points.some(p => p.n)) checkApplied(cid, id); }, err => toast(err.message));
   }
 
   const onKey = e => { if (e.key === 'Escape') end(); };
