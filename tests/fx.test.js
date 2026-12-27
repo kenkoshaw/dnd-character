@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { playEffect, hitReaction, resumeHit } from '../js/fx/effects.js';
 import { EFFECTS, EFFECT_GROUPS, effectById, defaultEffect, isEffectId, canRecolour, effectColor, impactTime, isBuff } from '../js/fx/catalogue.js';
 import { paintFrame } from '../js/fx/stage.js';
+import { MELEE } from '../js/fx/melee.js';
+import { RANGED } from '../js/fx/ranged.js';
 import { isColor, shades } from '../js/fx/kit.js';
 import { effectIcon, ICON_IDS } from '../js/fx/icons.js';
 import { ATTACK_SOUNDS, SOUND_IDS, HIT_SOUND_IDS, playSound, playHitSound, setMuted, isMuted } from '../js/fx/sounds.js';
@@ -90,8 +92,13 @@ test('defaultEffect: the attack name picks a closer match first', () => {
   assert.equal(defaultEffect({ name: 'Ray of Frost', range: 60 }), 'ice-1');
   assert.equal(defaultEffect({ name: 'Longsword', range: 5 }), 'slash-1');
   assert.equal(defaultEffect({ name: 'Longbow', range: 150, long: 600 }), 'arrow-1');
-  assert.equal(defaultEffect({ name: 'Greataxe', range: 5 }), 'cleave-2');
-  assert.equal(defaultEffect({ name: 'Handaxe', range: 20, long: 60 }), 'javelin-2');
+  assert.equal(defaultEffect({ name: 'Greatsword', range: 5 }), 'cleave-2');
+  assert.equal(defaultEffect({ name: 'Greataxe', range: 5 }), 'cleave-3');
+  assert.equal(defaultEffect({ name: 'Spear', range: 5 }), 'pierce-2');
+  assert.equal(defaultEffect({ name: 'Mace', range: 5 }), 'smash-3');
+  assert.equal(defaultEffect({ name: 'Handaxe', range: 20, long: 60 }), 'javelin-3');
+  assert.equal(defaultEffect({ name: 'Rock', range: 60, long: 240 }), 'stone-2');
+  assert.equal(defaultEffect({ name: 'Sling', range: 30, long: 120 }), 'stone-1');
   assert.equal(defaultEffect({ name: 'Warhammer', range: 5 }), 'smash-1');
   assert.equal(defaultEffect({ name: 'Bite', range: 5 }), 'bite-2');
   assert.equal(defaultEffect({ name: 'Fireball', range: 150 }), 'fire-2');
@@ -204,6 +211,40 @@ test('at most 8 effects at once: the oldest is dropped and its promise resolves'
   assert.equal(layer.children.length, 0);
 });
 
+test('melee and ranged effects: one builder each, landing in time, in the chosen colour', () => {
+  const builders = { ...MELEE, ...RANGED }, defs = EFFECTS.filter(e => e.svg);
+  assert.deepEqual(defs.map(e => e.id).sort(), Object.keys(builders).sort());
+  const land = (def, cells, hit) => {
+    const text = [], els = [], from = { x: 90, y: 40 }, ang = 30, dist = cells * 50;
+    const note = v => { text.push(JSON.stringify(v ?? {}, (k, x) => (typeof x === 'number' && !Number.isFinite(x) ? 'NaN' : x))); };
+    const c = {
+      u: 50, ang, dist, from, hit, color: '#12ab34',
+      to: { x: from.x + dist * Math.cos(ang * Math.PI / 180), y: from.y + dist * Math.sin(ang * Math.PI / 180) },
+      at: (p, s = 1, rot = 0) => { assert.ok([p.x, p.y, s, rot].every(Number.isFinite), def.id); return `${p.x} ${p.y} ${s} ${rot}`; },
+      el(tag, attrs) { note(attrs); els.push(tag); return tag; },
+      grad(stops) { note(stops); return 'url(#g)'; },
+      anim(node, keys, o) {
+        note(keys);
+        assert.ok(o.duration > 0 && !(o.delay < 0), def.id);
+        keys.forEach((f, i) => assert.ok(f.offset >= (keys[i - 1]?.offset ?? 0) && f.offset <= 1, def.id));
+        assert.equal(keys.at(-1).opacity, 0, `${def.id} fades out`);
+      },
+      beam: () => 'g', flash() {}, ring() {},
+    };
+    const ms = builders[def.id](c);
+    assert.ok(ms > 0 && ms <= 900, def.id);
+    assert.ok(els.length <= 60, `${def.id} has ${els.length} shapes`);
+    assert.equal(text.join().match(/.{0,60}(NaN|undefined|Infinity)/)?.[0], undefined, def.id);
+    assert.ok(text.join().includes('#12ab34') && !text.join().includes(def.color), def.id);
+    return { ms, shapes: els.length };
+  };
+  for (const def of defs) {
+    for (const cells of [0, 1, 4, 24]) assert.ok(land(def, cells, true).shapes > land(def, cells, false).shapes, `${def.id} lands only on a hit`);
+    const near = land(def, 1, true).ms, far = land(def, 6, true).ms;
+    assert.ok(def.kind === 'melee' ? near === far : near < far, def.id);
+  }
+});
+
 // ---- the painted effects, drawn on a canvas that only takes notes
 
 test('effectColor: a chosen colour only where it may change, and only a real one', () => {
@@ -214,11 +255,10 @@ test('effectColor: a chosen colour only where it may change, and only a real one
   assert.deepEqual(shades('#808080'), { deep: '#2d2d2d', dark: '#575757', base: '#808080', light: '#c0c0c0', core: '#f2f2f2' });
 });
 
-test('impactTime: longer over a longer way, within bounds; the same up close for melee', () => {
-  const fire = effectById('fire-1'), slash = effectById('slash-1');
+test('impactTime: longer over a longer way, within bounds', () => {
+  const fire = effectById('fire-1');
   assert.ok(impactTime(fire, 4) < impactTime(fire, 10));
   assert.equal(impactTime(fire, 1000), 1200);
-  assert.equal(impactTime(slash, 0), impactTime(slash, 9));
 });
 
 test('painted effects: every frame draws real numbers in the chosen colour, and a miss has no impact', t => {

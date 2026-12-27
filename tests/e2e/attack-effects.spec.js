@@ -109,12 +109,12 @@ test('a wall takes the hit, and a chosen colour is what everyone sees', async ({
   await expect(pop.getByRole('radio')).toHaveCount(0);
   await expect(pop.locator('.skill-groups [aria-current=true]')).toHaveText('Melee'); // where its effect is
   await pop.getByRole('button', { name: 'Melee', exact: true }).click();
-  await expect(pop.getByRole('radio', { name: 'Quick Jab' })).toBeChecked();
+  await expect(pop.getByRole('radio', { name: 'Straight Jab' })).toBeChecked();
   await expect(pop.getByRole('radio', { name: 'Fireball' })).toHaveCount(0);
   await expect(pop.getByRole('button', { name: 'Magic', exact: true })).toBeHidden();
   await pop.getByRole('button', { name: 'All groups' }).click();
   await pop.getByRole('button', { name: 'Magic', exact: true }).click();
-  await expect(pop.getByRole('radio', { name: 'Quick Jab' })).toBeHidden();
+  await expect(pop.getByRole('radio', { name: 'Straight Jab' })).toBeHidden();
   await expect(pop.locator('[name=color], [name=range]')).toHaveCount(2);
   for (const name of ['color', 'range']) await expect(pop.locator(`[name=${name}]`)).toBeHidden(); // none chosen here yet
   await pop.getByRole('radio', { name: 'Fireball' }).check({ force: true });
