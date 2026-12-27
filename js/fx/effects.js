@@ -108,12 +108,12 @@ function dispose(e) {
 // look: how it was changed, { color, fxSize, fxSpeed }, each left out for the
 // effect's own; or a function that gives them, and then the effect changes as it
 // plays. pace: slower or faster than it plays on the map, for a small picture.
-// The effect's sound plays at launch, unless silent; that of a shot lasts until it lands.
+// The effect's sound plays at launch, unless silent; some last as long as the shot flies or the effect plays.
 // Resolves at the impact moment, then the effect removes its own elements and
 // calls onEnd. Never rejects.
 export function playEffect(layerEl, id, from, to, { cellPx = 50, hit = true, look = null, silent = false, pace = 1, onEnd = null } = {}) {
   const def = effectById(id);
-  const sounds = flight => { if (!silent) playSound(def.sound, flight); };
+  const sounds = spans => { if (!silent) playSound(def.sound, spans); };
   const doc = layerEl?.ownerDocument;
   if (!doc || !from || !to) { sounds(); onEnd?.(); return Promise.resolve(); }
   const entry = { root: null, anims: [], resolve: () => {}, timer: 0, onEnd };
@@ -164,9 +164,9 @@ export function playEffect(layerEl, id, from, to, { cellPx = 50, hit = true, loo
       };
     }
     const done = new Promise(r => { entry.resolve = r; });
-    const lands = impactMs / speedNow();
+    const speed = speedNow(), lands = impactMs / speed;
     entry.timer = setTimeout(entry.resolve, lands);
-    sounds(def.kind === 'ranged' ? lands : null);
+    sounds({ flight: def.kind === 'ranged' ? lands : 0, effect: def.tail ? lands + def.tail / speed : 0 });
     active.push(entry);
     follow?.();
     while (active.length > MAX_ACTIVE) dispose(active[0]); // oldest dropped

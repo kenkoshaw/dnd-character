@@ -110,10 +110,16 @@ function hiss(c, t, { kind = 'bandpass', f0, f1 = f0, q = 1, dur = 0.2, vol = 0.
   src.stop(s + dur + 0.03);
 }
 
-// The sounds that are recordings, sounds/<id>.mp3: how loud each plays, and the
-// sound from SOUNDS that plays instead until its file has loaded, or if it can't.
+// The sounds that are recordings, sounds/<id>.mp3: how loud each plays, the sound
+// from SOUNDS that plays instead until its file has loaded, or if it can't, and what
+// it is made to last as long as, if anything: the 'flight' of a shot, or the whole
+// 'effect', which goes on after it lands.
 export const RECORDED = {
-  arrow: [1, 'twang'], dagger: [1, 'whoosh'], sword: [1, 'swish'], heavy: [1, 'swish'], stab: [0.6, 'swish'], buff: [0.7, 'magic'],
+  arrow: [1, 'twang', 'flight'], dagger: [1, 'whoosh', 'flight'], crossbow: [1, 'thunk', 'flight'], throw: [1.3, 'whoosh', 'flight'],
+  claw1: [0.8, 'claw'], claw2: [1.8, 'claw'], punch1: [0.5, 'punch'], punch2: [0.5, 'punch'],
+  fireball: [1.2, 'fire', 'effect'], 'fireball-rolling': [1.1, 'fire', 'effect'], shadow: [1, 'magic', 'effect'],
+  lightning1: [1, 'thunder', 'effect'], lightning2: [1, 'thunder', 'effect'], 'ice-shot': [0.5, 'ice'], 'ice-hit': [0.6, 'ice'],
+  sword: [1, 'swish'], heavy: [1, 'swish'], stab: [0.6, 'swish'], buff: [0.7, 'magic'],
   hit1: [0.6, 'thud1'], hit2: [0.6, 'thud2'], hit3: [0.6, 'thud3'], 'wall-metal': [3, 'thunk'], 'wall-blunt': [0.8, 'thunk'],
   'death-small': [1.2, 'death'], 'death-large': [0.8, 'death'],
 };
@@ -133,7 +139,7 @@ async function load(id) {
   }
 }
 
-// lasts: seconds to stretch or squeeze it to, or null for as it was recorded.
+// lasts: seconds to stretch or squeeze it to, or 0 for as it was recorded.
 function playRecording(c, t, id, lasts) {
   const { samples, rate } = recordings.get(id);
   const fitted = lasts ? stretch(samples, lasts * rate, rate) : samples;
@@ -241,15 +247,16 @@ export const HIT_SOUND_IDS = Object.freeze(['hit1', 'hit2', 'hit3']);
 const SAVED_SOUNDS = ['twang', 'dagger', 'thunk', 'whoosh', 'swish', 'punch', 'claw', 'fire', 'thunder', 'zap', 'ice', 'splash', 'magic'];
 export const isSavedSound = id => SAVED_SOUNDS.includes(id);
 
-// flight: how long the shot it belongs to is in the air, in ms. A recording is
-// made to last that long; the other sounds always last the same.
-export function playSound(id, flight = null) {
+// id: a sound, or a list to pick one from at random. spans: how long the effect it
+// belongs to takes, in ms: { flight, effect } (see RECORDED).
+export function playSound(id, spans = {}) {
   try {
+    if (Array.isArray(id)) id = id[Math.floor(Math.random() * id.length)];
     if (!SOUND_IDS.includes(id) || isMuted()) return;
     const c = ctx();
     if (!c) return;
     if (RECORDED[id]) load(id);
-    const make = (c, t) => (recordings.get(id) ? playRecording(c, t, id, flight && flight / 1000) : (SOUNDS[id] ?? SOUNDS[RECORDED[id][1]])(c, t));
+    const make = (c, t) => (recordings.get(id) ? playRecording(c, t, id, (spans[RECORDED[id][2]] || 0) / 1000) : (SOUNDS[id] ?? SOUNDS[RECORDED[id][1]])(c, t));
     if (c.state !== 'running') {
       // Not unlocked yet (or iOS suspended it): play once the resume lands.
       // Without a gesture the resume can stay pending for ages: a sound that
@@ -263,7 +270,7 @@ export function playSound(id, flight = null) {
 }
 
 export function playHitSound() {
-  playSound(HIT_SOUND_IDS[Math.floor(Math.random() * HIT_SOUND_IDS.length)]);
+  playSound(HIT_SOUND_IDS);
 }
 
 // Something struck a wall. material: 'metal', 'blunt', or none for no sound.
