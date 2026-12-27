@@ -244,18 +244,18 @@ test('attacks: the sheet\'s damage dice', () => {
   const dice = c => Object.fromEntries(attacks(c).map(a => [a.name, a.dice]));
   // Monk 5: the d6 Martial Arts die beats the Sickle's d4; a Dart is no monk weapon.
   const monk = dice(seth);
-  assert.equal(monk['Claws of Fury'], '1d6');
-  assert.equal(monk['Acupuncture Needle'], '1d4');
-  assert.equal(monk['Mantis Kick'], '1d6');
-  assert.equal(monk['Kung Fu jab'], '1d6');
+  assert.equal(monk['Claws of Fury'], '1d6 + 4');
+  assert.equal(monk['Acupuncture Needle'], '1d4 + 4');
+  assert.equal(monk['Mantis Kick'], '1d6 + 4');
+  assert.equal(monk['Kung Fu jab'], '1d6 + 4');
   // No Martial Arts die with armour on.
   const armoured = structuredClone(seth);
   armoured.inventory.push({ id: 1, equipped: true, definition: { name: 'Shield', filterType: 'Armor', armorTypeId: 4 } });
   assert.equal(dice(armoured)['Claws of Fury'], '1d4');
-  assert.equal(dice(armoured)['Mantis Kick'], undefined);
+  assert.equal(dice(armoured)['Mantis Kick'], '0');
 
   assert.deepEqual(dice(cleric), {
-    Glaive: '1d10', Sunhammer: '1d6', Javelin: '1d6', 'Unarmed Strike': undefined, 'Breath Weapon': undefined,
+    Glaive: '1d10', Sunhammer: '1d6', Javelin: '1d6', 'Unarmed Strike': '3', 'Breath Weapon': undefined,
     'Sacred Flame': '1d8', 'Guiding Bolt': '4d6', Command: undefined, 'Shocking Grasp': '1d8', 'Toll the Dead': '1d8',
   });
 });
@@ -281,6 +281,73 @@ test('attacks: dice of versatile weapons, growing cantrips and mixed damage', ()
   assert.equal(dice(5)[3], '2d8');
   assert.equal(dice(16)[3], '3d8');
   assert.equal(attackText({ name: 'Fire Bolt', dice: '2d10', range: 120, long: null, act: 'A' }), 'Fire Bolt · 2d10 · 120 ft · action');
+});
+
+// Strength 16, Dexterity 14, Charisma 18; a warlock's spell list unless told otherwise.
+const hero = more => ({
+  stats: [16, 14, 10, 10, 10, 18].map((value, i) => ({ id: i + 1, value })), modifiers: {}, inventory: [],
+  classes: [{ id: 70, level: 5, definition: { spellCastingAbilityId: 6 }, classFeatures: [] }], ...more,
+});
+const die = (diceCount, diceValue, fixedValue = null) => ({ diceCount, diceValue, fixedValue });
+const diceOf = c => attacks(c).map(a => a.dice);
+
+test('attacks: a weapon shows its ability and magic bonus, or none it is unsure of', () => {
+  const weapon = (more, item, sheet) => diceOf(hero({ inventory: [{ id: 1, equipped: true, ...item, definition: { name: 'W', filterType: 'Weapon', range: 5, attackType: 1, damage: die(1, 8), ...more } }], ...sheet }))[0];
+  const magic = [{ type: 'bonus', subType: 'magic', value: 1 }];
+  const fire = [{ type: 'damage', subType: 'fire', die: die(2, 6) }];
+  assert.equal(weapon({}), '1d8 + 3');
+  assert.equal(weapon({ attackType: 2 }), '1d8 + 2');
+  assert.equal(weapon({ attackType: 2, properties: [{ name: 'Finesse' }] }), '1d8 + 3');
+  assert.equal(weapon({ properties: [{ name: 'Versatile', notes: '1d10' }] }), '1d8 + 3 (1d10 + 3 two-handed)');
+  assert.equal(weapon({ grantedModifiers: magic }), '1d8 + 4');
+  assert.equal(weapon({ grantedModifiers: magic, canAttune: true }), '1d8 + 3'); // not attuned
+  assert.equal(weapon({ grantedModifiers: fire }), '1d8 + 3 + 2d6');
+  assert.equal(weapon({ grantedModifiers: [{ ...fire[0], restriction: 'while ablaze' }] }), '1d8 + 3');
+  assert.equal(weapon({ damage: { fixedValue: 1 }, attackType: 2 }), '3');
+  assert.equal(weapon({}, {}, { stats: hero().stats.map(s => ({ ...s, value: 8 })) }), '1d8 - 1');
+  // Unsure: no kind of attack, customised on the sheet, or perhaps used with Charisma.
+  assert.equal(weapon({ attackType: undefined, grantedModifiers: magic }), '1d8');
+  assert.equal(weapon({}, {}, { characterValues: [{ typeId: 10, valueId: '1', value: 2 }] }), '1d8');
+  assert.equal(weapon({}, {}, { characterValues: [{ typeId: 8, valueId: '1', value: 'Name' }] }), '1d8 + 3');
+  assert.equal(weapon({}, {}, { classes: [{ level: 1, classFeatures: [{ definition: { id: 1, name: 'Hex Warrior' } }] }] }), '1d8');
+});
+
+test('attacks: unarmed strikes and actions with their bonus', () => {
+  assert.deepEqual(diceOf(hero()), ['4']);
+  assert.deepEqual(diceOf(hero({ feats: [{ definition: { name: 'Tavern Brawler' } }] })), [undefined]);
+  const action = more => diceOf(hero({ actions: { race: [{ id: 1, name: 'Act', attackTypeRange: 1, dice: die(1, 6), abilityModifierStatId: 1, ...more }] } }))[1];
+  assert.equal(action({}), '1d6 + 3');
+  assert.equal(action({ dice: die(1, 6, 2) }), '1d6 + 5');
+  assert.equal(action({ saveStatId: 2 }), '1d6');
+});
+
+test('attacks: spells that always hit, hit several times or add a fixed number', () => {
+  const spell = (name, level, modifiers, more) => ({ prepared: true, definition: { id: name, name, level, modifiers, range: { origin: 'Ranged', rangeValue: 60 }, ...more } });
+  const hit = (d, more) => ({ type: 'damage', die: d, ...more });
+  const show = (s, sheet) => attacks(hero({ classSpells: [{ characterClassId: 70, spells: [s] }], ...sheet })).slice(1).map(a => [a.dice, a.range])[0];
+  const roll = (...args) => show(...args)[0];
+  assert.deepEqual(show(spell('Magic Missile', 1, [hit(die(1, 4, 1))])), ['3 × (1d4 + 1)', 60]);
+  assert.deepEqual(show(spell('Cloud of Daggers', 2, [hit(die(4, 4))])), ['4d4', 60]);
+  assert.deepEqual(show(spell('Divine Smite', 1, [hit(die(2, 8))], { range: { origin: 'Self' } })), ['2d8', 5]);
+  assert.equal(show(spell('Knock', 2, [])), undefined);
+  assert.equal(roll(spell('Scorching Ray', 2, [hit(die(2, 6))], { requiresAttackRoll: true })), '3 × 2d6');
+  assert.equal(roll(spell('Disintegrate', 6, [hit(die(10, 6, 40))], { requiresSavingThrow: true })), '10d6 + 40');
+  const both = 'takes 5d6 <b>Fire</b> damage and 5d6 Radiant damage', choice = 'takes 5d6 damage of a type you choose';
+  const pair = [hit(die(5, 6)), hit(die(5, 6))];
+  assert.equal(roll(spell('Flame Strike', 5, pair, { description: both })), '5d6 + 5d6');
+  assert.equal(roll(spell('Burst', 5, pair, { description: choice })), '5d6');
+  const toll = 'or take 1d8 Necrotic damage. If it is hurt, it instead takes 1d12 Necrotic damage.';
+  assert.equal(roll(spell('Toll the Dead', 0, [hit(die(1, 8)), hit(die(1, 12))], { description: toll })), '1d8');
+  // The beams grow with the character's level, whatever the sheet's steps say.
+  const blast = spell('Eldritch Blast', 0, [hit(die(1, 10), { atHigherLevels: { higherLevelDefinitions: [{ level: 5, dice: die(2, 10) }] } })], { requiresAttackRoll: true });
+  const agonizing = description => ({ options: { class: [{ definition: { name: 'Agonizing Blast', description } }] } });
+  const at = level => ({ classes: [{ id: 70, level }] });
+  assert.deepEqual([1, 5, 11, 17].map(l => roll(blast, at(l))), ['1d10', '2 × 1d10', '3 × 1d10', '4 × 1d10']);
+  assert.equal(roll(blast, agonizing('When you cast eldritch blast, add your Charisma modifier')), '2 × (1d10 + 4)');
+  assert.equal(roll(blast, agonizing('Choose one of your known Warlock cantrips')), '2 × 1d10');
+  const cure = spell('Cure Wounds', 1, [{ type: 'bonus', subType: 'hit-points', usePrimaryStat: true, die: die(2, 8) }]);
+  assert.equal(roll(cure), '2d8 + 4');
+  assert.equal(roll(cure, { classes: [{ id: 71, level: 5 }] }), '2d8'); // whose spell it is isn't clear
 });
 
 test('boardActions: the attacks plus a shove; the player\'s own push wins', () => {

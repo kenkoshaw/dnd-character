@@ -57,7 +57,7 @@ test('new character: sync fills the form in, changes stick; skip starts blank', 
   expect(plain.ddb).toBeUndefined();
 });
 
-test('a synced character\'s board shows each attack\'s dice', async ({ browser }) => {
+test('a synced character\'s board shows each attack\'s dice and bonus', async ({ browser }) => {
   const { dm, player, errors } = await openTwo(browser);
   await answerSheets(player);
   await signUp(dm, 'Dana DM');
@@ -70,8 +70,8 @@ test('a synced character\'s board shows each attack\'s dice', async ({ browser }
   await joinCampaign(player, await createCampaign(dm, 'Dice'), 'Seth');
   await player.keyboard.press('c');
   const attack = name => player.locator('.skill', { hasText: name });
-  await expect(attack('Claws of Fury')).toHaveAttribute('aria-label', 'Claws of Fury · 1d6 · 5 ft');
-  await expect(attack('Acupuncture Needle')).toHaveAttribute('aria-label', 'Acupuncture Needle · 1d4 · 20/60 ft');
+  await expect(attack('Claws of Fury')).toHaveAttribute('aria-label', 'Claws of Fury · 1d6 + 4 · 5 ft');
+  await expect(attack('Acupuncture Needle')).toHaveAttribute('aria-label', 'Acupuncture Needle · 1d4 + 4 · 20/60 ft');
   expect(errors).toEqual([]);
 });
 

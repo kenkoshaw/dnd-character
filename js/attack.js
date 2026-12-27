@@ -257,7 +257,7 @@ export function skillEdit(sheet, { range, long, dice, sound, area }) {
   if (!r) return null;
   return {
     ...(r.range !== sheet.range || r.long !== (sheet.long || null) ? r : {}),
-    ...(roll !== (sheet.dice || '') ? { dice: roll } : {}),
+    ...(roll !== cleanDice(sheet.dice) ? { dice: roll } : {}),
     ...(isAttackSound(sound) ? { sound } : {}),
     ...(area && !sameArea(area, sheet.area) ? { area: cleanArea(area) || { shape: 'none' } } : {}),
   };

@@ -112,41 +112,115 @@ const isHelp = d => !d.requiresAttackRoll && !d.requiresSavingThrow && !hasDamag
 
 // "1d8" from one of the sheet's dice, without any bonus; '' when it has none.
 const diceText = d => (d?.diceCount && d?.diceValue ? `${d.diceCount}d${d.diceValue}` : '');
-const averageRoll = text => { const [count, sides] = text.split('d').map(Number); return count * (sides + 1) / 2 || 0; };
-const bigger = (a, b) => (averageRoll(b) > averageRoll(a) ? b : a);
+// "1d8 + 3": dice (or none) and a fixed number.
+const plus = (dice, n) => (!dice ? String(Math.max(0, n)) : n ? `${dice} ${n < 0 ? '-' : '+'} ${Math.abs(n)}` : dice);
+// "10d6 + 40": the sheet's dice with the fixed number that belongs to them.
+const rollText = (d, bonus = 0) => (diceText(d) ? plus(diceText(d), num(d.fixedValue) + bonus) : '');
+const averageRoll = d => num(d?.diceCount) * (num(d?.diceValue) + 1) / 2 + num(d?.fixedValue);
+const biggerDie = (a, b) => (averageRoll(b) > averageRoll(a) ? b : a);
+const parseDie = text => { const m = /^(\d+)d(\d+)$/.exec(text || ''); return m && { diceCount: Number(m[1]), diceValue: Number(m[2]) }; };
 
-// The Martial Arts die a monk may use instead of a smaller one; '' for anyone
+// The ability modifiers by D&D Beyond id (1 STR … 6 CHA), or null when the
+// sheet can't tell them: then no bonus is shown rather than a wrong one.
+function abilityMods(c) {
+  if (!c.stats?.length) return null;
+  try {
+    const scores = abilityScores(c);
+    return Object.fromEntries(ABILITIES.map((name, index) => [index + 1, abilityMod(scores[name])]));
+  } catch { return null; }
+}
+
+const featuresOf = c => (c.classes || []).flatMap(k => (k.classFeatures || [])
+  .filter(f => !(f.definition?.requiredLevel > k.level)));
+
+// The Martial Arts die a monk may use instead of a smaller one; null for anyone
 // else, and in armour or with a shield.
-function martialArtsDice(c) {
-  if (c.inventory.some(i => i.equipped && i.definition.armorTypeId)) return '';
-  const feature = (c.classes || []).flatMap(k => k.classFeatures || []).find(f => f.definition?.name === 'Martial Arts');
-  return diceText(feature?.levelScale?.dice);
+function martialArtsDie(c) {
+  if (c.inventory.some(i => i.equipped && i.definition.armorTypeId)) return null;
+  const die = featuresOf(c).find(f => f.definition?.name === 'Martial Arts')?.levelScale?.dice;
+  return diceText(die) ? die : null;
 }
 
-// "1d6", or "1d6 (1d8 two-handed)" for a versatile weapon.
-function weaponDice(d, martial) {
-  const best = dice => (d.isMonkWeapon && dice ? bigger(dice, martial) : dice);
-  const one = best(diceText(d.damage));
-  const ignored = (d.grantedModifiers || []).some(m => m.type === 'ignore-weapon-property' && m.subType === 'versatile');
-  const versatile = !ignored && (d.properties || []).find(p => p.name === 'Versatile')?.notes;
-  const two = /^\d+d\d+$/.test(versatile || '') ? best(versatile) : '';
-  return one && two && two !== one ? `${one} (${two} two-handed)` : one;
+// The best ability a class lets a character use for weapons instead of Strength
+// or Dexterity. The sheet doesn't say for which weapon, so weaponBonus gives up
+// when this one would be higher.
+function otherWeaponMod(c, mods) {
+  const names = featuresOf(c).map(f => f.definition?.name);
+  const blade = (c.options?.class || []).some(o => o.definition?.name === 'Pact of the Blade' && /charisma/i.test(o.definition.description || ''));
+  return Math.max(-Infinity, ...(names.includes('Hex Warrior') || blade ? [mods[6]] : []), ...(names.includes('Battle Ready') ? [mods[4]] : []));
 }
+
+const isWorking = item => !item.definition.canAttune || item.isAttuned; // its magic, that is
+
+// The fixed number added to a weapon's damage: ability and magic. null when the
+// sheet doesn't settle it.
+function weaponBonus(c, item, mods, martial) {
+  const d = item.definition;
+  if (!mods) return null;
+  // Customised on the sheet in a way the board doesn't read (8 is the name, 9 the notes).
+  if ((c.characterValues || []).some(v => String(v.valueId) === String(item.id) && v.typeId !== 8 && v.typeId !== 9 && v.value)) return null;
+  const either = (d.properties || []).some(p => p.name === 'Finesse') || (d.isMonkWeapon && martial);
+  const mod = either ? Math.max(mods[1], mods[2]) : { 1: mods[1], 2: mods[2] }[d.attackType]; // 1 melee, 2 ranged
+  if (mod === undefined || otherWeaponMod(c, mods) > mod) return null;
+  return mod + (isWorking(item) ? sum(pick(d.grantedModifiers || [], 'bonus', ['magic']).map(m => num(m.value))) : 0);
+}
+
+// "1d6 + 3", or "1d8 + 3 (1d10 + 3 two-handed)" for a versatile weapon, and a
+// magic weapon's own extra dice: "1d8 + 3 + 2d6".
+function weaponDice(item, bonus, martial) {
+  const d = item.definition, granted = d.grantedModifiers || [];
+  const best = die => (d.isMonkWeapon && martial && die ? biggerDie(die, martial) : die);
+  const text = die => rollText(best(die), bonus ?? 0);
+  // A blowgun deals 1, without dice.
+  const one = text(d.damage) || (d.damage?.fixedValue ? plus('', d.damage.fixedValue + (bonus ?? 0)) : '');
+  const ignored = granted.some(m => m.type === 'ignore-weapon-property' && m.subType === 'versatile');
+  const two = ignored ? '' : text(parseDie((d.properties || []).find(p => p.name === 'Versatile')?.notes));
+  const extra = isWorking(item) ? granted.filter(m => m.type === 'damage' && PLAIN.includes(m.restriction ?? null)).map(m => rollText(m.die || m.dice)) : [];
+  return [one && two && two !== one ? `${one} (${two} two-handed)` : one, ...extra].filter(Boolean).join(' + ');
+}
+
+// Anyone's plain Unarmed Strike deals 1 + Strength. A feat or fighting style
+// that gives it a die isn't read, so those show nothing.
+function unarmedDice(c, mods, martial) {
+  if (martial) return rollText(martial, mods ? Math.max(mods[1], mods[2]) : 0);
+  const better = [...(c.feats || []), ...(c.options?.class || []), ...(c.options?.feat || [])]
+    .some(o => /tavern brawler|unarmed fighting/i.test(o.definition?.name || ''));
+  return mods && !better ? plus('', 1 + mods[1]) : '';
+}
+
+// Spells that hit several times, each with its own roll, at their own level.
+const HITS = {
+  'Eldritch Blast': level => 1 + [5, 11, 17].filter(l => level >= l).length,
+  'Magic Missile': () => 3,
+  'Scorching Ray': () => 3,
+};
 
 // A cantrip's dice at the character's level; any other spell's at its own
-// level. Equal dice are a choice of damage type, so they count once. A healing
-// spell's are what it heals.
-function spellDice(d, level) {
-  const dice = (d.modifiers || []).filter(isHelp(d) ? isHealing : m => m.type === 'damage').map(m => {
-    const steps = d.level === 0 ? m.atHigherLevels?.higherLevelDefinitions || [] : [];
-    return steps.filter(s => s.level <= level).map(s => diceText(s.dice)).reduce(bigger, diceText(m.die));
+// level. Equal dice are a choice of damage type and count once, unless the
+// spell's text says it deals both. A healing spell's are what it heals.
+// bonus: a fixed number for every hit (Agonizing Blast). ability: the
+// spellcasting modifier, added where the sheet says so.
+function spellDice(d, level, bonus = 0, ability = 0) {
+  const text = String(d.description || '').replace(/<[^>]*>/g, '');
+  const instead = /instead takes? (\d+d\d+)/i.exec(text)?.[1]; // Toll the Dead's d12, against a hurt target
+  const hits = Object.hasOwn(HITS, d.name) ? HITS[d.name](level) : 1;
+  const all = (d.modifiers || []).filter(isHelp(d) ? isHealing : m => m.type === 'damage').filter(m => diceText(m.die));
+  const used = all.length > 1 ? all.filter(m => diceText(m.die) !== instead) : all;
+  const rolls = used.map(m => {
+    const steps = d.level === 0 && hits === 1 && d.name !== 'Eldritch Blast' ? m.atHigherLevels?.higherLevelDefinitions || [] : []; // its beams grow, not its dice
+    const die = steps.filter(s => s.level <= level).map(s => s.dice).reduce(biggerDie, m.die);
+    return rollText(die, bonus + (m.usePrimaryStat ? ability : 0));
   });
-  return [...new Set(dice.filter(Boolean))].join(' + ');
+  const different = [...new Set(rolls)];
+  const die = diceText(used[0]?.die);
+  const both = different.length === 1 && rolls.length > 1 && new RegExp(`${die} \\w+ damage,? (?:and|plus) ${die} \\w+ damage`, 'i').test(text);
+  const total = (both ? [different[0], different[0]] : different).join(' + ');
+  return hits > 1 && total ? `${hits} × ${/ /.test(total) ? `(${total})` : total}` : total;
 }
 
 // §6. Returns [{ key, name, range, long, act, save, push?, dice?, area?, help? }] in sheet order.
 // push: feet it pushes the target away; left out when it doesn't.
-// dice: the damage dice as text, without bonuses; left out when the sheet has none.
+// dice: the damage as text, with its fixed bonuses; left out when the sheet has none.
 // area: what it covers (area.js); left out when it has one target.
 // help: true for a spell that heals or strengthens; else left out.
 export function attacks(c) {
@@ -155,8 +229,9 @@ export function attacks(c) {
   const list = [];
   const add = (key, name, range, long, act, { dice, save = false, push = 0, area = null, help = false } = {}) =>
     list.push({ key, name, range, long: long || null, act, save, ...(push ? { push } : {}), ...(dice ? { dice } : {}), ...(area ? { area } : {}), ...(help ? { help } : {}) });
-  const martial = martialArtsDice(c);
+  const martial = martialArtsDie(c), mods = abilityMods(c);
   const level = sum((c.classes || []).map(k => num(k.level)));
+  const agonizing = (c.options?.class || []).some(o => o.definition?.name === 'Agonizing Blast' && /eldritch blast/i.test(o.definition.description || ''));
   const repelling = (c.options?.class || []).some(o => o.definition?.name === 'Repelling Blast');
 
   for (const item of c.inventory) {
@@ -166,33 +241,40 @@ export function attacks(c) {
     const reach = (d.properties || []).some(p => p.name === 'Reach') && range === 5 ? 5 : 0;
     const long = d.longRange && d.longRange !== d.range ? d.longRange + reach : null;
     const push = (d.properties || []).some(p => p.name === 'Push') ? 10 : 0; // the weapon mastery
-    add(`w-${item.id}`, nameOf(item.id, d.name), range + reach, long, 'A', { dice: weaponDice(d, martial), push });
+    add(`w-${item.id}`, nameOf(item.id, d.name), range + reach, long, 'A', { dice: weaponDice(item, weaponBonus(c, item, mods, martial), martial), push });
   }
-  add('u-1', nameOf(1, 'Unarmed Strike'), 5, null, 'A', { dice: martial });
+  add('u-1', nameOf(1, 'Unarmed Strike'), 5, null, 'A', { dice: unarmedDice(c, mods, martial) });
   for (const actions of Object.values(c.actions || {})) {
     for (const a of actions || []) {
       const push = pushFeet(a.description) || pushFeet(a.snippet);
       const area = actionArea(a.range);
       if (a.attackTypeRange !== 1 && a.attackTypeRange !== 2 && !push && !(area && diceText(a.dice))) continue;
+      // An attack adds its ability; something a target saves against doesn't.
+      const attackRoll = mods && a.attackTypeRange && !area && !a.saveStatId;
+      const bonus = !attackRoll ? 0 : a.isMartialArts ? Math.max(mods[1], mods[2]) : mods[a.abilityModifierStatId] || 0;
       const long = a.range?.longRange && a.range.longRange !== a.range.range ? a.range.longRange : null;
-      add(`a-${a.id}`, nameOf(a.id, a.name), a.range?.range || (fromSelf(area) ? area.size : 5), long, ACTIVATION[a.activation?.activationType] || 'S', { dice: diceText(a.dice) || (a.isMartialArts ? martial : ''), push, area, save: Boolean(area && a.saveStatId) });
+      add(`a-${a.id}`, nameOf(a.id, a.name), a.range?.range || (fromSelf(area) ? area.size : 5), long, ACTIVATION[a.activation?.activationType] || 'S', { dice: rollText(diceText(a.dice) ? a.dice : a.isMartialArts ? martial : null, bonus), push, area, save: Boolean(area && a.saveStatId) });
     }
   }
   const spells = [
-    ...(c.classSpells || []).flatMap(cs => (cs.spells || []).map(s => ({ s, fromClass: true }))),
-    ...Object.values(c.spells || {}).flatMap(group => (group || []).map(s => ({ s, fromClass: false }))),
+    ...(c.classSpells || []).flatMap(cs => {
+      const owner = (c.classes || []).find(k => k.id === cs.characterClassId && k.id !== undefined);
+      const ability = owner?.definition?.spellCastingAbilityId || owner?.subclassDefinition?.spellCastingAbilityId;
+      return (cs.spells || []).map(s => ({ s, ability, fromClass: true }));
+    }),
+    ...Object.values(c.spells || {}).flatMap(group => (group || []).map(s => ({ s, ability: s.spellCastingAbilityId, fromClass: false }))),
   ];
-  for (const { s, fromClass } of spells) {
+  for (const { s, ability, fromClass } of spells) {
     const d = s.definition;
     const save = Boolean(!d.requiresAttackRoll && d.requiresSavingThrow), help = isHelp(d);
     const push = pushFeet(d.description) || (repelling && d.name === 'Eldritch Blast' ? 10 : 0);
-    if (!d.requiresAttackRoll && !save && !push && !help && !tagged(d, 'Debuff')) continue;
+    if (!d.requiresAttackRoll && !save && !push && !help && !hasDamage(d) && !tagged(d, 'Debuff')) continue;
     if (fromClass && !(d.level === 0 || s.prepared || s.alwaysPrepared)) continue;
     const r = d.range || {}, area = spellArea(d);
-    const range = r.origin === 'Ranged' ? r.rangeValue : r.origin === 'Touch' ? 5 : r.origin === 'Self' ? r.rangeValue || area?.size || (help ? 5 : null) : null;
+    const range = r.origin === 'Ranged' ? r.rangeValue : r.origin === 'Touch' ? 5 : r.origin === 'Self' ? r.rangeValue || area?.size || (help || hasDamage(d) ? 5 : null) : null;
     if (!range) continue;
     const activation = s.activation?.activationType ?? d.activation?.activationType;
-    add(`s-${d.id}`, nameOf(d.id, d.name), range, null, ACTIVATION[activation] || 'S', { dice: spellDice(d, level), save, push, area, help });
+    add(`s-${d.id}`, nameOf(d.id, d.name), range, null, ACTIVATION[activation] || 'S', { dice: spellDice(d, level, agonizing && d.name === 'Eldritch Blast' ? mods?.[6] : 0, mods?.[ability]), save, push, area, help });
   }
   return list;
 }
