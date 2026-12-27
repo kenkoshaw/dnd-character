@@ -57,7 +57,13 @@ export async function mapPoint(page, x, y) {
   }, { x, y });
 }
 
+// Wait until no token is still drifting to its new place, as a person does
+// before going for it.
+export const settled = page => page.waitForFunction(() =>
+  !document.getAnimations().some(a => a.id === 'drift' && a.playState === 'running'));
+
 export async function clickMap(page, x, y) {
+  await settled(page);
   const p = await mapPoint(page, x, y);
   await page.mouse.click(p.x, p.y);
 }
@@ -65,6 +71,7 @@ export async function clickMap(page, x, y) {
 // Press at one map point, move to another in steps, release. hold = how long
 // the mouse stays still after the press, in milliseconds.
 export async function dragMap(page, from, to, steps = 8, hold = 0) {
+  await settled(page);
   const a = await mapPoint(page, from.x, from.y);
   const b = await mapPoint(page, to.x, to.y);
   await page.mouse.move(a.x, a.y);
@@ -143,14 +150,14 @@ export async function agree(page) {
 
 // Open an invite link and bring one of this account's free characters. With
 // only one there is nothing to pick: the app goes straight to the board.
-export async function joinCampaign(page, link, characterName) {
+export async function joinCampaign(page, link, characterName, tokens = 1) {
   await page.goto(link);
   const row = page.locator('.role-row.free', { hasText: characterName });
   await expect(row.or(page.locator('#rail'))).toBeVisible();
   // It may go on to the board by itself while the row is being clicked.
   if (await row.isVisible()) await row.click({ timeout: 5000 }).catch(() => {});
   await expect(page.locator('#rail')).toBeVisible();
-  await expect(page.locator('#characters .token')).toHaveCount(1);
+  await expect(page.locator('#characters .token')).toHaveCount(tokens);
 }
 
 // The emulated database, read and written as its admin (no rules apply): for

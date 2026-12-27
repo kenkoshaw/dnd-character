@@ -63,9 +63,12 @@
 - [ ] Old campaign (made before rooms) opens with its map as the only open room
 - [ ] Grid visible toggle + color/opacity sync to the player window
 - [ ] In a battle, pull a token further than its movement, press Dash, then drag it again at once: it moves on the first try (Windows too)
-- [ ] Player drag: live in DM window, blocked by fog, snaps back on fog drop
+- [ ] Player drag: live in the DM window with its distance line, blocked by fog; another player sees no line and no
+      movement until it is let go, then the token drifts straight to its new place
+- [ ] DM drags an NPC: players see no line and no movement until it is let go, then it drifts there; into fog it drifts under
+      the fog and is gone; Move here, undo and pushes drift too; alt-tab mid-drag sends the token back to where it was
 - [ ] Ruler: shows both directions, red past walk speed,
-      clears on release; killed tab mid-drag leaves no ghost
+      clears on release; killed tab mid-drag leaves no ghost, and the token where it was
 - [ ] Fog: one fast drag across the map paints an unbroken line (no skipped squares), also diagonally
 - [ ] Fog: press/drag hides; Ctrl/⌘+press reveals (green preview); brush up to 15×15;
       Mac Ctrl+click no context menu; Ctrl/⌘+Z takes back one stroke, *Reveal all* or *Hide all*
@@ -76,7 +79,7 @@
       the revealed part plus an empty border of a set size, and panning stops at that border; revealing another room widens it; with everything hidden the window is
       empty and stays so when zooming; the DM still sees and pans the whole map
 - [ ] Player, outside the map picture: right-click says "That square is hidden", the same as on hidden map; the DM's rulers
-      and NPC drags under fog don't show
+      under fog don't show
 - [ ] Fog brush size: slider, mouse wheel, two fingers, `[` `]` → the yellow square changes size while you do it and the zoom stays; pinch and Ctrl+wheel zoom; Space+drag and arrow keys move the map
 - [ ] HUD: tools left, battle/settings/sound/lobby top right, panels right; a hint shows on hover and goes on click; every key in the ? list works, none while typing or in a dialog; with any tool but Move on, tokens can't be dragged
 - [ ] Every question (delete, unlink, rename, end battle) is the app's own dialog, never a browser pop-up; Esc cancels
