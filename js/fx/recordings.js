@@ -23,21 +23,33 @@ export const RECORDED = Object.freeze({
   'ranged/crossbow': sound('thunk', [1], 'flight'),
   'ranged/dagger': sound('whoosh', [1], 'flight'),
   'ranged/heavy-throw': sound('whoosh', [1.3], 'flight'),
+  'ranged/whip': sound('swish', [0.8], 'flight'),
 
   'magic/fireball': sound('fire', [1.2], 'effect'),
   'magic/fireball-rolling': sound('fire', [1.1], 'effect'),
+  'magic/fire-hit': sound('fire', [0.7]),
   'magic/ice-shot': sound('ice', [0.5]),
   'magic/ice-hit': sound('ice', [0.6]),
   'magic/lightning': sound('thunder', [1, 1], 'effect'),
+  'magic/water': sound('splash', [1.2], 'effect'),
+  'magic/water-hit': sound('splash', [1.2]),
+  'magic/earth': sound('thunk', [0.7]),
+  'magic/poison': sound('splash', [1.4], 'effect'),
+  'magic/arcane': sound('magic', [0.7], 'effect'),
   'magic/shadow': sound('magic', [1], 'effect'),
 
   'buff/buff': sound('magic', [0.7]),
+
+  'debuff/curse': sound('magic', [1.3], 'effect'),
+  'debuff/stun': sound('zap', [1]),
+  'debuff/drain': sound('magic', [1]),
 
   'board/hit': sound('thud', [0.6, 0.6, 0.6]),
   'board/wall-metal': sound('thunk', [3]),
   'board/wall-blunt': sound('thunk', [0.8]),
   'board/death-small': sound('death', [1.2]),
   'board/death-large': sound('death', [0.8]),
+  'board/ping': sound('ping', [0.9]),
 });
 
 // A sound's versions, as [{ file, volume }]: file without the folder sounds/ and .mp3.

@@ -159,10 +159,10 @@ with HP tracking, live token movement with distance rulers.
   Every effect has its own fixed sound, a recording (`sounds/`) or one made by the
   app; which: `js/fx/catalogue.js`. Hits, weapons striking a wall, and small and large
   NPCs dying (large: 2×2 squares) have recordings too. Some have two or three, picked
-  at random. Arrows, bolts and thrown weapons are heard for as long as they fly, and
-  fire, lightning and shadow for as long as the effect plays, at the same pitch: further
-  is longer, up to a limit, and a slower effect sounds longer too. Ice has its own
-  sound for landing.
+  at random. Arrows, bolts, whips and thrown weapons are heard for as long as they fly, and
+  most spells and curses for as long as the effect plays, at the same pitch: further
+  is longer, up to a limit, and a slower effect sounds longer too. Fire, ice
+  and water have their own sound for landing, in place of the hit sound.
 - Knockback: an attack marked "push 10 ft" moves its target straight away from
   the attacker (an area attack moves everyone it hits), until a wall, the map edge or another token stops it. Against
   a wall it goes as far as it fits, even part of a square. The

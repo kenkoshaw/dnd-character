@@ -44,7 +44,7 @@ export function createPingLayer(worldEl) {
     node.innerHTML = `<i></i>${PIN}<span></span>`;
     node.querySelector('span').textContent = typeof ev.name === 'string' ? ev.name.slice(0, PING_NAME_MAX) : '';
     el.appendChild(node);
-    playSound('ping');
+    playSound('board/ping');
     live.set(ev.by, { node, timer: setTimeout(() => drop(ev.by), left) });
   }
 
