@@ -123,9 +123,11 @@ with HP tracking, live token movement with distance rulers.
   your skills, characters and NPCs.
   **Delete** removes the skill. A character's deleted skills come back under
   *Edit my character*; an NPC's do not. Each attack synced from
-  D&D Beyond shows its damage dice (such as 1d8) so you can compare them;
-  bonuses are not included (press **Resync** once for a character linked before
-  this existed). Attacks are added per NPC in
+  D&D Beyond shows its damage with the fixed bonuses the sheet settles (such as
+  1d8 + 3: ability and magic weapon). A spell that hits several times shows each
+  hit (2 × 1d10). Where the sheet doesn't settle a bonus, only the dice show.
+  Extras that depend on the moment (Sneak Attack, Rage, a higher spell slot) are
+  never included. Press **Resync** once for a character linked before this existed. Attacks are added per NPC in
   👾 NPCs (click one in the list to edit it). The
   line is solid to normal range and dashed to long range, counting 5 ft per
   square including diagonals. A weapon's "20/60" means 20 ft normally and up to

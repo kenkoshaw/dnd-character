@@ -3,7 +3,7 @@
 The D&D Beyond character endpoint returns raw ingredients, not the totals the
 sheet shows. The sheet does the maths in the browser. This file lists the
 rules the board needs: ability scores, max/current HP, walk speed, jump, and
-attack ranges and dice. Nothing else (AC, to-hit, damage totals) is
+attack ranges and damage. Nothing else (AC, to-hit) is
 calculated; players roll on D&D Beyond.
 
 - **Endpoint:** `GET https://character-service.dndbeyond.com/character/v5/character/<id>`
@@ -162,6 +162,8 @@ with no name are skipped. A sheet without `actions` lists attacks only.
   `type` "bonus" and `subType` "hit-points" or "temporary-hit-points", or
   "Healing" or "Buff" in `definition.tags[]` (Cure Wounds, Bless). Stored as
   `help: true`; from "Self" without a distance, its range is 5 ft; or
+- it deals damage without either (Magic Missile, Cloud of Daggers) ⚠️. From
+  "Self" without a distance or area, its range is 5 ft; or
 - `definition.tags[]` has "Debuff" ⚠️ (Hex).
 
 ```
@@ -199,26 +201,45 @@ attack, left out when it has one target.
 - Eldritch Blast: 10 when `options.class[].definition.name` has "Repelling
   Blast".
 
-**Dice** (`dice` on an attack, text such as "1d6"; left out when there are
-none). For comparing attacks only: no ability, proficiency or magic bonus, and
-no extra dice such as Sneak Attack.
+**Damage** (`dice` on an attack, text such as "1d6 + 3"; left out when there is
+none). Shown only: the board never rolls it. A bonus the sheet doesn't settle is
+left out, never guessed. Field names marked ⚠️ are not yet seen in real data.
 
-- Weapon ✅: `definition.damage`. A versatile weapon's two-handed die is the
+- Weapon ✅ dice: `definition.damage`. A versatile weapon's two-handed die is the
   `notes` of its "Versatile" property, unless the item has an
   `ignore-weapon-property` / `versatile` modifier (Spurt's Scorpion Staff).
+- Weapon bonus ⚠️: the ability modifier plus `grantedModifiers` "bonus" / "magic"
+  (only when attuned, if it can be). Ability: the better of STR and DEX with
+  "Finesse" or for a monk's weapon; else STR for `definition.attackType` 1 and DEX
+  for 2. A magic weapon's own unrestricted "damage" modifiers add their dice.
+  No bonus at all when: `attackType` is missing; the sheet customises the weapon
+  (`characterValues` for its id other than 8 name and 9 notes); or Hex Warrior,
+  Battle Ready or a Charisma Pact of the Blade might use a higher ability.
 - Monk ✅: the die is `classes[].classFeatures[].levelScale.dice` of "Martial
   Arts". Unarmed Strike and actions with `isMartialArts` use it; a weapon with
   `definition.isMonkWeapon` uses it when it is bigger (Seth's Sickle: 1d4 →
-  1d6). Not in armour or with a shield ⚠️. Anyone else's Unarmed Strike has no
-  dice.
-- Other action ⚠️: `dice`.
+  1d6). Not in armour or with a shield ⚠️. Bonus: the better of STR and DEX.
+- Anyone else's Unarmed Strike: 1 + STR modifier, at least 0. Nothing with Tavern
+  Brawler or Unarmed Fighting, whose die isn't read.
+- Other action ⚠️: `dice` with its `fixedValue`, plus `abilityModifierStatId` when
+  it is an attack (not when there is an area or a save).
 - Spell ✅: `definition.modifiers[]` with `type` "damage" → `die` (for one that
-  helps, the healing modifiers above ⚠️). A cantrip
+  helps, the healing modifiers above ⚠️), plus the die's `fixedValue`
+  (Disintegrate's 40 ⚠️). With `usePrimaryStat` ⚠️ the spellcasting modifier is
+  added (Cure Wounds): `spellCastingAbilityId` of the class whose `id` is the
+  list's `characterClassId`, or of the spell itself outside a class. A cantrip
   uses the last `atHigherLevels.higherLevelDefinitions[]` entry whose `level`
   is at most the character's. Other spells show their own level's dice, not a
   higher slot's. Equal dice are listed once, because they are usually a choice
-  of damage type (Sorcerous Burst), so a spell that deals the same dice twice
-  (Flame Strike) shows half ⚠️. Different dice are joined with " + " ⚠️.
+  of damage type (Sorcerous Burst), unless the description says "5d6 … damage and
+  5d6 … damage" (Flame Strike). Different dice are joined with " + " ⚠️, without
+  the one after "instead takes" (Toll the Dead's 1d12).
+- Several hits, by name and from the rules: Eldritch Blast 1, 2, 3 or 4 beams from
+  level 1, 5, 11 and 17; Magic Missile and Scorching Ray 3. Agonizing Blast adds
+  CHA to each beam when its description names Eldritch Blast (2014); the 2024
+  one doesn't say which cantrip was chosen, so it is left out.
+- Never included: fighting styles, Sneak Attack, Rage, Potent Spellcasting,
+  ammunition, and a second weapon's missing ability bonus.
 
 ## 7. Verified characters (2026-12-20)
 
