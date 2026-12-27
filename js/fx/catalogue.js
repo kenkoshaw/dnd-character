@@ -36,17 +36,17 @@ export const EFFECT_GROUPS = Object.freeze([
     ...ranged('dagger', { sound: 'ranged/dagger', wall: 'metal', color: '#e8edf5' }, [[2, 'Blade Carousel'], [3, 'Last-Turn Trick']]),
     ...ranged('javelin', { sound: 'ranged/heavy-throw', wall: 'metal', color: '#d8b98a' }, [[2, 'Skyspike'], [3, 'Tomahawk']]),
     ...ranged('stone', { sound: 'ranged/heavy-throw', wall: 'blunt', color: '#b8a78f' }, [[1, 'Slingstone'], [2, 'Giant’s Pitch'], [3, 'Skipping Shot']]),
-    ...ranged('whip', { sound: 'swish', wall: 'blunt', color: '#c98a5a', still: 1.1 }, [[1, 'Cracklash']]),
+    ...ranged('whip', { sound: 'ranged/whip', wall: 'blunt', color: '#c98a5a', still: 1.1 }, [[1, 'Cracklash']]),
     ...ranged('gust', { sound: 'whoosh', color: '#cfe9ff' }, [[1, 'Palm Wind'], [2, 'Gale Wall'], [3, 'Rolling Vortex']]),
   ] },
   { id: 'magic', label: 'Magic', cover: 'fire-1', effects: [
-    ...spell('fire', { sound: 'magic/fireball', color: '#ff702e', cps: 12 }, [[1, 'Fire Orb'], [2, 'Flaming Comet', { sound: 'magic/fireball-rolling' }], [3, 'Fire Barrage']]),
+    ...spell('fire', { sound: 'magic/fireball', strike: 'magic/fire-hit', color: '#ff702e', cps: 12 }, [[1, 'Fire Orb'], [2, 'Flaming Comet', { sound: 'magic/fireball-rolling' }], [3, 'Fire Barrage']]),
     ...spell('ice', { sound: 'magic/ice-shot', strike: 'magic/ice-hit', color: '#74d9ff', cps: 15 }, [[1, 'Frost Shard'], [2, 'Frozen Lance'], [3, 'Glacial Burst']]),
     ...spell('lightning', { sound: 'magic/lightning', color: '#ffe36c', cps: 32, land: 135 }, [[2, 'Chain Lightning'], [3, 'Thunder Strike', { fromSky: true }]]),
-    ...spell('water', { sound: 'splash', color: '#389dff', cps: 11 }, [[1, 'Water Orb'], [3, 'Water Vortex']]),
-    ...spell('earth', { sound: 'thunk', color: '#c3935d', cps: 10 }, [[1, 'Rock Missile'], [2, 'Earth Spikes'], [3, 'Boulder Crash']]),
-    ...spell('poison', { sound: 'splash', color: '#8bdd47', cps: 12 }, [[1, 'Venom Dart'], [3, 'Poison Cloud', { tail: 980 }]]),
-    ...spell('arcane', { sound: 'magic', color: '#d78aff', cps: 15 }, [[1, 'Arcane Orb'], [2, 'Arcane Beam'], [3, 'Orbital Missiles']]),
+    ...spell('water', { sound: 'magic/water', strike: 'magic/water-hit', color: '#389dff', cps: 11 }, [[1, 'Water Orb'], [3, 'Water Vortex']]),
+    ...spell('earth', { sound: 'magic/earth', color: '#c3935d', cps: 10 }, [[1, 'Rock Missile'], [2, 'Earth Spikes'], [3, 'Boulder Crash']]),
+    ...spell('poison', { sound: 'magic/poison', color: '#8bdd47', cps: 12 }, [[1, 'Venom Dart'], [3, 'Poison Cloud', { tail: 980 }]]),
+    ...spell('arcane', { sound: 'magic/arcane', color: '#d78aff', cps: 15 }, [[1, 'Arcane Orb'], [2, 'Arcane Beam'], [3, 'Orbital Missiles']]),
     ...spell('shadow', { sound: 'magic/shadow', color: '#9562e7', cps: 10 }, [[1, 'Shadow Orb'], [3, 'Void Collapse', { tail: 820 }]]),
   ] },
   // Healing too. These don't hurt: see helps in attack.js.
@@ -58,9 +58,9 @@ export const EFFECT_GROUPS = Object.freeze([
     ...support('speed', { sound: 'buff/buff' }, [[1, 'Quickening', '#36efff', 2000], [3, 'Wind Rush', '#cc1e1e', 2600]]),
   ] },
   { id: 'debuff', label: 'Debuff', cover: 'curse-2', effects: [
-    ...support('curse', { sound: 'magic' }, [[1, 'Cursed Sigil', '#bc65ff', 2900], [2, 'Spectral Skull', '#b475ff', 2800], [3, 'Dark Chains', '#a474ed', 2600]]),
-    ...support('stun', { sound: 'zap' }, [[1, 'Orbiting Stars', '#ffdb47', 2700], [2, 'Electric Daze', '#0011ff', 2000, { sound: 'magic/lightning' }], [3, 'Impact Stun', '#ffbe39', 1900, { sound: 'punch', land: 120 }]]),
-    ...support('drain', { sound: 'magic', flows: true }, [[1, 'Blood Siphon', '#b8e4ff', 2400], [2, 'Soul Extraction', '#f5f5f5', 2900], [3, 'Vampiric Stream', '#e92e65', 2700]]),
+    ...support('curse', { sound: 'debuff/curse' }, [[1, 'Cursed Sigil', '#bc65ff', 2900], [2, 'Spectral Skull', '#b475ff', 2800], [3, 'Dark Chains', '#a474ed', 2600]]),
+    ...support('stun', { sound: 'debuff/stun' }, [[1, 'Orbiting Stars', '#ffdb47', 2700], [2, 'Electric Daze', '#0011ff', 2000, { sound: 'magic/lightning' }], [3, 'Impact Stun', '#ffbe39', 1900, { land: 120 }]]),
+    ...support('drain', { sound: 'debuff/drain', flows: true }, [[1, 'Blood Siphon', '#b8e4ff', 2400], [2, 'Soul Extraction', '#f5f5f5', 2900], [3, 'Vampiric Stream', '#e92e65', 2700]]),
   ] },
 ]);
 export const EFFECTS = Object.freeze(EFFECT_GROUPS.flatMap(g => g.effects));

@@ -41,7 +41,7 @@ python3 -m http.server 8080                            # serve the site; there i
 - Ask questions with `askConfirm` and `askText` (`js/ui/ask.js`), never the browser's own pop-ups.
 - Appearance choices (ring colour, picture, NPC size) preview live for the person choosing. Others see them after **Save**; closing without saving restores the old look. Follow `preview` in `js/render/tokenLayer.js`.
 - On screen, monsters are called **NPCs**. The code and the database say `monster`.
-- Recordings are MP3s in `sounds/<group>/`, the group being melee, ranged, magic, buff, debuff or board (hits, walls, deaths). Names are lower case with hyphens; versions of one sound are numbered (`punch-1.mp3`, `punch-2.mp3`), and one plays at random each time. How to add one is at the top of `js/fx/recordings.js`.
+- Recordings are MP3s in `sounds/<group>/`, the group being melee, ranged, magic, buff, debuff or board (hits, walls, deaths, pings). Names are lower case with hyphens; versions of one sound are numbered (`punch-1.mp3`, `punch-2.mp3`), and one plays at random each time. How to add one is at the top of `js/fx/recordings.js`.
 - Start a module with a short comment saying what it is for, as the existing ones do.
 
 ## Game rules the board follows
