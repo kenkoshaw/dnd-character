@@ -1,4 +1,5 @@
-import { EFFECTS, playEffect, hitReaction } from '../js/fx/effects.js';
+import { EFFECTS } from '../js/fx/catalogue.js';
+import { playEffect, hitReaction } from '../js/fx/effects.js';
 import { SOUND_IDS, playSound, playHitSound, setMuted, isMuted } from '../js/fx/sounds.js';
 
 const $ = id => document.getElementById(id);

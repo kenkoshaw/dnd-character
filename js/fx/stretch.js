@@ -1,0 +1,50 @@
+// Makes a recorded sound last longer or shorter without changing its pitch, so
+// that a shot is heard for as long as it flies. Pure: works on plain samples.
+
+const QUIET = 0.02;   // softer than this share of its loudest moment is silence
+const GRAIN = 0.04;   // seconds: long enough to hold the pitch, short enough not to echo
+const SEARCH = 0.008; // seconds a grain may shift to line up with the one before
+const SKIP = 4;       // compare every so many samples: as good, and far quicker
+
+// Where a sound starts and stops being heard, as [first, end) samples.
+export function heard(samples) {
+  let peak = 0;
+  for (const v of samples) peak = Math.max(peak, Math.abs(v));
+  const over = v => Math.abs(v) > peak * QUIET;
+  const first = samples.findIndex(over);
+  return first < 0 ? [0, 0] : [first, samples.findLastIndex(over) + 1];
+}
+
+// The samples made to last `length` samples. Short overlapping grains are taken
+// evenly from start to end, each shifted a little to fit on to the last one.
+export function stretch(samples, length, rate) {
+  const n = samples.length, hop = Math.round(rate * GRAIN / 2), grain = hop * 2;
+  length = Math.round(length);
+  if (length === n || n < grain * 2 || length < grain) return samples;
+  const out = new Float32Array(length), search = Math.round(rate * SEARCH);
+  const at = i => (i >= 0 && i < n ? samples[i] : 0);
+  let last = 0;
+  for (let to = 0; to < length + hop; to += hop) {
+    const middle = Math.round(to / length * n);
+    let from = middle;
+    if (to > 0) {
+      // What would have followed the last grain is what this one should be like.
+      let best = -Infinity;
+      for (let shift = -search; shift <= search; shift += SKIP) {
+        let match = 0, power = 1e-9;
+        for (let i = -hop; i < hop; i += SKIP) {
+          const v = at(middle + shift + i);
+          match += v * at(last + hop + i);
+          power += v * v;
+        }
+        const score = match / Math.sqrt(power);
+        if (score > best) { best = score; from = middle + shift; }
+      }
+    }
+    for (let i = -hop; i < hop; i++) {
+      if (to + i >= 0 && to + i < length) out[to + i] += at(from + i) * (0.5 + 0.5 * Math.cos(Math.PI * i / hop));
+    }
+    last = from;
+  }
+  return out;
+}

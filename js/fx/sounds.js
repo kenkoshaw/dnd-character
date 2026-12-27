@@ -1,6 +1,7 @@
-// Placeholder sounds, synthesised with the Web Audio API (no sound files).
-// Safe to import anywhere: nothing here touches the DOM or audio until a
-// sound is played, and every entry point swallows audio errors.
+// The sounds. A few are recordings (sounds/*.wav), the rest are made here with
+// the Web Audio API. Safe to import anywhere: nothing here touches the DOM or
+// audio until a sound is played, and every entry point swallows audio errors.
+import { heard, stretch } from './stretch.js';
 
 const KEY = 'vtt_sound'; // localStorage: 'off' = muted, anything else = on
 
@@ -28,6 +29,7 @@ function ctx() {
     master = ac.createGain();
     master.gain.value = 0.5;
     master.connect(ac.destination);
+    Object.keys(RECORDED).forEach(load);
   } catch {
     unavailable = true;
     ac = null;
@@ -108,12 +110,48 @@ function hiss(c, t, { kind = 'bandpass', f0, f1 = f0, q = 1, dur = 0.2, vol = 0.
   src.stop(s + dur + 0.03);
 }
 
+// The sounds that are recordings, with how loud each plays. Until its file has
+// loaded, or if it can't, the sound of the same name in SOUNDS plays instead.
+const RECORDED = { twang: ['arrow', 1], dagger: ['dagger', 1], hit1: ['hit1', 0.6], hit2: ['hit2', 0.6], hit3: ['hit3', 0.6] };
+const recordings = new Map(); // id -> { samples, rate } without the silence round it, or null while it loads
+
+async function load(id) {
+  if (recordings.has(id)) return;
+  recordings.set(id, null);
+  try {
+    const res = await fetch(new URL(`../../sounds/${RECORDED[id][0]}.wav`, import.meta.url));
+    if (!res.ok) throw new Error(res.status);
+    const buffer = await ac.decodeAudioData(await res.arrayBuffer());
+    const all = buffer.getChannelData(0);
+    recordings.set(id, { samples: all.slice(...heard(all)), rate: buffer.sampleRate });
+  } catch {
+    recordings.delete(id); // tried again the next time it is asked for
+  }
+}
+
+// lasts: seconds to stretch or squeeze it to, or null for as it was recorded.
+function playRecording(c, t, id, lasts) {
+  const { samples, rate } = recordings.get(id);
+  const fitted = lasts ? stretch(samples, lasts * rate, rate) : samples;
+  const buffer = c.createBuffer(1, fitted.length, rate);
+  buffer.copyToChannel(fitted, 0);
+  const src = c.createBufferSource(), g = c.createGain();
+  src.buffer = buffer;
+  g.gain.value = RECORDED[id][1];
+  src.connect(g); g.connect(master);
+  src.start(t);
+}
+
 const SOUNDS = {
   // bowstring: a quick falling pluck plus a tiny click
   twang: (c, t) => {
     tone(c, t, { type: 'triangle', f0: 520, f1: 330, dur: 0.4, vol: 0.45, att: 0.003 });
     tone(c, t, { type: 'sawtooth', f0: 260, f1: 165, dur: 0.3, vol: 0.12, lp: 900 });
     hiss(c, t, { f0: 2800, q: 3, dur: 0.04, vol: 0.25 });
+  },
+  // a thrown blade turning over in the air
+  dagger: (c, t) => {
+    for (let i = 0; i < 3; i++) hiss(c, t, { f0: 1500, f1: 3500, q: 1.5, dur: 0.14, vol: 0.4, att: 0.05, at: i * 0.11 });
   },
   // crossbow release: low thump
   thunk: (c, t) => {
@@ -200,17 +238,20 @@ export const HIT_SOUND_IDS = Object.freeze(['hit1', 'hit2', 'hit3']);
 
 // The sounds a skill can be given, as [id, label].
 export const ATTACK_SOUNDS = Object.freeze([
-  ['twang', 'Bowstring'], ['thunk', 'Crossbow'], ['whoosh', 'Whoosh'], ['swish', 'Blade'], ['punch', 'Punch'], ['claw', 'Claws'],
+  ['twang', 'Arrow'], ['dagger', 'Thrown dagger'], ['thunk', 'Crossbow'], ['whoosh', 'Whoosh'], ['swish', 'Blade'], ['punch', 'Punch'], ['claw', 'Claws'],
   ['fire', 'Fire'], ['thunder', 'Thunder'], ['zap', 'Zap'], ['ice', 'Ice'], ['splash', 'Splash'], ['magic', 'Sparkle'],
 ]);
 export const isAttackSound = id => ATTACK_SOUNDS.some(([known]) => known === id);
 
-export function playSound(id) {
+// flight: how long the shot it belongs to is in the air, in ms. A recording is
+// made to last that long; the other sounds always last the same.
+export function playSound(id, flight = null) {
   try {
-    const make = SOUNDS[id];
-    if (!make || isMuted()) return;
+    if (!SOUNDS[id] || isMuted()) return;
     const c = ctx();
     if (!c) return;
+    if (RECORDED[id]) load(id);
+    const make = (c, t) => (recordings.get(id) ? playRecording(c, t, id, flight && flight / 1000) : SOUNDS[id](c, t));
     if (c.state !== 'running') {
       // Not unlocked yet (or iOS suspended it): play once the resume lands.
       // Without a gesture the resume can stay pending for ages: a sound that

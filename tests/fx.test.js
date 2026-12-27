@@ -6,6 +6,7 @@ import { paintFrame } from '../js/fx/stage.js';
 import { MELEE } from '../js/fx/melee.js';
 import { RANGED } from '../js/fx/ranged.js';
 import { isColor, shades } from '../js/fx/kit.js';
+import { heard, stretch } from '../js/fx/stretch.js';
 import { ATTACK_SOUNDS, SOUND_IDS, HIT_SOUND_IDS, playSound, playHitSound, setMuted, isMuted } from '../js/fx/sounds.js';
 
 // The first effects, which attacks may still be saved with.
@@ -73,6 +74,35 @@ test('SOUND_IDS: attack sounds and three hit sounds exist', () => {
   }
   assert.equal(HIT_SOUND_IDS.length, 3);
   for (const id of HIT_SOUND_IDS) assert.ok(SOUND_IDS.includes(id), id);
+});
+
+// A 1 kHz note that swells and fades, with silence round it.
+const RATE = 44100;
+const swell = Float32Array.from({ length: RATE }, (_, i) => {
+  const t = (i / RATE - 0.25) / 0.5;
+  return t < 0 || t > 1 ? 0 : Math.sin(2 * Math.PI * 1000 * i / RATE) * Math.sin(Math.PI * t);
+});
+const rises = a => a.reduce((n, v, i) => n + (i > 0 && a[i - 1] < 0 && v >= 0), 0);
+const loudness = a => Math.sqrt(a.reduce((sum, v) => sum + v * v, 0) / a.length);
+
+test('heard: a recording without the silence round it', () => {
+  const [first, end] = heard(swell);
+  assert.ok(first > 0.25 * RATE && first < 0.26 * RATE, String(first));
+  assert.ok(end > 0.74 * RATE && end < 0.75 * RATE, String(end));
+  assert.deepEqual(heard(new Float32Array(10)), [0, 0]);
+});
+
+test('stretch: lasts as long as asked, at the same pitch and loudness, loudest in the middle', () => {
+  const sound = swell.slice(...heard(swell));
+  for (const seconds of [0.12, 0.25, 0.8, 1.9]) {
+    const out = stretch(sound, seconds * RATE, RATE);
+    assert.equal(out.length, Math.round(seconds * RATE));
+    assert.ok(Math.abs(rises(out) / seconds - 1000) < 40, `${seconds} s: ${rises(out) / seconds} Hz`);
+    assert.ok(Math.abs(loudness(out) / loudness(sound) - 1) < 0.1, `${seconds} s: ${loudness(out)}`);
+    const third = Math.floor(out.length / 3), parts = [0, 1, 2].map(i => loudness(out.slice(i * third, (i + 1) * third)));
+    assert.ok(parts[1] > parts[0] && parts[1] > parts[2], `${seconds} s: ${parts}`);
+  }
+  assert.equal(stretch(sound, sound.length, RATE), sound);
 });
 
 test('defaultEffect: melee -> slash, long-range weapon -> arrow, else arcane orb', () => {
