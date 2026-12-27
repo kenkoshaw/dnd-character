@@ -361,3 +361,35 @@ test('the recorded sounds load at the first click and can be played', async ({ p
   await expect.poll(() => page.evaluate(() => window.decoded.length)).toBe(Object.keys(RECORDED).length);
   expect(loaded.sort()).toEqual(Object.keys(RECORDED).map(id => [`${id}.mp3`, 200]).sort());
 });
+
+test('ice lands with its own sound in place of the hit sound; other attacks have the hit sound', async ({ browser }) => {
+  const { player, charId, token } = await table(browser, 'Landing sounds');
+  // Which recording is which, by its length once the silence round it is cut off.
+  await player.evaluate(async ids => {
+    const { heard } = await import('/js/fx/stretch.js');
+    const ac = new AudioContext(), names = new Map();
+    for (const id of ids) {
+      const samples = (await ac.decodeAudioData(await (await fetch(`/sounds/${id}.mp3`)).arrayBuffer())).getChannelData(0);
+      const [first, end] = heard(samples);
+      names.set(end - first, id);
+    }
+    window.played = [];
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (names.has(this.buffer.length)) window.played.push(names.get(this.buffer.length));
+      return start.apply(this, args);
+    };
+  }, ['ice-shot', 'ice-hit', 'hit1', 'hit2', 'hit3']);
+  const fire = async effect => {
+    await dbPut(`characters/${charId}/attackFx/u-1`, effect);
+    await expect(strike(player)).toBeVisible();
+    await strike(player).click();
+    await clickMap(player, ...centre(12, 6));
+    await expect(token(player, 'g1')).toHaveClass(/\bhit\b/);
+    await expect(token(player, 'g1')).not.toHaveClass(/\bhit\b/);
+    return player.evaluate(() => window.played.splice(0));
+  };
+  await player.keyboard.press('c');
+  expect(await fire('ice-1')).toEqual(['ice-shot', 'ice-hit']);
+  expect(await fire('slash-1')).toEqual([expect.stringMatching(/^hit[123]$/)]);
+});

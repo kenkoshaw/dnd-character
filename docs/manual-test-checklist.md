@@ -140,6 +140,6 @@
 - [ ] Aiming leaves nothing behind: after firing/cancelling, no `#aim` element, no crosshair, and panning and token drag work again
 - [ ] Ping: press P with the mouse on the map → a pin (upside-down teardrop) drops on that spot in your ring colour with your character's name, with a chime, in every window looking at that room; it goes after 1.5 seconds; over a panel P does nothing
 - [ ] Ping: on a touch screen, holding a finger on the map for half a second does the same; the DM's pin is yellow and says DM; a second ping from the same player replaces the first; a drag still pans without pinging
-- [ ] Recorded sounds: an arrow and a thrown dagger each sound shorter at 10 ft than at 60 ft, at the same pitch, and end as the hit sounds; at 50% effect speed they last twice as long; hits vary between three sounds
-- [ ] Fixed sounds: sword, heavy blade, stab and buff effects each have their own; a weapon stopped by a wall clangs (metal) or thuds (fists, claws, stones), but not if it hit someone, and magic adds nothing; a 2×2 NPC dies with a deeper, longer sound than a smaller one
+- [ ] Recorded sounds: an arrow, a bolt and anything thrown each sound shorter at 10 ft than at 60 ft, at the same pitch, and end as the hit sounds; at 50% effect speed they last twice as long; hits vary between three sounds
+- [ ] Fixed sounds: sword, heavy blade, stab and buff effects each have their own; a weapon stopped by a wall clangs (metal) or thuds (fists, claws, stones), but not if it hit someone, and magic adds nothing, except ice, which cracks on whatever it hits in place of the hit sound; a 2×2 NPC dies with a deeper, longer sound than a smaller one
 - [ ] `node --test` green (Node ≥ 20)

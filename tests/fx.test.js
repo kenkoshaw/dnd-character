@@ -26,7 +26,7 @@ test('EFFECTS: all of them and no others, unique ids and labels, valid kind, exi
   assert.equal(new Set(EFFECTS.map(e => e.label)).size, EFFECTS.length);
   for (const e of EFFECTS) {
     assert.ok(['ranged', 'melee', 'support'].includes(e.kind), e.id);
-    assert.ok(SOUND_IDS.includes(e.sound), `${e.id} uses unknown sound ${e.sound}`);
+    for (const sound of [e.sound, e.strike ?? []].flat()) assert.ok(SOUND_IDS.includes(sound), `${e.id} uses unknown sound ${sound}`);
     assert.ok(isColor(e.color), e.id);
   }
   assert.equal(new Set(EFFECTS.map(e => e.label.toLowerCase())).size, EFFECTS.length); // told apart when read out
@@ -71,8 +71,9 @@ test('the effects that are gone: an attack saved with one plays the closest ther
 test('every recording is there, and stands for a sound that exists', () => {
   const files = readdirSync(new URL('../sounds/', import.meta.url)).sort();
   assert.deepEqual(files, Object.keys(RECORDED).map(id => `${id}.mp3`).sort());
-  for (const [id, [volume, standIn]] of Object.entries(RECORDED)) {
+  for (const [id, [volume, standIn, fits]] of Object.entries(RECORDED)) {
     assert.ok(volume > 0, id);
+    assert.ok([undefined, 'flight', 'effect'].includes(fits), id);
     assert.ok(SOUND_IDS.includes(standIn) && !(standIn in RECORDED), id);
   }
   assert.equal(HIT_SOUND_IDS.length, 3);
