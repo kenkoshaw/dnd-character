@@ -71,6 +71,20 @@ with HP tracking, live token movement with distance rulers.
   the same rules: each token moves on its kind's turn, up to its walk speed
   (or twice that after **Dash**). The DM presses **Next turn** and ends the
   battle, which frees everyone again.
+- Damage in a battle: roll on D&D Beyond, or with your own dice. When your attack is about to hit
+  someone, a box asks for the damage you rolled: type it and press **Fire** (or
+  Enter), and the effect plays and takes it off the target's health. Type 0 for
+  a miss; **Cancel** (or Esc) fires nothing. An area attack has a box for each token
+  it hits, with matching numbers on the map, so you can type less for one that
+  saved or resists; **Everyone** fills them all in. Healing asks how much and adds it, up to
+  the target's maximum (leave it empty for a buff that doesn't heal). It asks on
+  your turn or off it, for enemies and allies, and the DM for the NPCs' attacks.
+  It doesn't ask when nobody is hit, for **Shove**, or for a character without a
+  D&D Beyond sheet, which has no health here. The box never shows how much health the
+  target has. A character's temporary points go first. The DM can take each change
+  back with Ctrl/⌘+Z.
+- Type the same damage on D&D Beyond: **Resync** replaces a character's health on the
+  board with the one there.
 - Boards: click a token to open its board on the right; click it again or ✕ to
   close it. Your own board (**C**) has your health, attacks and other actions,
   and *Edit my character*. On a monster, players see its name and picture, and
@@ -85,7 +99,8 @@ with HP tracking, live token movement with distance rulers.
   Enter), shows or hides its health for the players, attacks, and edits its
   name, max health, armour class, speed and size (the DM sees a new size at
   once, the players after **Save**). At 0 health, or with **Kill**, it
-  dies with an effect everyone sees; Ctrl/⌘+Z brings it back.
+  dies with an effect everyone sees; Ctrl/⌘+Z brings it back. To keep NPCs on the
+  map at 0 health until you press **Kill**, turn off **NPCs die at 0 health** in ⚙ Settings.
 - D&D Beyond (optional): in the 🧝 panel, paste your D&D Beyond character
   link (the character must be **Public**). The board reads your walk speed,
   jump, HP, attacks and portrait, and draws a health ring round your token
@@ -131,7 +146,8 @@ with HP tracking, live token movement with distance rulers.
   buff spells on your sheet, and for any skill given an effect from the Buff
   group. An attack that meets a wall lands on
   the wall. Esc or right-click cancels. Everyone looking at that room sees the
-  effect and hears it, and whoever is hit shakes red (not for healing and buffs). No attack changes HP. Pick
+  effect and hears it, and whoever is hit shakes red (not for healing and buffs). Outside a
+  battle no attack changes HP. Pick
   each attack's effect on its card or in the 🧝 panel, and its colour,
   size and speed (both 50% to 200%) on the card under **Edit**. The size is only how big it
   looks: it hits the same tokens; 🔊/🔇 mutes sound for yourself.
@@ -170,6 +186,8 @@ with HP tracking, live token movement with distance rulers.
   Their token may also be outside the part of the map they can look at.
 - **Knockback needs the campaign owner's window open:** only the owner may move
   monsters in the database, so their browser carries out every push.
+- **Typed damage needs it open too**, for the same reason. If it isn't, the effect
+  plays, no health changes, and whoever typed the damage is told.
 - **`***` hides a monster's numbers on screen only.** They are still in the
   database, which anyone signed in can read (see Security).
 - **Cancelled drags** (alt-tab mid-drag) snap the token to its last streamed

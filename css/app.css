@@ -229,6 +229,14 @@ body:has(#toolopts) .toast { bottom: 76px; }
 .modal-backdrop.ask { z-index: 120; }
 .ask-buttons { display: flex; gap: 8px; margin-top: 14px; }
 .modal .ask-buttons button { margin: 0; padding: 9px 16px; border-radius: 6px; }
+/* the damage box: low on the screen and hardly dimmed, so the tokens it is about stay in view */
+.modal-backdrop.points { background: rgba(0, 0, 0, .2); align-items: flex-end; padding-bottom: 20px; }
+.points .modal { width: 300px; max-height: 46vh; }
+.points .modal h2 { margin-bottom: 4px; overflow-wrap: anywhere; }
+.points-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; }
+.points-row label { margin: 0; font-size: 14px; color: #ddd; min-width: 0; overflow-wrap: anywhere; }
+.points-row input { width: 80px; flex: none; margin: 0; padding: 6px 8px; }
+.points .ask-buttons { position: sticky; bottom: -20px; margin: 8px 0 -20px; padding: 6px 0 20px; background: #22222a; } /* in reach however many are hit */
 /* the board of a token (tokenBoard.js) and its token on the map */
 .token.selected { outline: 3px solid #6ab0ff; outline-offset: 2px; }
 .board .hpbar { height: 8px; margin: 0 0 8px; border-radius: 4px; }

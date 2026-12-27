@@ -10,6 +10,7 @@ import { currentEffect, defaultEffect, effectScale, isBuff } from './fx/catalogu
 import { isColor } from './fx/kit.js';
 import { cleanPush } from './knockback.js';
 import { isAttackSound } from './fx/sounds.js';
+import { typedPoints } from './hp.js';
 
 export const FX_LIFETIME_MS = 5000;  // the firer deletes its event after this long
 export const FX_MAX_AGE_MS = 10000;  // events older than this are not played
@@ -195,8 +196,9 @@ const point = p => ({ x: round1(p.x), y: round1(p.y) });
 // left out when it goes with the effect; color, fxSize and fxSpeed likewise. lands: it hits
 // something that is no token (a wall, or the ground for an area). caught:
 // everyone in the attack's area, as [{kind, id}], with x and y, where it stood,
-// for those that are pushed. help: nobody is hurt, so nobody shakes.
-export function fxEvent({ sid, mapId, from, to, effect, sound = null, color, fxSize, fxSpeed, target, lands = false, caught = [], attackName, uid, at, push = 0, targetAt = null, help = false }) {
+// for those that are pushed. help: nobody is hurt, so nobody shakes. points:
+// [{kind, id, n}], the damage typed for each token hit (healing, with help).
+export function fxEvent({ sid, mapId, from, to, effect, sound = null, color, fxSize, fxSpeed, target, lands = false, caught = [], attackName, uid, at, push = 0, targetAt = null, help = false, points = [] }) {
   const ev = {
     sid, mapId, from: point(from), to: point(to), effect,
     targetKind: target ? target.kind : null, targetId: target ? target.id : null,
@@ -210,6 +212,7 @@ export function fxEvent({ sid, mapId, from, to, effect, sound = null, color, fxS
   if (caught.length) ev.caught = caught.map(({ kind, id, x, y }) => ({ kind, id, ...(push && x !== undefined ? { x, y } : {}) }));
   if (target && push && targetAt) Object.assign(ev, { push: cleanPush(push), targetAt: { x: targetAt.x, y: targetAt.y } });
   else if (push && ev.caught?.some(isPoint)) ev.push = cleanPush(push);
+  if (points.length) ev.points = points.map(({ kind, id, n }) => ({ kind, id, n }));
   return ev;
 }
 
@@ -226,6 +229,17 @@ export function eventPushes(ev) {
   const all = [{ kind: ev.targetKind, id: ev.targetId, ...ev.targetAt }, ...Object.values(ev.caught || {})];
   const far = t => Math.hypot(t.x - ev.from.x, t.y - ev.from.y);
   return all.filter(t => t.id != null && isPoint(t)).sort((a, b) => far(b) - far(a));
+}
+
+// What an event does to health, as [{kind, id, change}]: only to tokens it
+// hits, once each, and nothing for 0 points.
+export function eventHealth(ev) {
+  const left = new Map(eventHits(ev).map(t => [`${t.kind}:${t.id}`, t]));
+  return Object.values(ev.points || {}).flatMap(p => {
+    const key = `${p?.kind}:${p?.id}`, t = left.get(key), n = typedPoints(p?.n);
+    left.delete(key);
+    return t && n ? [{ ...t, change: ev.help ? n : -n }] : [];
+  });
 }
 
 // Should this browser play the event? Only for the room it is looking at,

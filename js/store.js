@@ -1,7 +1,7 @@
 // All Firebase access lives here. Everything else imports store, never firebase.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {
-  getDatabase, ref, onValue, set, update, remove, get, onDisconnect, query, orderByChild, equalTo,
+  getDatabase, ref, onValue, set, update, remove, get, onDisconnect, query, orderByChild, equalTo, runTransaction,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 import { onChildAdded, push } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 import {
@@ -74,7 +74,14 @@ export function onConnectionChange(cb) {
   return onValue(ref(db, '.info/connected'), snap => cb(!!snap.val()));
 }
 
-// Write val under a new child of path (the promise settles when written), then
+// Marks the record at `path` as taken → true for the one window that did it
+// first, false for any other, or when the record is gone.
+export async function claim(path) {
+  const { committed } = await runTransaction(ref(db, path), v => (v && !v.done ? { ...v, done: true } : undefined), { applyLocally: false });
+  return committed;
+}
+
+// Write val under a new child of path (resolves with its key when written), then
 // remove it after ttlMs, or at once if this tab disconnects first. For
 // one-shot events other browsers react to.
 export function pushExpiring(path, val, ttlMs) {
@@ -82,7 +89,7 @@ export function pushExpiring(path, val, ttlMs) {
   const gone = onDisconnect(r);
   gone.remove().catch(() => {});
   setTimeout(() => { remove(r).catch(() => {}); gone.cancel().catch(() => {}); }, ttlMs);
-  return set(r, val);
+  return set(r, val).then(() => r.key);
 }
 
 // ---- accounts (Firebase Auth, email and password) ----

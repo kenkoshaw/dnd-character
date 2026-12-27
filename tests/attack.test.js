@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   reachPx, maxRangeFt, distFt, visibleMonsterTargets, characterTargets, aimProblem, computeAim,
-  chosenEffect, chosenLook, characterLook, lookWrites, inTheWay, computeHelpAim, helps, eventHits, fxEvent, playableEvent, cleanMonsterAttack, monsterAttackList, newAttackKey, skillEdit,
+  chosenEffect, chosenLook, characterLook, lookWrites, inTheWay, computeHelpAim, helps, eventHits, eventHealth, fxEvent, playableEvent, cleanMonsterAttack, monsterAttackList, newAttackKey, skillEdit,
   FX_MAX_AGE_MS,
 } from '../js/attack.js';
 
@@ -394,4 +394,15 @@ test('computeHelpAim: past everyone to the token under the pointer, or yourself'
   assert.deepEqual([me.target, me.ft, me.landing], [{ kind: 'char', id: 'me' }, 0, centre(0, 0)]);
   assert.ok(helps({ help: true }, 'fire-1') && helps({}, 'holy-1') && !helps({}, 'curse-1') && !helps(undefined, 'fire-1'));
   assert.equal(fxEvent({ sid: 's', mapId: 'm', from: self, to: self, effect: 'healing-1', target: me.target, attackName: 'Heal', at: 1, help: true }).help, true);
+});
+
+test('eventHealth: the points typed for the tokens hit, damage or healing', () => {
+  const base = { sid: 's', mapId: 'm', from: { x: 0, y: 0 }, to: { x: 9, y: 9 }, effect: 'fire-2', attackName: 'Fireball', at: 1 };
+  const [g1, g2, ally] = [{ kind: 'monster', id: 'g1' }, { kind: 'monster', id: 'g2' }, { kind: 'char', id: 'a' }];
+  const area = fxEvent({ ...base, caught: [g1, g2, ally], points: [{ ...g1, n: 12 }, { ...g2, n: 0 }, { ...ally, n: 6 }] });
+  assert.deepEqual(eventHealth(area), [{ ...g1, change: -12 }, { ...ally, change: -6 }]);
+  assert.deepEqual(eventHealth(fxEvent({ ...base, target: ally, help: true, points: [{ ...ally, n: 5 }] })), [{ ...ally, change: 5 }]);
+  assert.deepEqual(eventHealth(fxEvent({ ...base, target: g1 })), []);
+  // another browser's event is not trusted: a token it didn't hit, one named twice, no number
+  assert.deepEqual(eventHealth({ ...area, points: [{ kind: 'monster', id: 'other', n: 5 }, { ...g1, n: 3 }, { ...g1, n: 3 }, { ...g2, n: -4 }, null] }), [{ ...g1, change: -3 }]);
 });

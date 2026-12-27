@@ -4,6 +4,7 @@ import { esc } from './esc.js';
 import { askConfirm, askText } from './ask.js';
 import { ddbEnabled, syncCharacter } from '../ddbSync.js';
 import { deleteCampaign } from '../accountOps.js';
+import { autoDeath } from '../monsterOps.js';
 import { addInviteLink } from './inviteLink.js';
 
 export function showDmPanel(rail) {
@@ -15,6 +16,18 @@ export function showDmPanel(rail) {
       <h3 style="margin-top:14px">Invite link</h3>
       <p class="help">Players sign in, open this link and bring one of their characters.</p>`;
     addInviteLink(p);
+
+    // --- death at 0 health ---
+    const death = document.createElement('div');
+    death.innerHTML = `<h3 style="margin-top:14px">Battle</h3>
+      <label class="check"><input id="autoDeath" type="checkbox" ${autoDeath() ? 'checked' : ''}> NPCs die at 0 health</label>
+      <p class="help">When off, an NPC stays on the map at 0 health until you press Kill.</p>`;
+    death.querySelector('input').onchange = e => {
+      e.target.blur();
+      store.write(`campaigns/${ctx.cid}/meta/autoDeath`, e.target.checked)
+        .catch(err => { e.target.checked = autoDeath(); toast(err.message); });
+    };
+    p.appendChild(death);
 
     // --- roster ---
     const chars = (await store.readOnce(`campaigns/${ctx.cid}/characters`)) || {};
