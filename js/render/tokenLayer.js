@@ -11,10 +11,13 @@ import { esc } from '../ui/esc.js';
 import { ringSvg, enemyRingSvg } from '../hpRing.js';
 import { effective, tokenImage, hpText } from '../ddb.js';
 import { resumeHit } from '../fx/effects.js';
-import { drift, driftAt, driftDone, DRIFT_EASING } from '../drift.js';
+import { playMoveSound } from '../fx/sounds.js';
+import { eventPushes, playableEvent, FX_MAX_AGE_MS } from '../attack.js';
+import { drift, driftAt, driftMs, driftDone, DRIFT_EASING } from '../drift.js';
 
 const THROTTLE_MS = 100;
 const CLICK_SLOP_PX = 5;     // a press that moves further than this is a drag
+const HEARD_MOVING = ['char']; // whose moves have footsteps: add 'monster' for NPCs
 const HOLD_MS = 500;         // on a touch screen a longer press is a ping (pingTool.js)
 
 export function createTokenLayer(worldEl) {
@@ -95,14 +98,41 @@ export function createTokenLayer(worldEl) {
     el.style.left = `${x - parseFloat(el.style.width) / 2}px`;
     el.style.top = `${y - parseFloat(el.style.height) / 2}px`;
   }
+  // Footsteps, once a character's saved place has changed: also for whoever
+  // dragged it, who sees no drift. Being pushed isn't walking: that makes none.
+  let savedAt = new Map();   // same keys → {x, y}, as last saved
+  const pushedAt = new Map(); // same keys → {x, y, until}: where a push will find it
+  let steppedAt = -Infinity;
+  // Note where a token is saved now → how long its move takes, or 0 for no steps.
+  function stepsTo(key, { x, y }) {
+    const before = savedAt.get(key), push = pushedAt.get(key);
+    savedAt.set(key, { x, y });
+    if (!before || (before.x === x && before.y === y)) return 0;
+    pushedAt.delete(key);
+    if (!HEARD_MOVING.includes(key.split(':')[0])) return 0;
+    if (push && performance.now() < push.until && Math.hypot(push.x - before.x, push.y - before.y) <= 1) return 0;
+    return driftMs(Math.hypot(x - before.x, y - before.y), ctx.grid.cellPx);
+  }
+  function playSteps(ms) {
+    const now = performance.now();
+    if (!ms || now - steppedAt < 50) return; // several at once sound like one
+    steppedAt = now;
+    playMoveSound(ms);
+  }
+  // An attack event came in: the tokens it pushes are about to move.
+  function expectPushes(ev) {
+    if (!playableEvent(ev, { now: store.serverNow(), viewMapId: ctx.viewMapId })) return;
+    for (const { kind, id, x, y } of eventPushes(ev)) pushedAt.set(`${kind}:${id}`, { x, y, until: performance.now() + FX_MAX_AGE_MS });
+  }
+
   // Tokens that were not drawn this time (gone, or in another room) start
   // afresh when they come back, instead of drifting from an old place.
   function forgetOthers(kind, seen) {
     for (const key of [...lastAt.keys()])
-      if (key.startsWith(`${kind}:`) && !seen.has(key)) { lastAt.delete(key); drifts.delete(key); }
+      if (key.startsWith(`${kind}:`) && !seen.has(key)) { lastAt.delete(key); savedAt.delete(key); drifts.delete(key); }
   }
   // Another room is opening: nothing drifts from where it was in this one.
-  function forgetPlaces() { lastAt = new Map(); drifts.clear(); }
+  function forgetPlaces() { lastAt = new Map(); savedAt = new Map(); drifts.clear(); pushedAt.clear(); }
 
   // Tokens other people are dragging right now, for the Dungeon Master only:
   // drawn in their hand. What is saved changes when they let go.
@@ -183,6 +213,7 @@ export function createTokenLayer(worldEl) {
       charsEl.appendChild(el);
       const d = placeAt(`char:${id}`, pos.x, pos.y);
       if (d) playDrift(el, d);
+      playSteps(stepsTo(`char:${id}`, saved));
     }
     forgetOthers('char', seen);
     refreshTip();
@@ -220,7 +251,7 @@ export function createTokenLayer(worldEl) {
       const lib = libCache[m.libRef];
       if (!lib) continue;
       seen.add(`monster:${id}`);
-      const d = placeAt(`monster:${id}`, m.x, m.y);
+      const d = placeAt(`monster:${id}`, m.x, m.y), steps = stepsTo(`monster:${id}`, saved);
       // Players: culled when its centre cell is fogged, once it has drifted
       // there from open ground (the fog covers it on the way).
       const leaving = !isDm && !isOpen(m);
@@ -243,6 +274,7 @@ export function createTokenLayer(worldEl) {
       resumeHit(el, `monster:${id}`);
       monstersEl.appendChild(el);
       const drifting = d && playDrift(el, d);
+      playSteps(steps); // only what is seen is heard
       if (leaving) { el.style.pointerEvents = 'none'; drifting.onfinish = () => el.remove(); }
     }
     forgetOthers('monster', seen);
@@ -410,5 +442,5 @@ export function createTokenLayer(worldEl) {
     };
   }
 
-  return { renderCharacters, renderMonsters, dragHandler, monstersEl, charsEl, showTip, hideTip, select, setCarried, forgetPlaces, preview };
+  return { renderCharacters, renderMonsters, dragHandler, monstersEl, charsEl, showTip, hideTip, select, setCarried, forgetPlaces, expectPushes, preview };
 }

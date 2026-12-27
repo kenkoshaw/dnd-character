@@ -210,10 +210,20 @@ test('knockback: a shove moves the target, a wall stops it, monsters push too', 
   // the goblin rams Thorn 10 ft the other way
   await dragMap(dm, centre(10, 6), centre(9, 6));
   await expect.poll(() => monsterAt('g1')).toEqual([9, 6]);
+  // being pushed isn't walking: it makes no footsteps
+  await player.evaluate(() => {
+    window.lengths = [];
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) { window.lengths.push(Math.round(this.buffer.duration * 1000)); return start.apply(this, args); };
+  });
   await click(dm, 9, 6);
   await dm.locator('.board .skill', { hasText: 'Ram' }).click();
   await click(dm, 8, 6);
   await expect.poll(charAt).toEqual([6, 6]);
+  await player.waitForTimeout(500);
+  const lengths = await player.evaluate(() => window.lengths);
+  expect(lengths.length).toBeGreaterThan(0); // the blow itself
+  expect(lengths).not.toContain(300); // how long a 10 ft move is heard
   expect(errors).toEqual([]);
 });
 

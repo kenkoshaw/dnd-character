@@ -156,13 +156,14 @@ with HP tracking, live token movement with distance rulers.
   each attack's effect on its card or in the 🧝 panel, and its colour,
   size and speed (both 50% to 200%) on the card under **Edit**. The size is only how big it
   looks: it hits the same tokens; 🔊/🔇 mutes sound for yourself.
-  Every effect has its own fixed sound, a recording (`sounds/`) or one made by the
-  app; which: `js/fx/catalogue.js`. Hits, weapons striking a wall, and small and large
+  Every effect has a fixed sound, a recording in `sounds/`; which: `js/fx/catalogue.js`. Hits, weapons striking a wall, and small and large
   NPCs dying (large: 2×2 squares) have recordings too. Some have two or three, picked
-  at random. Arrows, bolts, whips and thrown weapons are heard for as long as they fly, and
+  at random. Arrows, bolts, whips, thrown weapons and gusts of wind are heard for as long as they fly, and
   most spells and curses for as long as the effect plays, at the same pitch: further
   is longer, up to a limit, and a slower effect sounds longer too. Fire, ice
   and water have their own sound for landing, in place of the hit sound.
+  A character's move has footsteps for as long as it takes, once it is let go;
+  NPCs move silently, and so does whoever is pushed.
 - Knockback: an attack marked "push 10 ft" moves its target straight away from
   the attacker (an area attack moves everyone it hits), until a wall, the map edge or another token stops it. Against
   a wall it goes as far as it fits, even part of a square. The

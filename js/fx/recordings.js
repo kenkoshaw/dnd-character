@@ -9,7 +9,7 @@
 // volumes: how loud each version plays. standIn: the sound made in sounds.js that
 // plays until the file has loaded, or if it can't. fits: what it is made to last as
 // long as, if anything: the 'flight' of a shot, or the whole 'effect', which goes on
-// after it lands.
+// after it lands. A 'move' is cut to length instead, so that steps keep their pace.
 const sound = (standIn, volumes, fits = null) => ({ standIn, volumes, fits });
 
 export const RECORDED = Object.freeze({
@@ -24,6 +24,7 @@ export const RECORDED = Object.freeze({
   'ranged/dagger': sound('whoosh', [1], 'flight'),
   'ranged/heavy-throw': sound('whoosh', [1.3], 'flight'),
   'ranged/whip': sound('swish', [0.8], 'flight'),
+  'ranged/wind': sound('whoosh', [1], 'flight'),
 
   'magic/fireball': sound('fire', [1.2], 'effect'),
   'magic/fireball-rolling': sound('fire', [1.1], 'effect'),
@@ -50,6 +51,7 @@ export const RECORDED = Object.freeze({
   'board/death-small': sound('death', [1.2]),
   'board/death-large': sound('death', [0.8]),
   'board/ping': sound('ping', [0.9]),
+  'board/running': sound('thunk', [0.6], 'move'),
 });
 
 // A sound's versions, as [{ file, volume }]: file without the folder sounds/ and .mp3.

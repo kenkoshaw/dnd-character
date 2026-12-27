@@ -1,5 +1,5 @@
 // Makes a recorded sound last longer or shorter without changing its pitch, so
-// that a shot is heard for as long as it flies. Pure: works on plain samples.
+// that a shot is heard for as long as it flies, or cuts a piece out of it. Pure: works on plain samples.
 
 const QUIET = 0.02;   // softer than this share of its loudest moment is silence
 const GRAIN = 0.04;   // seconds: long enough to hold the pitch, short enough not to echo
@@ -13,6 +13,21 @@ export function heard(samples) {
   const over = v => Math.abs(v) > peak * QUIET;
   const first = samples.findIndex(over);
   return first < 0 ? [0, 0] : [first, samples.findLastIndex(over) + 1];
+}
+
+// The loudest `length` samples, faded in and out: a few steps of a longer run.
+export function cut(samples, length, rate) {
+  const n = samples.length, step = Math.round(rate * GRAIN / 4), fade = Math.round(rate * GRAIN / 2);
+  length = Math.round(length);
+  if (length >= n || length < fade * 2) return samples;
+  const upTo = new Float64Array(n + 1); // the power of everything before each sample
+  for (let i = 0; i < n; i++) upTo[i + 1] = upTo[i] + samples[i] * samples[i];
+  let first = 0;
+  for (let from = 0; from + length <= n; from += step)
+    if (upTo[from + length] - upTo[from] > upTo[first + length] - upTo[first]) first = from;
+  const out = samples.slice(first, first + length);
+  for (let i = 0; i < fade; i++) { out[i] *= i / fade; out[length - 1 - i] *= i / fade; }
+  return out;
 }
 
 // The samples made to last `length` samples. Short overlapping grains are taken

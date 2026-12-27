@@ -107,6 +107,7 @@ export function enterCampaign(root, cid, meta) {
   ctx.unsubs.push(store.subAdded(`campaigns/${cid}/fx`, (id, ev) => {
     if (ev?.kind === 'ping') { ctx.layers.pings.show(ev); return; }
     if (ev?.kind === 'death') { ctx.layers.fx.die(ev); return; }
+    ctx.layers.tokens.expectPushes(ev);
     ctx.layers.fx.play(ev);
     applyDamage(id, ev, applyPush(ev)); // the owner's browser moves the target and changes its health
   }));

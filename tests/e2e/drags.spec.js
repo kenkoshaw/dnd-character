@@ -2,6 +2,7 @@
 // distance line. Everyone else sees the token drift to its new place once it
 // is let go.
 import { test, expect } from '@playwright/test';
+import { RECORDING_FILES } from '../../js/fx/recordings.js';
 import { signUp, createCharacter, createCampaign, joinCampaign, mapPoint, MAP, dbRead, dbPut, dbDelete } from './helpers.js';
 
 const centre = (col, row) => ({ x: (col + 0.5) * MAP.cell, y: (row + 0.5) * MAP.cell });
@@ -43,6 +44,19 @@ function expectStraight(seen, a, b) {
   expect(way.filter(d => d > 5 && d < len - 5).length).toBeGreaterThan(2);
 }
 
+// The recorded sounds a page plays from now on, as their lengths in ms; the returned function hands them over.
+async function listen(page) {
+  await page.keyboard.press('Shift'); // sounds load at the first key or click
+  await expect.poll(() => page.evaluate(() => performance.getEntriesByType('resource').filter(r => r.name.includes('/sounds/')).length)).toBe(RECORDING_FILES.length);
+  await page.waitForTimeout(500); // decoding
+  await page.evaluate(() => {
+    window.heardMs = [];
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) { window.heardMs.push(Math.round(this.buffer.duration * 1000)); return start.apply(this, args); };
+  });
+  return () => page.evaluate(() => window.heardMs.splice(0));
+}
+
 async function pull(page, ...points) {
   const [from, ...rest] = points;
   const p = await mapPoint(page, from.x, from.y);
@@ -79,6 +93,9 @@ test('drags: the DM sees them live, the other players only the finished move', a
 
   // ---- a player drags round a corner ----
   await expectAt(other, thorn, a);
+  const heard = [];
+  for (const page of pages) heard.push(await listen(page));
+  const steps = async () => Promise.all(heard.map(h => h()));
   let seen = await watch(other, thorn);
   await pull(player, a, corner, b);
   await expect(line(player)).toHaveCount(1);
@@ -89,9 +106,11 @@ test('drags: the DM sees them live, the other players only the finished move', a
   await expectAt(other, thorn, a);
   const kept = await saved(); // nothing is saved yet
   expect(Math.hypot(kept.x - a.x, kept.y - a.y)).toBeLessThan(1);
+  expect(await steps()).toEqual([[], [], []]); // no footsteps while it is dragged
   await player.mouse.up();
   await expectAt(other, thorn, b);
   await expectAt(dm, thorn, b);
+  for (const lengths of await steps()) { expect(lengths).toHaveLength(1); expect(Math.abs(lengths[0] - 865)).toBeLessThan(10); }
   await expect(line(dm)).toHaveCount(0);
   expectStraight(await seen(), a, b); // not round the corner
   expect(await dbRead(`campaigns/${cid}/drags`)).toBeNull();
@@ -104,12 +123,14 @@ test('drags: the DM sees them live, the other players only the finished move', a
   await expect(line(dm)).toHaveCount(0);
   await player.mouse.up();
   expect((await saved()).x).toBeCloseTo(b.x, 0);
+  expect(await steps()).toEqual([[], [], []]);
 
   // ---- undo drifts back too ----
   seen = await watch(other, thorn);
   await player.keyboard.press('Control+z');
   await expectAt(other, thorn, a);
   expectStraight(await seen(), b, a);
+  expect((await steps()).map(s => s.length)).toEqual([1, 1, 1]);
 
   // ---- the DM drags an NPC, then into the fog ----
   await dbPut(`campaigns/${cid}/monsterLibrary`, { gob: { label: 'Goblin', imageB64: DOT, defaultMaxHp: 7 } });
@@ -127,6 +148,7 @@ test('drags: the DM sees them live, the other players only the finished move', a
   await dm.mouse.up();
   for (const page of pages) await expectAt(page, gob, centre(17, 8));
   expectStraight(await seen(), centre(12, 3), centre(17, 8));
+  expect(await steps()).toEqual([[], [], []]); // NPCs move silently
 
   await dbDelete(`campaigns/${cid}/maps/${mapId}/fog/20_8`);
   seen = await watch(player, gob);
