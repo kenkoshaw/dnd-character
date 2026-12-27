@@ -2,8 +2,8 @@
 // one an attack gets when nobody chose. Pure: no DOM, no Firebase.
 import { clamp, isColor } from './kit.js';
 
-// sound: plays as it starts; a list: one of them at random. strike: plays as it hits
-// anything, in place of the usual hit sound.
+// sound: plays as it starts, a recording (recordings.js) or one made in sounds.js.
+// strike: plays as it hits anything, in place of the usual hit sound.
 // One kind of attack → its effects. variants: [number, label, extra?].
 // paint: the painter (paintMagic.js, paintSupport.js). cps: squares per second.
 const family = (type, common, variants) => variants.map(([v, label, extra]) =>
@@ -22,44 +22,44 @@ const support = (type, common, variants) => family(type, { kind: 'support', land
 // cover: the effect whose picture stands for the group.
 export const EFFECT_GROUPS = Object.freeze([
   { id: 'melee', label: 'Melee', cover: 'slash-2', effects: [
-    ...melee('slash', { sound: 'sword', wall: 'metal', color: '#f4f8ff' }, [[1, 'Silver Flick'], [2, 'Moonblade']]),
-    ...melee('cleave', { sound: 'heavy', wall: 'metal', color: '#ffb27a' }, [[2, 'Executioner'], [3, 'Reaper’s Hook']]),
-    ...melee('pierce', { sound: 'stab', wall: 'metal', color: '#dfe8f5' }, [[1, 'Needlepoint'], [2, 'Lancebreaker'], [3, 'Thread the Eye']]),
-    ...melee('smash', { sound: 'heavy', wall: 'blunt', color: '#ffc46b' }, [[1, 'Hammerfall'], [2, 'Faultline'], [3, 'Bellringer']]),
-    ...melee('punch', { sound: ['punch1', 'punch2'], wall: 'blunt', color: '#ffd23f' }, [[1, 'Straight Jab'], [3, 'Knuckle Stamp']]),
-    ...melee('claws', { sound: ['claw1', 'claw2'], wall: 'blunt', color: '#ff3b3b' }, [[1, 'Red Rake'], [2, 'Predator’s Wake']]),
-    ...melee('bite', { sound: ['claw1', 'claw2'], wall: 'blunt', color: '#ff5a4d' }, [[2, 'Direwolf Clamp']]),
+    ...melee('slash', { sound: 'melee/sword', wall: 'metal', color: '#f4f8ff' }, [[1, 'Silver Flick'], [2, 'Moonblade']]),
+    ...melee('cleave', { sound: 'melee/heavy-swing', wall: 'metal', color: '#ffb27a' }, [[2, 'Executioner'], [3, 'Reaper’s Hook']]),
+    ...melee('pierce', { sound: 'melee/stab', wall: 'metal', color: '#dfe8f5' }, [[1, 'Needlepoint'], [2, 'Lancebreaker'], [3, 'Thread the Eye']]),
+    ...melee('smash', { sound: 'melee/heavy-swing', wall: 'blunt', color: '#ffc46b' }, [[1, 'Hammerfall'], [2, 'Faultline'], [3, 'Bellringer']]),
+    ...melee('punch', { sound: 'melee/punch', wall: 'blunt', color: '#ffd23f' }, [[1, 'Straight Jab'], [3, 'Knuckle Stamp']]),
+    ...melee('claws', { sound: 'melee/claw', wall: 'blunt', color: '#ff3b3b' }, [[1, 'Red Rake'], [2, 'Predator’s Wake']]),
+    ...melee('bite', { sound: 'melee/claw', wall: 'blunt', color: '#ff5a4d' }, [[2, 'Direwolf Clamp']]),
   ] },
   { id: 'ranged', label: 'Ranged', cover: 'arrow-1', effects: [
-    ...ranged('arrow', { sound: 'arrow', wall: 'metal', color: '#c9a36b' }, [[1, 'Trueflight'], [2, 'Hawk’s Descent'], [3, 'Serpent Fletch']]),
-    ...ranged('bolt', { sound: 'crossbow', wall: 'metal', color: '#9aa0aa' }, [[2, 'Siegebreaker'], [3, 'Barbed Lock']]),
-    ...ranged('dagger', { sound: 'dagger', wall: 'metal', color: '#e8edf5' }, [[2, 'Blade Carousel'], [3, 'Last-Turn Trick']]),
-    ...ranged('javelin', { sound: 'throw', wall: 'metal', color: '#d8b98a' }, [[2, 'Skyspike'], [3, 'Tomahawk']]),
-    ...ranged('stone', { sound: 'throw', wall: 'blunt', color: '#b8a78f' }, [[1, 'Slingstone'], [2, 'Giant’s Pitch'], [3, 'Skipping Shot']]),
+    ...ranged('arrow', { sound: 'ranged/arrow', wall: 'metal', color: '#c9a36b' }, [[1, 'Trueflight'], [2, 'Hawk’s Descent'], [3, 'Serpent Fletch']]),
+    ...ranged('bolt', { sound: 'ranged/crossbow', wall: 'metal', color: '#9aa0aa' }, [[2, 'Siegebreaker'], [3, 'Barbed Lock']]),
+    ...ranged('dagger', { sound: 'ranged/dagger', wall: 'metal', color: '#e8edf5' }, [[2, 'Blade Carousel'], [3, 'Last-Turn Trick']]),
+    ...ranged('javelin', { sound: 'ranged/heavy-throw', wall: 'metal', color: '#d8b98a' }, [[2, 'Skyspike'], [3, 'Tomahawk']]),
+    ...ranged('stone', { sound: 'ranged/heavy-throw', wall: 'blunt', color: '#b8a78f' }, [[1, 'Slingstone'], [2, 'Giant’s Pitch'], [3, 'Skipping Shot']]),
     ...ranged('whip', { sound: 'swish', wall: 'blunt', color: '#c98a5a', still: 1.1 }, [[1, 'Cracklash']]),
     ...ranged('gust', { sound: 'whoosh', color: '#cfe9ff' }, [[1, 'Palm Wind'], [2, 'Gale Wall'], [3, 'Rolling Vortex']]),
   ] },
   { id: 'magic', label: 'Magic', cover: 'fire-1', effects: [
-    ...spell('fire', { sound: 'fireball', color: '#ff702e', cps: 12 }, [[1, 'Fire Orb'], [2, 'Flaming Comet', { sound: 'fireball-rolling' }], [3, 'Fire Barrage']]),
-    ...spell('ice', { sound: 'ice-shot', strike: 'ice-hit', color: '#74d9ff', cps: 15 }, [[1, 'Frost Shard'], [2, 'Frozen Lance'], [3, 'Glacial Burst']]),
-    ...spell('lightning', { sound: ['lightning1', 'lightning2'], color: '#ffe36c', cps: 32, land: 135 }, [[2, 'Chain Lightning'], [3, 'Thunder Strike', { fromSky: true }]]),
+    ...spell('fire', { sound: 'magic/fireball', color: '#ff702e', cps: 12 }, [[1, 'Fire Orb'], [2, 'Flaming Comet', { sound: 'magic/fireball-rolling' }], [3, 'Fire Barrage']]),
+    ...spell('ice', { sound: 'magic/ice-shot', strike: 'magic/ice-hit', color: '#74d9ff', cps: 15 }, [[1, 'Frost Shard'], [2, 'Frozen Lance'], [3, 'Glacial Burst']]),
+    ...spell('lightning', { sound: 'magic/lightning', color: '#ffe36c', cps: 32, land: 135 }, [[2, 'Chain Lightning'], [3, 'Thunder Strike', { fromSky: true }]]),
     ...spell('water', { sound: 'splash', color: '#389dff', cps: 11 }, [[1, 'Water Orb'], [3, 'Water Vortex']]),
     ...spell('earth', { sound: 'thunk', color: '#c3935d', cps: 10 }, [[1, 'Rock Missile'], [2, 'Earth Spikes'], [3, 'Boulder Crash']]),
     ...spell('poison', { sound: 'splash', color: '#8bdd47', cps: 12 }, [[1, 'Venom Dart'], [3, 'Poison Cloud', { tail: 980 }]]),
     ...spell('arcane', { sound: 'magic', color: '#d78aff', cps: 15 }, [[1, 'Arcane Orb'], [2, 'Arcane Beam'], [3, 'Orbital Missiles']]),
-    ...spell('shadow', { sound: 'shadow', color: '#9562e7', cps: 10 }, [[1, 'Shadow Orb'], [3, 'Void Collapse', { tail: 820 }]]),
+    ...spell('shadow', { sound: 'magic/shadow', color: '#9562e7', cps: 10 }, [[1, 'Shadow Orb'], [3, 'Void Collapse', { tail: 820 }]]),
   ] },
   // Healing too. These don't hurt: see helps in attack.js.
   { id: 'buff', label: 'Buff', cover: 'healing-2', effects: [
-    ...support('healing', { sound: 'buff' }, [[1, 'Healing Pulse', '#b1c4ba', 2200], [2, 'Rising Crosses', '#55ef87', 2400], [3, 'Restoration Spiral', '#19f5b0', 2700]]),
-    ...support('holy', { sound: 'buff' }, [[1, 'Divine Light', '#ffe177', 2500], [2, 'Sacred Radiance', '#ffca42', 2100], [3, 'Celestial Blessing', '#ffdf85', 2800]]),
-    ...support('shield', { sound: 'buff' }, [[2, 'Hexagonal Barrier', '#46deff', 2800], [3, 'Shield Conjuration', '#729aff', 2500]]),
-    ...support('attack', { sound: 'buff' }, [[1, 'Power Surge', '#ff493d', 1800], [2, 'Rising Swords', '#ff7547', 2500]]),
-    ...support('speed', { sound: 'buff' }, [[1, 'Quickening', '#36efff', 2000], [3, 'Wind Rush', '#cc1e1e', 2600]]),
+    ...support('healing', { sound: 'buff/buff' }, [[1, 'Healing Pulse', '#b1c4ba', 2200], [2, 'Rising Crosses', '#55ef87', 2400], [3, 'Restoration Spiral', '#19f5b0', 2700]]),
+    ...support('holy', { sound: 'buff/buff' }, [[1, 'Divine Light', '#ffe177', 2500], [2, 'Sacred Radiance', '#ffca42', 2100], [3, 'Celestial Blessing', '#ffdf85', 2800]]),
+    ...support('shield', { sound: 'buff/buff' }, [[2, 'Hexagonal Barrier', '#46deff', 2800], [3, 'Shield Conjuration', '#729aff', 2500]]),
+    ...support('attack', { sound: 'buff/buff' }, [[1, 'Power Surge', '#ff493d', 1800], [2, 'Rising Swords', '#ff7547', 2500]]),
+    ...support('speed', { sound: 'buff/buff' }, [[1, 'Quickening', '#36efff', 2000], [3, 'Wind Rush', '#cc1e1e', 2600]]),
   ] },
   { id: 'debuff', label: 'Debuff', cover: 'curse-2', effects: [
     ...support('curse', { sound: 'magic' }, [[1, 'Cursed Sigil', '#bc65ff', 2900], [2, 'Spectral Skull', '#b475ff', 2800], [3, 'Dark Chains', '#a474ed', 2600]]),
-    ...support('stun', { sound: 'zap' }, [[1, 'Orbiting Stars', '#ffdb47', 2700], [2, 'Electric Daze', '#0011ff', 2000, { sound: ['lightning1', 'lightning2'] }], [3, 'Impact Stun', '#ffbe39', 1900, { sound: 'punch', land: 120 }]]),
+    ...support('stun', { sound: 'zap' }, [[1, 'Orbiting Stars', '#ffdb47', 2700], [2, 'Electric Daze', '#0011ff', 2000, { sound: 'magic/lightning' }], [3, 'Impact Stun', '#ffbe39', 1900, { sound: 'punch', land: 120 }]]),
     ...support('drain', { sound: 'magic', flows: true }, [[1, 'Blood Siphon', '#b8e4ff', 2400], [2, 'Soul Extraction', '#f5f5f5', 2900], [3, 'Vampiric Stream', '#e92e65', 2700]]),
   ] },
 ]);

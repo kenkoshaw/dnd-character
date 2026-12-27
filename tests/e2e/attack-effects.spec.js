@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, clickMap, mapPoint, MAP, dbRead, dbPut } from './helpers.js';
-import { RECORDED } from '../../js/fx/sounds.js';
+import { RECORDING_FILES } from '../../js/fx/recordings.js';
 
 const centre = (col, row) => [(col + 0.5) * MAP.cell, (row + 0.5) * MAP.cell];
 const DOT = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
@@ -345,7 +345,7 @@ test('a buff goes to an ally or yourself, past the enemy, and nobody shakes; a d
 
 test('the recorded sounds load at the first click and can be played', async ({ page }) => {
   const loaded = [];
-  page.on('response', r => { if (r.url().includes('/sounds/')) loaded.push([r.url().split('/').pop(), r.status()]); });
+  page.on('response', r => { if (r.url().includes('/sounds/')) loaded.push([r.url().split('/sounds/')[1], r.status()]); });
   await page.addInitScript(() => {
     const decode = AudioContext.prototype.decodeAudioData;
     window.decoded = [];
@@ -358,8 +358,8 @@ test('the recorded sounds load at the first click and can be played', async ({ p
   await page.goto('/?emu');
   await page.evaluate(() => import('/js/fx/sounds.js')); // the board does this
   await page.mouse.click(5, 5);
-  await expect.poll(() => page.evaluate(() => window.decoded.length)).toBe(Object.keys(RECORDED).length);
-  expect(loaded.sort()).toEqual(Object.keys(RECORDED).map(id => [`${id}.mp3`, 200]).sort());
+  await expect.poll(() => page.evaluate(() => window.decoded.length)).toBe(RECORDING_FILES.length);
+  expect(loaded.sort()).toEqual(RECORDING_FILES.map(file => [`${file}.mp3`, 200]).sort());
 });
 
 test('ice lands with its own sound in place of the hit sound; other attacks have the hit sound', async ({ browser }) => {
@@ -379,7 +379,7 @@ test('ice lands with its own sound in place of the hit sound; other attacks have
       if (names.has(this.buffer.length)) window.played.push(names.get(this.buffer.length));
       return start.apply(this, args);
     };
-  }, ['ice-shot', 'ice-hit', 'hit1', 'hit2', 'hit3']);
+  }, ['magic/ice-shot', 'magic/ice-hit', 'board/hit-1', 'board/hit-2', 'board/hit-3']);
   const fire = async effect => {
     await dbPut(`characters/${charId}/attackFx/u-1`, effect);
     await expect(strike(player)).toBeVisible();
@@ -390,6 +390,26 @@ test('ice lands with its own sound in place of the hit sound; other attacks have
     return player.evaluate(() => window.played.splice(0));
   };
   await player.keyboard.press('c');
-  expect(await fire('ice-1')).toEqual(['ice-shot', 'ice-hit']);
-  expect(await fire('slash-1')).toEqual([expect.stringMatching(/^hit[123]$/)]);
+  expect(await fire('ice-1')).toEqual(['magic/ice-shot', 'magic/ice-hit']);
+  expect(await fire('slash-1')).toEqual([expect.stringMatching(/^board\/hit-[123]$/)]);
+});
+
+test('a sound with several versions plays each of them, picked at random', async ({ page }) => {
+  await page.goto('/?emu');
+  const played = await page.evaluate(async files => {
+    const { playSound } = await import('/js/fx/sounds.js'), { heard } = await import('/js/fx/stretch.js');
+    const ac = new AudioContext(), lengths = [];
+    for (const file of files) {
+      const [first, end] = heard((await ac.decodeAudioData(await (await fetch(`/sounds/${file}.mp3`)).arrayBuffer())).getChannelData(0));
+      lengths.push(end - first);
+    }
+    const seen = new Set(), start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) { seen.add(lengths.indexOf(this.buffer.length)); return start.apply(this, args); };
+    window.seen = seen;
+    window.punch = () => playSound('melee/punch');
+    return lengths;
+  }, ['melee/punch-1', 'melee/punch-2']);
+  expect(played[0]).not.toBe(played[1]);
+  await page.mouse.click(5, 5);
+  await expect.poll(() => page.evaluate(() => { window.punch(); return [0, 1].every(i => window.seen.has(i)); }), { intervals: [50] }).toBe(true);
 });

@@ -1,7 +1,8 @@
-// The sounds. A few are recordings (sounds/*.mp3), the rest are made here with
+// The sounds. Many are recordings (recordings.js), the rest are made here with
 // the Web Audio API. Safe to import anywhere: nothing here touches the DOM or
 // audio until a sound is played, and every entry point swallows audio errors.
 import { heard, stretch } from './stretch.js';
+import { RECORDED, RECORDING_FILES, versionsOf } from './recordings.js';
 
 const KEY = 'vtt_sound'; // localStorage: 'off' = muted, anything else = on
 
@@ -29,7 +30,7 @@ function ctx() {
     master = ac.createGain();
     master.gain.value = 0.5;
     master.connect(ac.destination);
-    Object.keys(RECORDED).forEach(load);
+    RECORDING_FILES.forEach(load);
   } catch {
     unavailable = true;
     ac = null;
@@ -110,44 +111,31 @@ function hiss(c, t, { kind = 'bandpass', f0, f1 = f0, q = 1, dur = 0.2, vol = 0.
   src.stop(s + dur + 0.03);
 }
 
-// The sounds that are recordings, sounds/<id>.mp3: how loud each plays, the sound
-// from SOUNDS that plays instead until its file has loaded, or if it can't, and what
-// it is made to last as long as, if anything: the 'flight' of a shot, or the whole
-// 'effect', which goes on after it lands.
-export const RECORDED = {
-  arrow: [1, 'twang', 'flight'], dagger: [1, 'whoosh', 'flight'], crossbow: [1, 'thunk', 'flight'], throw: [1.3, 'whoosh', 'flight'],
-  claw1: [0.8, 'claw'], claw2: [1.8, 'claw'], punch1: [0.5, 'punch'], punch2: [0.5, 'punch'],
-  fireball: [1.2, 'fire', 'effect'], 'fireball-rolling': [1.1, 'fire', 'effect'], shadow: [1, 'magic', 'effect'],
-  lightning1: [1, 'thunder', 'effect'], lightning2: [1, 'thunder', 'effect'], 'ice-shot': [0.5, 'ice'], 'ice-hit': [0.6, 'ice'],
-  sword: [1, 'swish'], heavy: [1, 'swish'], stab: [0.6, 'swish'], buff: [0.7, 'magic'],
-  hit1: [0.6, 'thud1'], hit2: [0.6, 'thud2'], hit3: [0.6, 'thud3'], 'wall-metal': [3, 'thunk'], 'wall-blunt': [0.8, 'thunk'],
-  'death-small': [1.2, 'death'], 'death-large': [0.8, 'death'],
-};
-const recordings = new Map(); // id -> { samples, rate } without the silence round it, or null while it loads
+const recordings = new Map(); // file -> { samples, rate } without the silence round it, or null while it loads
 
-async function load(id) {
-  if (recordings.has(id)) return;
-  recordings.set(id, null);
+async function load(file) {
+  if (recordings.has(file)) return;
+  recordings.set(file, null);
   try {
-    const res = await fetch(new URL(`../../sounds/${id}.mp3`, import.meta.url));
+    const res = await fetch(new URL(`../../sounds/${file}.mp3`, import.meta.url));
     if (!res.ok) throw new Error(res.status);
     const buffer = await ac.decodeAudioData(await res.arrayBuffer());
     const all = buffer.getChannelData(0);
-    recordings.set(id, { samples: all.slice(...heard(all)), rate: buffer.sampleRate });
+    recordings.set(file, { samples: all.slice(...heard(all)), rate: buffer.sampleRate });
   } catch {
-    recordings.delete(id); // tried again the next time it is asked for
+    recordings.delete(file); // tried again the next time it is asked for
   }
 }
 
 // lasts: seconds to stretch or squeeze it to, or 0 for as it was recorded.
-function playRecording(c, t, id, lasts) {
-  const { samples, rate } = recordings.get(id);
+function playRecording(c, t, { file, volume }, lasts) {
+  const { samples, rate } = recordings.get(file);
   const fitted = lasts ? stretch(samples, lasts * rate, rate) : samples;
   const buffer = c.createBuffer(1, fitted.length, rate);
   buffer.copyToChannel(fitted, 0);
   const src = c.createBufferSource(), g = c.createGain();
   src.buffer = buffer;
-  g.gain.value = RECORDED[id][0];
+  g.gain.value = volume;
   src.connect(g); g.connect(master);
   src.start(t);
 }
@@ -223,40 +211,34 @@ const SOUNDS = {
     tone(c, t, { f0: 988, dur: 0.25, vol: 0.3 });
     tone(c, t, { f0: 1480, dur: 0.5, vol: 0.3, at: 0.1 });
   },
-  // three different "ouch" thuds
-  thud1: (c, t) => {
+  // a blow landing
+  thud: (c, t) => {
     hiss(c, t, { kind: 'lowpass', f0: 1800, f1: 600, dur: 0.12, vol: 0.6 });
     tone(c, t, { f0: 220, f1: 90, dur: 0.12, vol: 0.5 });
-  },
-  thud2: (c, t) => {
-    tone(c, t, { type: 'square', f0: 130, f1: 55, dur: 0.12, vol: 0.25, lp: 700 });
-    hiss(c, t, { f0: 900, q: 1.5, dur: 0.09, vol: 0.45 });
-  },
-  thud3: (c, t) => {
-    tone(c, t, { type: 'sawtooth', f0: 300, f1: 80, dur: 0.16, vol: 0.22, lp: 1500 });
-    hiss(c, t, { kind: 'highpass', f0: 2500, dur: 0.06, vol: 0.35 });
-    tone(c, t, { f0: 90, f1: 40, dur: 0.2, vol: 0.5 });
   },
 };
 
 export const SOUND_IDS = Object.freeze([...Object.keys(RECORDED), ...Object.keys(SOUNDS)]);
-export const HIT_SOUND_IDS = Object.freeze(['hit1', 'hit2', 'hit3']);
 
 // Skills could once be given a sound of their own. Each effect now has a fixed one
 // (catalogue.js); what was saved then is kept with the skill, but not played.
 const SAVED_SOUNDS = ['twang', 'dagger', 'thunk', 'whoosh', 'swish', 'punch', 'claw', 'fire', 'thunder', 'zap', 'ice', 'splash', 'magic'];
 export const isSavedSound = id => SAVED_SOUNDS.includes(id);
 
-// id: a sound, or a list to pick one from at random. spans: how long the effect it
-// belongs to takes, in ms: { flight, effect } (see RECORDED).
+// A recording with several versions plays one of them at random. spans: how long the effect it
+// belongs to takes, in ms: { flight, effect } (see `fits` in recordings.js).
 export function playSound(id, spans = {}) {
   try {
-    if (Array.isArray(id)) id = id[Math.floor(Math.random() * id.length)];
     if (!SOUND_IDS.includes(id) || isMuted()) return;
     const c = ctx();
     if (!c) return;
-    if (RECORDED[id]) load(id);
-    const make = (c, t) => (recordings.get(id) ? playRecording(c, t, id, (spans[RECORDED[id][2]] || 0) / 1000) : (SOUNDS[id] ?? SOUNDS[RECORDED[id][1]])(c, t));
+    const recorded = RECORDED[id], versions = recorded ? versionsOf(id) : [];
+    const version = versions[Math.floor(Math.random() * versions.length)];
+    if (version) load(version.file);
+    const make = (c, t) => {
+      if (recordings.get(version?.file)) playRecording(c, t, version, (spans[recorded.fits] || 0) / 1000);
+      else SOUNDS[recorded ? recorded.standIn : id](c, t);
+    };
     if (c.state !== 'running') {
       // Not unlocked yet (or iOS suspended it): play once the resume lands.
       // Without a gesture the resume can stay pending for ages: a sound that
@@ -270,15 +252,15 @@ export function playSound(id, spans = {}) {
 }
 
 export function playHitSound() {
-  playSound(HIT_SOUND_IDS);
+  playSound('board/hit');
 }
 
 // Something struck a wall. material: 'metal', 'blunt', or none for no sound.
 export function playWallSound(material) {
-  if (material) playSound(`wall-${material}`);
+  if (material) playSound(`board/wall-${material}`);
 }
 
 // size: the side of the dead monster in squares; 2 is Large.
 export function playDeathSound(size) {
-  playSound(size >= 2 ? 'death-large' : 'death-small');
+  playSound(size >= 2 ? 'board/death-large' : 'board/death-small');
 }
