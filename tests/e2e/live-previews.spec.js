@@ -145,6 +145,7 @@ test('effects play in their picture after a second under the mouse, for you only
   await plays(strike.locator('img'));
   await strike.click();
   await player.locator('.skill-pop').getByRole('button', { name: 'Edit' }).click();
+  await player.locator('.skill-tabs').getByRole('button', { name: 'Magic' }).click();
   await plays(player.locator('.skill-effects label[title="Fire bolt"] img'));
   await player.locator('.skill-effects label[title="Fire bolt"]').hover();
   await expect(stage).toHaveCount(1);

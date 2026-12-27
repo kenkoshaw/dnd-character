@@ -100,6 +100,7 @@ test('editing a skill: effect, sound, distance and roll; deleting asks first', a
   await expect(aim).toHaveCount(0); // a click on the map no longer fires
   await clickMap(player, ...centre(3, 3));
   await expect(pop).toBeVisible();
+  await pop.getByRole('button', { name: 'Magic', exact: true }).click();
   await pop.getByRole('radio', { name: 'Fire bolt' }).check({ force: true });
   await pop.locator('[name=sound]').selectOption('thunder');
   await pop.locator('[name=range]').fill('2');

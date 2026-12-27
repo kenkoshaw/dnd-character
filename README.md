@@ -96,7 +96,8 @@ with HP tracking, live token movement with distance rulers.
   with the picture of its effect; hover it for its distance and damage roll,
   and rest the mouse on it for a second to see the effect play in the picture.
   Click it, aim with the mouse and click to fire. The window beside the card
-  stays open while you aim: **Edit** there changes the effect, its colour, the sound, distance,
+  stays open while you aim: **Edit** there changes the effect (in five groups: Melee,
+  Ranged, Magic, Buff, Debuff), its colour, the sound, distance,
   area and damage roll (the roll is only shown, the board never rolls), and
   **Delete** removes the skill. A character's deleted skills come back under
   *Edit my character*; an NPC's do not. Each attack synced from
@@ -117,9 +118,13 @@ with HP tracking, live token movement with distance rulers.
   the way and can catch yourself too. The area comes from your D&D Beyond sheet
   (press **Resync** once for a character linked before this existed); change it
   under **Edit**, or set it when adding an NPC's attack. It has nothing to do
-  with the effect you pick. An attack that meets a wall lands on
+  with the effect you pick. Healing and buffs go to an ally or
+  yourself: point at the token, and enemies on the way don't stop them. Nobody
+  shakes, and an area reaches your own side only. That goes for the healing and
+  buff spells on your sheet, and for any skill given an effect from the Buff
+  group. An attack that meets a wall lands on
   the wall. Esc or right-click cancels. Everyone looking at that room sees the
-  effect and hears it, and whoever is hit shakes red. No attack changes HP. Pick
+  effect and hears it, and whoever is hit shakes red (not for healing and buffs). No attack changes HP. Pick
   each attack's effect on its card or in the 🧝 panel, and its colour on the card
   under **Edit** (the 14 originals keep their own colours); 🔊/🔇 mutes sound for yourself.
 - Knockback: an attack marked "push 10 ft" moves its target straight away from

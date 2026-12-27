@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { playEffect, hitReaction, resumeHit } from '../js/fx/effects.js';
-import { EFFECTS, EFFECT_GROUPS, effectById, defaultEffect, isEffectId, canRecolour, effectColor, impactTime } from '../js/fx/catalogue.js';
+import { EFFECTS, EFFECT_GROUPS, effectById, defaultEffect, isEffectId, canRecolour, effectColor, impactTime, isBuff } from '../js/fx/catalogue.js';
 import { paintFrame } from '../js/fx/stage.js';
 import { isColor, shades } from '../js/fx/kit.js';
 import { effectIcon, ICON_IDS } from '../js/fx/icons.js';
@@ -13,19 +13,44 @@ const ORIGINALS = ['arrow', 'bolt', 'dagger', 'firebolt', 'fireball', 'missile',
 const PAINTED = `slash-1 slash-2 cleave-2 cleave-3 pierce-1 pierce-2 pierce-3 smash-1 smash-2 smash-3 punch-1 punch-3 claws-1 claws-2 bite-2
   arrow-1 arrow-2 arrow-3 bolt-2 bolt-3 dagger-2 dagger-3 javelin-2 javelin-3 stone-1 stone-2 stone-3 whip-1 gust-1 gust-2 gust-3
   fire-1 fire-2 fire-3 ice-1 ice-2 ice-3 lightning-2 lightning-3 water-1 water-3 earth-1 earth-2 earth-3 poison-1 poison-3
-  arcane-1 arcane-2 arcane-3 shadow-1 shadow-3`.split(/\s+/);
+  arcane-1 arcane-2 arcane-3 shadow-1 shadow-3
+  healing-1 healing-2 healing-3 holy-1 holy-2 holy-3 shield-2 shield-3 attack-1 attack-2 speed-1 speed-3
+  curse-1 curse-2 curse-3 stun-1 stun-2 stun-3 drain-1 drain-2 drain-3`.split(/\s+/);
 
 test('EFFECTS: the originals and the painted ones, unique ids and labels, valid kind, existing sound', () => {
   assert.deepEqual(EFFECTS.map(e => e.id).sort(), [...ORIGINALS, ...PAINTED].sort());
   assert.equal(EFFECT_GROUPS.flatMap(g => g.effects).length, EFFECTS.length);
   assert.equal(new Set(EFFECTS.map(e => e.label)).size, EFFECTS.length);
   for (const e of EFFECTS) {
-    assert.ok(['ranged', 'melee'].includes(e.kind), e.id);
+    assert.ok(['ranged', 'melee', 'support'].includes(e.kind), e.id);
     assert.ok(SOUND_IDS.includes(e.sound), `${e.id} uses unknown sound ${e.sound}`);
     assert.ok(isColor(e.color), e.id);
     assert.equal(canRecolour(e.id), PAINTED.includes(e.id), e.id);
   }
   assert.equal(new Set(EFFECTS.map(e => e.label.toLowerCase())).size, EFFECTS.length); // told apart when read out
+});
+
+test('five groups; only the buffs are buffs', () => {
+  assert.deepEqual(EFFECT_GROUPS.map(g => g.id), ['melee', 'ranged', 'magic', 'buff', 'debuff']);
+  for (const g of EFFECT_GROUPS) for (const e of g.effects) {
+    assert.equal(isBuff(e.id), g.id === 'buff', e.id);
+    if (g.id === 'melee' || g.id === 'ranged') assert.equal(e.kind, g.id, e.id);
+  }
+  assert.equal(isBuff('no-such-effect'), false);
+  assert.equal(impactTime(effectById('healing-2'), 7) + effectById('healing-2').tail, 2400); // as long as it was made
+});
+
+test('defaultEffect: spells that help, and saving throws against no damage', () => {
+  const of = (name, more) => defaultEffect({ name, range: 60, ...more });
+  assert.equal(of('Healing Word', { help: true, dice: '1d4' }), 'healing-1');
+  assert.equal(of('Shield of Faith', { help: true }), 'shield-3');
+  assert.equal(of('Haste', { help: true }), 'speed-1');
+  assert.equal(of('Bless', { help: true }), 'holy-3');
+  assert.equal(of('Command', { save: true }), 'curse-1');
+  assert.equal(of('Hold Person', { save: true }), 'curse-3');
+  assert.equal(of('Vampiric Touch', { dice: '3d6' }), 'drain-1');
+  assert.equal(of('Mind Spike', { save: true, dice: '3d8' }), 'arcane-1');
+  for (const name of ['Shield Bash', 'Unarmed Strike', 'Shove']) assert.equal(isBuff(defaultEffect({ name, range: 5, save: true })), false, name);
 });
 
 test('every original effect has a picture of its own', () => {
@@ -220,7 +245,7 @@ test('painted effects: every frame draws real numbers in the chosen colour, and 
       assert.ok(drawn > 0, def.id);
       draw(impact * 0.6, true);
       assert.ok(colors.has('#12ab34') && !colors.has(def.color), `${def.id} takes the colour`);
-      if (def.id !== 'earth-2') assert.ok(draw(impact + 40, true) > draw(impact + 40, false), `${def.id} lands only on a hit`);
+      if (def.id !== 'earth-2' && def.kind !== 'support') assert.ok(draw(impact + 40, true) > draw(impact + 40, false), `${def.id} lands only on a hit`);
     }
   }
 });

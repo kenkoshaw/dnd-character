@@ -104,6 +104,11 @@ export function jump(strength) {
 }
 
 const hasDamage = definition => (definition.modifiers || []).some(m => m.type === 'damage');
+const isHealing = m => m.type === 'bonus' && ['hit-points', 'temporary-hit-points'].includes(m.subType);
+const tagged = (definition, ...tags) => (definition.tags || []).some(t => tags.includes(t));
+// A spell for your own side: it heals or strengthens, and nobody has to resist it.
+const isHelp = d => !d.requiresAttackRoll && !d.requiresSavingThrow && !hasDamage(d)
+  && ((d.modifiers || []).some(isHealing) || tagged(d, 'Healing', 'Buff'));
 
 // "1d8" from one of the sheet's dice, without any bonus; '' when it has none.
 const diceText = d => (d?.diceCount && d?.diceValue ? `${d.diceCount}d${d.diceValue}` : '');
@@ -129,25 +134,27 @@ function weaponDice(d, martial) {
 }
 
 // A cantrip's dice at the character's level; any other spell's at its own
-// level. Equal dice are a choice of damage type, so they count once.
+// level. Equal dice are a choice of damage type, so they count once. A healing
+// spell's are what it heals.
 function spellDice(d, level) {
-  const dice = (d.modifiers || []).filter(m => m.type === 'damage').map(m => {
+  const dice = (d.modifiers || []).filter(isHelp(d) ? isHealing : m => m.type === 'damage').map(m => {
     const steps = d.level === 0 ? m.atHigherLevels?.higherLevelDefinitions || [] : [];
     return steps.filter(s => s.level <= level).map(s => diceText(s.dice)).reduce(bigger, diceText(m.die));
   });
   return [...new Set(dice.filter(Boolean))].join(' + ');
 }
 
-// §6. Returns [{ key, name, range, long, act, save, push?, dice?, area? }] in sheet order.
+// §6. Returns [{ key, name, range, long, act, save, push?, dice?, area?, help? }] in sheet order.
 // push: feet it pushes the target away; left out when it doesn't.
 // dice: the damage dice as text, without bonuses; left out when the sheet has none.
 // area: what it covers (area.js); left out when it has one target.
+// help: true for a spell that heals or strengthens; else left out.
 export function attacks(c) {
   const renames = new Map((c.characterValues || []).filter(v => v.typeId === 8).map(v => [String(v.valueId), v.value]));
   const nameOf = (id, fallback) => renames.get(String(id)) || fallback;
   const list = [];
-  const add = (key, name, range, long, act, { dice, save = false, push = 0, area = null } = {}) =>
-    list.push({ key, name, range, long: long || null, act, save, ...(push ? { push } : {}), ...(dice ? { dice } : {}), ...(area ? { area } : {}) });
+  const add = (key, name, range, long, act, { dice, save = false, push = 0, area = null, help = false } = {}) =>
+    list.push({ key, name, range, long: long || null, act, save, ...(push ? { push } : {}), ...(dice ? { dice } : {}), ...(area ? { area } : {}), ...(help ? { help } : {}) });
   const martial = martialArtsDice(c);
   const level = sum((c.classes || []).map(k => num(k.level)));
   const repelling = (c.options?.class || []).some(o => o.definition?.name === 'Repelling Blast');
@@ -177,15 +184,15 @@ export function attacks(c) {
   ];
   for (const { s, fromClass } of spells) {
     const d = s.definition;
-    const save = !d.requiresAttackRoll && d.requiresSavingThrow && hasDamage(d);
+    const save = Boolean(!d.requiresAttackRoll && d.requiresSavingThrow), help = isHelp(d);
     const push = pushFeet(d.description) || (repelling && d.name === 'Eldritch Blast' ? 10 : 0);
-    if (!d.requiresAttackRoll && !save && !push) continue;
+    if (!d.requiresAttackRoll && !save && !push && !help && !tagged(d, 'Debuff')) continue;
     if (fromClass && !(d.level === 0 || s.prepared || s.alwaysPrepared)) continue;
     const r = d.range || {}, area = spellArea(d);
-    const range = r.origin === 'Ranged' ? r.rangeValue : r.origin === 'Touch' ? 5 : r.origin === 'Self' ? r.rangeValue || area?.size : null;
+    const range = r.origin === 'Ranged' ? r.rangeValue : r.origin === 'Touch' ? 5 : r.origin === 'Self' ? r.rangeValue || area?.size || (help ? 5 : null) : null;
     if (!range) continue;
     const activation = s.activation?.activationType ?? d.activation?.activationType;
-    add(`s-${d.id}`, nameOf(d.id, d.name), range, null, ACTIVATION[activation] || 'S', { dice: spellDice(d, level), save, push, area });
+    add(`s-${d.id}`, nameOf(d.id, d.name), range, null, ACTIVATION[activation] || 'S', { dice: spellDice(d, level), save, push, area, help });
   }
   return list;
 }

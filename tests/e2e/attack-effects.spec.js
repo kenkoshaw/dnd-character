@@ -103,6 +103,9 @@ test('a wall takes the hit, and a chosen colour is what everyone sees', async ({
   await strike(player).click();
   await player.getByRole('button', { name: 'Edit', exact: true }).click();
   const pop = player.locator('.skill-pop');
+  await expect(pop.getByRole('radio', { name: 'Quick Jab' })).toBeVisible(); // it opens at the effect it has
+  await pop.getByRole('button', { name: 'Magic', exact: true }).click();
+  await expect(pop.getByRole('radio', { name: 'Quick Jab' })).toBeHidden();
   await pop.getByRole('radio', { name: 'Fireball' }).check({ force: true });
   await expect(pop.locator('[name=color]')).toBeDisabled(); // an original keeps its colours
   await pop.getByRole('radio', { name: 'Flaming Comet' }).check({ force: true });
@@ -145,5 +148,45 @@ test('a wall takes the hit, and a chosen colour is what everyone sees', async ({
   await expect(pop.locator('[name=color]')).toHaveValue('#ff702e');
   await pop.getByRole('button', { name: 'Save' }).click();
   await expect.poll(() => dbRead(`characters/${charId}/attackColor`)).toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test('a buff goes to an ally or yourself, past the enemy, and nobody shakes; a debuff hits like any attack', async ({ browser }) => {
+  const { dm, player, errors, cid, mapId, charId, ally, events, point, token } = await table(browser, 'Buffs');
+  const lit = player.locator('#aim g circle');
+  await dbPut(`campaigns/${cid}/characters/${ally}/positions/${mapId}/x`, centre(15, 6)[0]); // behind both goblins
+  await player.keyboard.press('c');
+  await strike(player).click();
+  await player.getByRole('button', { name: 'Edit', exact: true }).click();
+  const pop = player.locator('.skill-pop');
+  await pop.getByRole('button', { name: 'Buff', exact: true }).click();
+  await pop.getByRole('radio', { name: 'Rising Crosses' }).check({ force: true });
+  await pop.getByRole('button', { name: 'Save' }).click();
+  // every shake there is, in either window
+  for (const page of [dm, player]) await page.evaluate(() => {
+    window.shakes = 0;
+    new MutationObserver(list => { window.shakes += list.filter(m => m.target.classList.contains('hit')).length; })
+      .observe(document.querySelector('#viewport'), { subtree: true, attributes: true, attributeFilter: ['class'] });
+  });
+
+  for (const [col, id] of [[15, ally], [8, charId]]) {
+    await strike(player).click();
+    await expect(pop).toContainText('an ally or yourself');
+    await point(player, col, 6);
+    await expect(lit).toHaveCount(1);
+    await expect(lit).toHaveAttribute('cx', String(centre(col, 6)[0]));
+    await clickMap(player, ...centre(col, 6));
+    await expect.poll(async () => (await events()).at(-1)).toMatchObject({ effect: 'healing-2', targetId: id, help: true });
+    await expect(dm.locator('#fx canvas')).toHaveCount(1);
+    await expect.poll(events, { timeout: 15_000 }).toEqual([]);
+  }
+  for (const page of [dm, player]) expect(await page.evaluate(() => window.shakes)).toBe(0);
+
+  await dbPut(`characters/${charId}/attackFx/u-1`, 'curse-3');
+  await strike(player).click();
+  await point(player, 15, 6);
+  await expect(lit).toHaveAttribute('cx', String(centre(12, 6)[0])); // the first goblin is in the way
+  await clickMap(player, ...centre(15, 6));
+  await expect(token(dm, 'g1')).toHaveClass(/\bhit\b/);
   expect(errors).toEqual([]);
 });

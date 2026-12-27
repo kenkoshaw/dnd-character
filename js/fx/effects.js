@@ -393,10 +393,10 @@ B.claws = c => {
   return 110;
 };
 
-// prefers-reduced-motion: a short plain dot (ranged) or a quick ring (melee).
+// prefers-reduced-motion: a short plain dot (ranged) or a quick ring (melee, support).
 function simple(c, def) {
   const u = c.u;
-  if (def.kind === 'melee') {
+  if (def.kind !== 'ranged') {
     c.ring(c.to, 0.5, def.color, 160);
     return 50;
   }

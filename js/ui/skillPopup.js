@@ -5,6 +5,7 @@
 //   Delete         asks first
 import { toast } from '../campaign.js';
 import { rangeText } from '../ddb.js';
+import { helps } from '../attack.js';
 import { EFFECT_GROUPS, effectById, effectColor, canRecolour } from '../fx/catalogue.js';
 import { effectIcon } from '../fx/icons.js';
 import { playOnHover } from '../fx/iconPreview.js';
@@ -79,10 +80,10 @@ export function createSkillPopup(host) {
     const aiming = open.mode === 'pinned' && open.stopAim;
     return `<div class="skill-head"><img src="${effectIcon(s.effect, s.color)}" alt=""><h4>${esc(s.name)}</h4></div>
       <dl class="skill-facts"><div><dt>Distance</dt><dd>${esc(rangeText(s))}</dd></div>
-        <div><dt>Damage roll</dt><dd>${esc(s.dice || '–')}</dd></div>
+        <div><dt>${s.help ? 'Healing' : 'Damage'} roll</dt><dd>${esc(s.dice || '–')}</dd></div>
         ${s.push ? `<div><dt>Pushes</dt><dd>${esc(s.push)} ft</dd></div>` : ''}</dl>
       ${s.save ? '<p>The target makes a saving throw.</p>' : ''}
-      ${aiming ? '<p>Click a target on the map. Esc cancels.</p>' : ''}
+      ${aiming ? `<p>Click ${helps(s, s.effect) ? 'an ally or yourself' : 'a target'} on the map. Esc cancels.</p>` : ''}
       ${open.mode === 'pinned' && host.canEdit(s) ? '<div class="skill-buttons"><button data-s="edit">Edit</button><button class="danger" data-s="delete">Delete</button></div>' : ''}`;
   }
 
@@ -115,8 +116,9 @@ export function createSkillPopup(host) {
 
   function formHtml(s) {
     return `<form><div class="skill-head"><img src="${effectIcon(s.effect, s.color)}" alt=""><h4>${esc(s.name)}</h4></div>
-      <fieldset><legend>Effect: <b data-s="effect">${esc(effectById(s.effect).label)}</b></legend><div class="skill-effects">${EFFECT_GROUPS.map(g => `<h5>${esc(g.label)}</h5>${g.effects.map(e =>
-        `<label title="${esc(e.label)}"><input type="radio" name="effect" value="${e.id}" aria-label="${esc(e.label)}"${e.id === s.effect ? ' checked' : ''}><img src="${effectIcon(e.id, s.color)}" alt=""></label>`).join('')}`).join('')}</div></fieldset>
+      <fieldset><legend>Effect: <b data-s="effect">${esc(effectById(s.effect).label)}</b></legend><div class="skill-tabs">${EFFECT_GROUPS.map(g =>
+        `<button type="button" data-tab="${g.id}">${esc(g.label)}</button>`).join('')}</div>${EFFECT_GROUPS.map(g => `<div class="skill-effects" data-group="${g.id}">${g.effects.map(e =>
+        `<label title="${esc(e.label)}"><input type="radio" name="effect" value="${e.id}" aria-label="${esc(e.label)}"${e.id === s.effect ? ' checked' : ''}><img src="${effectIcon(e.id, s.color)}" alt=""></label>`).join('')}</div>`).join('')}</fieldset>
       <div class="skill-colour"><label>Colour<input name="color" type="color"></label><button type="button" data-s="own-colour">Use the effect's own</button></div>
       <label>Sound<select name="sound"><option value="">Goes with the effect</option>${ATTACK_SOUNDS.map(([id, label]) =>
         `<option value="${id}"${id === s.sound ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></label>
@@ -152,18 +154,28 @@ export function createSkillPopup(host) {
       el.querySelector('[data-s=effect]').textContent = effectById(id).label;
       field('color').value = effectColor(effectById(id), color);
       field('color').disabled = !canRecolour(id);
-      el.querySelector('[data-s=own-colour]').disabled = !color || !canRecolour(id);
+      const own = el.querySelector('[data-s=own-colour]');
+      own.disabled = !color || !canRecolour(id);
+      own.textContent = canRecolour(id) ? "Use the effect's own" : 'Fixed colours';
     };
     const recolour = () => { look(); tiles.forEach(tile => { tile.querySelector('img').src = effectIcon(idOf(tile), color); }); };
     look();
     tiles.forEach(tile => playOnHover(tile, tile.querySelector('img'), () => idOf(tile), () => color));
-    form.querySelector('.skill-effects').addEventListener('change', () => { look(); listen(); });
+    const lists = [...form.querySelectorAll('.skill-effects')];
+    lists.forEach(list => list.addEventListener('change', () => { look(); listen(); }));
     field('color').addEventListener('input', () => { color = field('color').value; look(); });
     field('color').addEventListener('change', recolour);
     form.querySelector('[data-s=own-colour]').addEventListener('click', () => { color = null; recolour(); });
-    // Open at the chosen one, without moving anything else.
-    const list = form.querySelector('.skill-effects'), at = list.querySelector('input:checked')?.parentElement;
-    if (at) list.scrollTop = at.offsetTop - list.offsetTop - list.clientHeight / 2 + at.offsetHeight / 2;
+    // One group at a time, opening at the chosen effect.
+    const tabs = [...form.querySelectorAll('[data-tab]')];
+    const showGroup = id => {
+      lists.forEach(list => { list.hidden = list.dataset.group !== id; });
+      tabs.forEach(tab => tab.setAttribute('aria-pressed', String(tab.dataset.tab === id)));
+    };
+    tabs.forEach(tab => tab.addEventListener('click', () => showGroup(tab.dataset.tab)));
+    const at = form.querySelector('.skill-effects input:checked').parentElement, list = at.parentElement;
+    showGroup(list.dataset.group);
+    list.scrollTop = at.offsetTop - list.offsetTop - list.clientHeight / 2 + at.offsetHeight / 2;
     form.querySelector('[data-s=cancel]').addEventListener('click', () => close());
     form.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
     form.addEventListener('submit', async e => {

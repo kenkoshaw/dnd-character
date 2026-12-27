@@ -155,10 +155,14 @@ with no name are skipped. A sheet without `actions` lists attacks only.
 
 - `definition.requiresAttackRoll` (Fire Bolt, Guiding Bolt, Shocking Grasp).
   These are the only spells the sheet's attack list shows; or
-- `definition.requiresSavingThrow` **and** `definition.modifiers` has an entry
-  with `type` "damage" (Sacred Flame, Toll the Dead). The sheet leaves these
-  out, but they are attacks in play. Mark them "save" on the board. Save
-  spells without damage (Grease, Charm Person) are left out.
+- `definition.requiresSavingThrow` (Sacred Flame, Hold Person). The sheet leaves
+  these out, but they are aimed at someone in play. Mark them "save" on the
+  board; or
+- it helps ⚠️: no attack roll, saving throw or damage, and either a modifier with
+  `type` "bonus" and `subType` "hit-points" or "temporary-hit-points", or
+  "Healing" or "Buff" in `definition.tags[]` (Cure Wounds, Bless). Stored as
+  `help: true`; from "Self" without a distance, its range is 5 ft; or
+- `definition.tags[]` has "Debuff" ⚠️ (Hex).
 
 ```
 definition.range.origin "Ranged" → rangeValue ft
@@ -208,7 +212,8 @@ no extra dice such as Sneak Attack.
   1d6). Not in armour or with a shield ⚠️. Anyone else's Unarmed Strike has no
   dice.
 - Other action ⚠️: `dice`.
-- Spell ✅: `definition.modifiers[]` with `type` "damage" → `die`. A cantrip
+- Spell ✅: `definition.modifiers[]` with `type` "damage" → `die` (for one that
+  helps, the healing modifiers above ⚠️). A cantrip
   uses the last `atHigherLevels.higherLevelDefinitions[]` entry whose `level`
   is at most the character's. Other spells show their own level's dice, not a
   higher slot's. Equal dice are listed once, because they are usually a choice

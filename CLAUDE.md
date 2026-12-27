@@ -64,7 +64,7 @@ python3 -m http.server 8080                            # serve the site; there i
 | DM and player tools | `js/tools/` |
 | Panels and dialogs | `js/ui/` (`rail.js` buttons, `tokenBoard.js` token board, `skillPopup.js` skill window) |
 | Movement and undo | `js/moves.js`, `js/ui/moveHere.js`, `js/walls.js`, `js/geometry.js` |
-| Attack effects: the list and defaults, the painters, playing them | `js/fx/catalogue.js`, `js/fx/paintWeapons.js`, `js/fx/paintMagic.js` (brushes in `kit.js`), `js/fx/stage.js`, `js/fx/effects.js` |
+| Attack effects: the list and defaults, the painters, playing them | `js/fx/catalogue.js`, `js/fx/paintWeapons.js`, `js/fx/paintMagic.js` (brushes in `kit.js`), `js/fx/paintSupport.js` (buffs and debuffs), `js/fx/stage.js`, `js/fx/effects.js` |
 | Attacks, effects, sounds | `js/attack.js`, `js/area.js`, `js/tools/attackTool.js`, `js/knockback.js`, `js/pushOps.js`, `js/fx/` |
 | D&D Beyond | `js/ddb.js` (maths), `js/ddbSync.js` (network), `workers/ddb-proxy/` |
 

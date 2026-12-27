@@ -4,7 +4,7 @@ import { ctx, toast, fallbackRoom } from '../campaign.js';
 import { cellKey } from '../geometry.js';
 import { roomOf } from '../rooms.js';
 import {
-  aimProblem, computeAim, visibleMonsterTargets, characterTargets, inTheWay, computeAreaAim, chosenEffect, fxEvent, FX_LIFETIME_MS,
+  aimProblem, computeAim, visibleMonsterTargets, characterTargets, inTheWay, computeAreaAim, computeHelpAim, helps, chosenEffect, fxEvent, FX_LIFETIME_MS,
 } from '../attack.js';
 import { areaText, fromSelf } from '../area.js';
 
@@ -22,7 +22,8 @@ function outline({ circle: c, points }) {
 // puts a line from the attacker to the pointer: solid to normal range,
 // dashed to long range, stopped by walls, fog (players) and the first
 // target; an area attack (area.js) shows its area instead of stopping at
-// tokens. Every token it would hit lights up. Click fires, Esc or right-click
+// tokens, and one that helps (attack.js) goes to the friend under the pointer,
+// or yourself. Every token it would hit lights up. Click fires, Esc or right-click
 // cancels. Nothing runs while not aiming.
 // start's onEnd runs once when the aim is over, fired or not; start returns a
 // function that cancels this aim, or null when it can't be aimed now.
@@ -99,14 +100,20 @@ export function createAttackTool(rail) {
       isOpen: player ? (col, row) => ctx.revealed.has(cellKey(col, row)) : undefined, // the DM's monsters ignore fog
     };
     const { effect, color } = look();
-    const { area } = aim.attack;
+    const { area } = aim.attack, help = helps(aim.attack, effect);
+    const self = { ...aim.attacker, x: me.pos.x, y: me.pos.y, r: (0.45 + me.extra) * ctx.grid.cellPx };
     // A player can't push another player's character (pushOps.js).
-    const pushes = t => Boolean(aim.attack.push) && !(player && t.kind === 'char');
+    const pushes = t => Boolean(aim.attack.push) && !help && !(player && t.kind === 'char');
     if (area) {
-      // Where you aim it, it can catch yourself.
-      const self = fromSelf(area) ? [] : [{ ...aim.attacker, x: me.pos.x, y: me.pos.y, r: (0.45 + me.extra) * ctx.grid.cellPx }];
-      const result = computeAreaAim({ ...aimed, targets: [...monsters, ...chars, ...self] });
-      return { me, result, lit: result.caught, push: result.caught.some(pushes) ? aim.attack.push : 0, pushes, effect, color, lands: true };
+      // One that helps reaches your own side only. Where you aim it, it can catch yourself.
+      const reached = help ? (player ? chars : monsters) : [...monsters, ...chars];
+      const result = computeAreaAim({ ...aimed, targets: help || !fromSelf(area) ? [...reached, self] : reached });
+      return { me, result, lit: result.caught, push: result.caught.some(pushes) ? aim.attack.push : 0, pushes, effect, color, help, lands: true };
+    }
+    if (help) {
+      const all = [...monsters, ...chars], result = computeHelpAim({ ...aimed, self, targets: all });
+      const hit = [...all, self].find(t => t.kind === result.target?.kind && t.id === result.target?.id);
+      return { me, result, hit, lit: hit ? [hit] : [], push: 0, pushes, effect, color, help, lands: false };
     }
     const targets = player ? inTheWay(monsters, chars, p) : inTheWay(chars, monsters, p);
     const result = computeAim({ ...aimed, targets });
@@ -170,7 +177,7 @@ export function createAttackTool(rail) {
 
   // Touch/pen aiming for the pointer that pressed. The viewport captures it, so
   // moves (already drawn by onMove) and the release keep arriving off the map.
-  // Lifting on the attacker's own token, or the system cancelling, cancels.
+  // Lifting on the attacker's own token (unless it helps), or the system cancelling, cancels.
   function aimWithFinger(e) {
     if (aim.finger != null) return; // a second finger does nothing
     aim.finger = e.pointerId;
@@ -184,7 +191,7 @@ export function createAttackTool(rail) {
       const w = ctx.world.toWorld(ev);
       const c = compute(w);
       const onSelf = c && Math.hypot(w.x - c.me.pos.x, w.y - c.me.pos.y) < (0.45 + c.me.extra) * ctx.grid.cellPx;
-      if (onSelf) end(); else fire(ev);
+      if (onSelf && !c.help) end(); else fire(ev);
     });
     const cancel = ev => { if (mine(ev)) end(); };
     on('pointercancel', cancel);
@@ -206,7 +213,7 @@ export function createAttackTool(rail) {
     if (!c) { end(); return; }
     const ev = fxEvent({
       sid: sessionId, mapId, from: c.me.pos, to: c.result.landing, effect: c.effect, color: c.color, sound: attack.sound,
-      target: c.result.target, lands: c.lands, caught: attack.area ? c.lit.map(t => (c.pushes(t) ? t : { kind: t.kind, id: t.id })) : [], attackName: attack.name, uid: ctx.uid, at: store.serverNow(),
+      target: c.result.target, lands: c.lands, help: c.help, caught: attack.area ? c.lit.map(t => (c.pushes(t) ? t : { kind: t.kind, id: t.id })) : [], attackName: attack.name, uid: ctx.uid, at: store.serverNow(),
       push: c.push, targetAt: c.hit,
     });
     end();

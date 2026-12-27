@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   reachPx, maxRangeFt, distFt, visibleMonsterTargets, characterTargets, aimProblem, computeAim,
-  chosenEffect, chosenColor, inTheWay, eventHits, fxEvent, playableEvent, cleanMonsterAttack, monsterAttackList, newAttackKey, skillEdit,
+  chosenEffect, chosenColor, inTheWay, computeHelpAim, helps, eventHits, fxEvent, playableEvent, cleanMonsterAttack, monsterAttackList, newAttackKey, skillEdit,
   FX_MAX_AGE_MS,
 } from '../js/attack.js';
 
@@ -366,4 +366,16 @@ test('a colour is kept on an NPC attack only when it can be used', () => {
   assert.equal('color' in cleanMonsterAttack({ ...a, effect: 'firebolt', color: '#112233' }), false);
   assert.equal(monsterAttackList({ attacks: { k: { ...a, color: '#112233' } } })[0].color, '#112233');
   assert.equal(chosenColor(undefined, 'fire-1'), null);
+});
+
+test('computeHelpAim: past everyone to the token under the pointer, or yourself', () => {
+  const self = token('char', 'me', 0, 0), foe = token('monster', 'foe', 2, 0), ally = token('char', 'ally', 4, 0);
+  const aim = (pointer, more) => computeHelpAim({ from: centre(0, 0), pointer, attack: { range: 60 }, grid, self, targets: [foe, ally], ...more });
+  assert.deepEqual(aim(centre(4, 0)).target, { kind: 'char', id: 'ally' });
+  assert.equal(aim(centre(5, 0)).target, null);
+  assert.equal(aim(centre(4, 0), { walls: new Set(['v_3_0']) }).stoppedBy, 'wall');
+  const me = aim({ x: centre(0, 0).x + 5, y: centre(0, 0).y });
+  assert.deepEqual([me.target, me.ft, me.landing], [{ kind: 'char', id: 'me' }, 0, centre(0, 0)]);
+  assert.ok(helps({ help: true }, 'fire-1') && helps({}, 'holy-1') && !helps({}, 'curse-1') && !helps(undefined, 'fire-1'));
+  assert.equal(fxEvent({ sid: 's', mapId: 'm', from: self, to: self, effect: 'healing-1', target: me.target, attackName: 'Heal', at: 1, help: true }).help, true);
 });

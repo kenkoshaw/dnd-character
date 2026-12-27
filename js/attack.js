@@ -6,7 +6,7 @@ import { cellOf, cellKey } from './geometry.js';
 import { castRay } from './walls.js';
 import { placeArea, caughtInArea, cleanArea, direction, fromSelf, sameArea } from './area.js';
 import { roomOf } from './rooms.js';
-import { isEffectId, defaultEffect, canRecolour } from './fx/catalogue.js';
+import { isEffectId, defaultEffect, canRecolour, isBuff } from './fx/catalogue.js';
 import { isColor } from './fx/kit.js';
 import { cleanPush } from './knockback.js';
 import { isAttackSound } from './fx/sounds.js';
@@ -71,6 +71,9 @@ export function characterTargets(characters, mapId, fallbackRoom, grid) {
 export function inTheWay(foes, friends, pointer) {
   return [...foes, ...friends.filter(t => Math.hypot(pointer.x - t.x, pointer.y - t.y) <= t.r)];
 }
+
+// Is this meant for your own side? The sheet says so, or the effect is a buff.
+export const helps = (attack, effect) => Boolean(attack?.help) || isBuff(effect);
 
 // ---- may I aim this? ----
 
@@ -152,6 +155,15 @@ export function computeAreaAim({ targets, ...aim }) {
   return { ...result, longRange: false, place, caught: caughtInArea(place, { origin: from, targets, walls, grid }) };
 }
 
+// The same for something that helps: it goes past everyone to the token the
+// pointer is on, which may be `self`, the attacker's own {kind, id, x, y, r}.
+export function computeHelpAim({ self, targets, ...aim }) {
+  const { from, pointer } = aim;
+  if (Math.hypot(pointer.x - self.x, pointer.y - self.y) <= self.r)
+    return { end: from, landing: from, solidEnd: from, stoppedBy: 'target', target: { kind: self.kind, id: self.id }, ft: 0, longRange: false };
+  return computeAim({ ...aim, targets: inTheWay([], targets, pointer) });
+}
+
 // ---- what to play ----
 
 // The effect to fire: the player's saved choice, else the default for the attack.
@@ -171,8 +183,8 @@ const point = p => ({ x: round1(p.x), y: round1(p.y) });
 // left out when it goes with the effect; color likewise. lands: it hits
 // something that is no token (a wall, or the ground for an area). caught:
 // everyone in the attack's area, as [{kind, id}], with x and y, where it stood,
-// for those that are pushed.
-export function fxEvent({ sid, mapId, from, to, effect, sound = null, color = null, target, lands = false, caught = [], attackName, uid, at, push = 0, targetAt = null }) {
+// for those that are pushed. help: nobody is hurt, so nobody shakes.
+export function fxEvent({ sid, mapId, from, to, effect, sound = null, color = null, target, lands = false, caught = [], attackName, uid, at, push = 0, targetAt = null, help = false }) {
   const ev = {
     sid, mapId, from: point(from), to: point(to), effect,
     targetKind: target ? target.kind : null, targetId: target ? target.id : null,
@@ -181,6 +193,7 @@ export function fxEvent({ sid, mapId, from, to, effect, sound = null, color = nu
   if (uid) ev.by = uid;
   if (isAttackSound(sound)) ev.sound = sound;
   if (chosenColor(color, effect)) ev.color = color;
+  if (help) ev.help = true;
   if (lands) ev.lands = true;
   if (caught.length) ev.caught = caught.map(({ kind, id, x, y }) => ({ kind, id, ...(push && x !== undefined ? { x, y } : {}) }));
   if (target && push && targetAt) Object.assign(ev, { push: cleanPush(push), targetAt: { x: targetAt.x, y: targetAt.y } });

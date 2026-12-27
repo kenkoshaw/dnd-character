@@ -18,9 +18,10 @@ export function createFxLayer(worldEl) {
     if (!ctx.grid || !playableEvent(ev, { now: store.serverNow(), viewMapId: ctx.viewMapId })) return;
     const mapId = ev.mapId;
     const hits = eventHits(ev);
+    const hurt = ev.help ? [] : hits;
     const react = () => {
       if (ctx.viewMapId !== mapId) return; // looking at another room by now
-      hits.forEach(({ kind, id }, i) => {
+      hurt.forEach(({ kind, id }, i) => {
         const attr = kind === 'monster' ? 'data-monster-id' : 'data-char-id';
         hitReaction(ctx.world.el.querySelector(`[${attr}="${CSS.escape(id)}"]`), `${kind}:${id}`, i > 0); // null when not drawn (fogged)
       });
@@ -29,7 +30,7 @@ export function createFxLayer(worldEl) {
     // see no projectile, only the hit land after a short delay.
     const c = cellOf(ev.from.x, ev.from.y, ctx.grid);
     if (ctx.role?.kind !== 'dm' && !ctx.revealed.has(cellKey(c.col, c.row))) {
-      if (hits.length) setTimeout(react, HIDDEN_SHOT_DELAY_MS);
+      if (hurt.length) setTimeout(react, HIDDEN_SHOT_DELAY_MS);
       return;
     }
     playEffect(el, ev.effect, ev.from, ev.to, { cellPx: ctx.grid.cellPx, hit: hits.length > 0 || ev.lands === true, color: ev.color, sound: ev.sound }).then(react);

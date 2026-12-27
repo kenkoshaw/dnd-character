@@ -2,6 +2,7 @@
 // it looks like before choosing it. Only on this screen, and without sound.
 import { effectById } from './catalogue.js';
 import { playEffect } from './effects.js';
+import { supportShot } from './stage.js';
 
 const HOLD_MS = 1000; // how long the pointer rests on it before it plays
 const PAUSE_MS = 400; // between two runs
@@ -36,6 +37,11 @@ async function repeat(stage, effectOf, colorOf) {
   while (stage.isConnected) {
     const effect = effectById(effectOf());
     const melee = effect.kind === 'melee';
+    if (effect.kind === 'support') {
+      const { u, from, to } = supportShot(effect, w);
+      await new Promise(onEnd => playEffect(stage, effect.id, from, to, { cellPx: u, color: colorOf(), silent: true, onEnd }));
+      continue;
+    }
     await new Promise(onEnd => playEffect(stage, effect.id, { x: w * 0.1, y: h * (melee ? 0.5 : 0.85) },
       melee ? { x: w / 2, y: h / 2 } : { x: w * 0.72, y: h * 0.32 },
       { cellPx: w * (melee ? 0.42 : effect.paint ? 0.36 : 0.5), color: colorOf(), silent: true, speed: SPEED, onEnd }));

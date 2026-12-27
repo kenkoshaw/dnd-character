@@ -4,8 +4,9 @@ import { impactTime } from './catalogue.js';
 import { makeKit } from './kit.js';
 import { WEAPONS } from './paintWeapons.js';
 import { MAGIC } from './paintMagic.js';
+import { SUPPORT } from './paintSupport.js';
 
-const PAINTERS = { ...WEAPONS, ...MAGIC };
+const PAINTERS = { ...WEAPONS, ...MAGIC, ...SUPPORT };
 const MARGIN = 3;          // squares round the shot: nothing is drawn further out
 const MAX_SIDE = 4096;     // canvas pixels
 const MAX_AREA = 6_000_000;
@@ -45,6 +46,13 @@ export function runPainted(layer, def, shot, onEnd) {
   return canvas;
 }
 
+// Where a support effect stands in a small square picture, and how big.
+export function supportShot(def, side) {
+  const y = side * 0.56;
+  return def.flows ? { u: side * 0.26, from: { x: side * 0.2, y }, to: { x: side * 0.8, y } }
+    : { u: side * 0.34, from: { x: side / 2, y }, to: { x: side / 2, y } };
+}
+
 // A still of effect `def` at its best moment, as an <img src>.
 export function paintStill(def, color, side = 128) {
   const canvas = document.createElement('canvas');
@@ -55,6 +63,10 @@ export function paintStill(def, color, side = 128) {
   back.addColorStop(1, '#0d0b14');
   g.fillStyle = back;
   g.fillRect(0, 0, side, side);
+  if (def.kind === 'support') {
+    paintFrame(g, def, { ...supportShot(def, side), impact: def.land, hit: true, color, ms: (def.land + def.tail) * 0.45 });
+    return canvas.toDataURL();
+  }
   const close = def.kind === 'melee';
   const from = close ? { x: -side * 0.1, y: side * 0.65 } : { x: -side * 0.15, y: side * 1.25 };
   const to = close ? { x: side / 2, y: side / 2 } : { x: side * 0.92, y: side * 0.24 };
