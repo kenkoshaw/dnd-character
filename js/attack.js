@@ -4,8 +4,10 @@
 // a target circle is { kind: 'char'|'monster', id, x, y, r }.
 import { cellOf, cellKey } from './geometry.js';
 import { castRay } from './walls.js';
+import { placeArea, caughtInArea, cleanArea, direction, fromSelf, sameArea } from './area.js';
 import { roomOf } from './rooms.js';
-import { isEffectId, defaultEffect } from './fx/effects.js';
+import { isEffectId, defaultEffect, canRecolour, isBuff } from './fx/catalogue.js';
+import { isColor } from './fx/kit.js';
 import { cleanPush } from './knockback.js';
 import { isAttackSound } from './fx/sounds.js';
 
@@ -38,21 +40,21 @@ export function distFt(a, b, cellPx, extraCells = 0) {
 
 // ---- who can be hit ----
 
-// A player's targets: monsters whose centre square they can see (the token
-// layer hides the rest). Radius = half the token's side.
+// Monsters. For a player: those whose centre square they can see (the token
+// layer hides the rest). revealed null (the DM): all. Radius = half the token's side.
 export function visibleMonsterTargets(monsters, library, grid, revealed) {
   const out = [];
   for (const [id, m] of Object.entries(monsters || {})) {
     if (!library?.[m.libRef]) continue; // not drawn without a library entry
     const c = cellOf(m.x, m.y, grid);
-    if (!revealed.has(cellKey(c.col, c.row))) continue;
+    if (revealed && !revealed.has(cellKey(c.col, c.row))) continue;
     out.push({ kind: 'monster', id, x: m.x, y: m.y, r: grid.cellPx * (m.size || 1) / 2 });
   }
   return out;
 }
 
-// A monster's targets: characters that are shown in this room (not hidden).
-// Fog does not matter to the DM.
+// Characters that are shown in this room (not hidden). Fog does not matter:
+// everyone sees every character.
 export function characterTargets(characters, mapId, fallbackRoom, grid) {
   const out = [];
   for (const [id, ch] of Object.entries(characters || {})) {
@@ -62,6 +64,16 @@ export function characterTargets(characters, mapId, fallbackRoom, grid) {
   }
   return out;
 }
+
+// What can stop the shot. Foes always do. Friends (a player's fellow characters,
+// a monster's fellow monsters) only when the pointer is on them, so that you
+// can shoot past the ones in front of you.
+export function inTheWay(foes, friends, pointer) {
+  return [...foes, ...friends.filter(t => Math.hypot(pointer.x - t.x, pointer.y - t.y) <= t.r)];
+}
+
+// Is this meant for your own side? The sheet says so, or the effect is a buff.
+export const helps = (attack, effect) => Boolean(attack?.help) || isBuff(effect);
 
 // ---- may I aim this? ----
 
@@ -82,15 +94,23 @@ export function aimProblem({ role, attacker, attackerMap, viewMapId }) {
 
 // ---- aiming ----
 
+// From p towards q, by at most `step`.
+function toward(p, q, step) {
+  const d = Math.hypot(q.x - p.x, q.y - p.y), t = d > step ? step / d : 1;
+  return { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t };
+}
+
 // Where an aimed attack ends up.
 //   from       attacker centre
 //   pointer    world point the pointer is at
 //   attack     { range, long } feet
 //   extraCells how much bigger than one square the attacker is (see reachPx)
 //   walls, isOpen, targets   as castRay (isOpen omitted → fog ignored)
-// → { end, solidEnd, target: {kind, id} | null, stoppedBy, ft, longRange }
+// → { end, landing, solidEnd, target: {kind, id} | null, stoppedBy, ft, longRange }
 //   end       the line's end: the pointer, held at the furthest reach, then
 //             cut short by a wall, fog or the first target
+//   landing   where the effect lands: on the target's body rather than its
+//             edge, else at end (a hair before a wall)
 //   solidEnd  where the solid part of the line stops (normal range); end is
 //             past it when the line also has a dashed part (long range)
 //   ft        distance shown: to the target's centre, else to the end
@@ -104,16 +124,44 @@ export function computeAim({ from, pointer, attack, extraCells = 0, grid, walls,
   const to = len > furthest ? { x: from.x + dx / len * furthest, y: from.y + dy / len * furthest } : { x: pointer.x, y: pointer.y };
   const ray = castRay(from, to, { walls, grid, isOpen, targets });
   const hit = ray.hitId === null ? null : targets.find(t => t.id === ray.hitId) || null;
+  const landing = hit ? toward(ray.end, hit, grid.cellPx / 2) : ray.stoppedBy === 'wall' ? toward(ray.end, from, grid.cellPx / 25) : ray.end;
   const ft = distFt(from, hit || ray.end, grid.cellPx, extraCells);
   const rayLen = Math.hypot(ray.end.x - from.x, ray.end.y - from.y);
   const solidEnd = rayLen > normal && len > 0
     ? { x: from.x + dx / len * normal, y: from.y + dy / len * normal }
     : ray.end;
   return {
-    end: ray.end, solidEnd, stoppedBy: ray.stoppedBy,
+    end: ray.end, landing, solidEnd, stoppedBy: ray.stoppedBy,
     target: hit ? { kind: hit.kind, id: hit.id } : null,
     ft, longRange: maxRangeFt(attack) > range && ft > range,
   };
+}
+
+// The same for an attack that covers an area. Tokens don't stop it: it goes to
+// the point aimed at, or starts at the attacker, and walls and fog still stop
+// it. targets: everyone it could catch, the attacker too if it is not safe.
+// → computeAim's result (no target), with `place` (area.js) and `caught`
+export function computeAreaAim({ targets, ...aim }) {
+  const { from, pointer, attack, extraCells = 0, grid, walls } = aim, { area } = attack;
+  if (!fromSelf(area)) {
+    const result = computeAim(aim);
+    const place = placeArea(area, { from, at: result.landing, towards: pointer, extraCells, grid });
+    return { ...result, place, caught: caughtInArea(place, { origin: result.landing, targets, walls, grid }) };
+  }
+  // Only the effect travels: to the far end, or just beside the attacker.
+  const d = direction(from, pointer), len = grid.cellPx * (0.5 + extraCells + (area.shape === 'around' ? 0 : area.size / 5));
+  const result = computeAim({ ...aim, pointer: { x: from.x + d.x * len, y: from.y + d.y * len }, attack: { range: 2 * area.size + 10 } });
+  const place = placeArea(area, { from, towards: pointer, extraCells, grid });
+  return { ...result, longRange: false, place, caught: caughtInArea(place, { origin: from, targets, walls, grid }) };
+}
+
+// The same for something that helps: it goes past everyone to the token the
+// pointer is on, which may be `self`, the attacker's own {kind, id, x, y, r}.
+export function computeHelpAim({ self, targets, ...aim }) {
+  const { from, pointer } = aim;
+  if (Math.hypot(pointer.x - self.x, pointer.y - self.y) <= self.r)
+    return { end: from, landing: from, solidEnd: from, stoppedBy: 'target', target: { kind: self.kind, id: self.id }, ft: 0, longRange: false };
+  return computeAim({ ...aim, targets: inTheWay([], targets, pointer) });
 }
 
 // ---- what to play ----
@@ -121,14 +169,22 @@ export function computeAim({ from, pointer, attack, extraCells = 0, grid, walls,
 // The effect to fire: the player's saved choice, else the default for the attack.
 export const chosenEffect = (saved, attack) => (isEffectId(saved) ? saved : defaultEffect(attack));
 
+// The colour chosen for it, or null for the effect's own.
+export const chosenColor = (color, effect) => (canRecolour(effect) && isColor(color) ? color : null);
+
+const isNum = v => typeof v === 'number' && Number.isFinite(v);
+const isPoint = p => isNum(p?.x) && isNum(p?.y);
 const round1 = v => Math.round(v * 10) / 10;
 const point = p => ({ x: round1(p.x), y: round1(p.y) });
 
 // The one record written for a shot. `by` only when signed in (rules need it
 // once accounts exist). target: {kind, id} | null. push: feet the target is
 // pushed, with targetAt, where it stood (pushOps.js). sound: the skill's own,
-// left out when it goes with the effect.
-export function fxEvent({ sid, mapId, from, to, effect, sound = null, target, attackName, uid, at, push = 0, targetAt = null }) {
+// left out when it goes with the effect; color likewise. lands: it hits
+// something that is no token (a wall, or the ground for an area). caught:
+// everyone in the attack's area, as [{kind, id}], with x and y, where it stood,
+// for those that are pushed. help: nobody is hurt, so nobody shakes.
+export function fxEvent({ sid, mapId, from, to, effect, sound = null, color = null, target, lands = false, caught = [], attackName, uid, at, push = 0, targetAt = null, help = false }) {
   const ev = {
     sid, mapId, from: point(from), to: point(to), effect,
     targetKind: target ? target.kind : null, targetId: target ? target.id : null,
@@ -136,12 +192,29 @@ export function fxEvent({ sid, mapId, from, to, effect, sound = null, target, at
   };
   if (uid) ev.by = uid;
   if (isAttackSound(sound)) ev.sound = sound;
+  if (chosenColor(color, effect)) ev.color = color;
+  if (help) ev.help = true;
+  if (lands) ev.lands = true;
+  if (caught.length) ev.caught = caught.map(({ kind, id, x, y }) => ({ kind, id, ...(push && x !== undefined ? { x, y } : {}) }));
   if (target && push && targetAt) Object.assign(ev, { push: cleanPush(push), targetAt: { x: targetAt.x, y: targetAt.y } });
+  else if (push && ev.caught?.some(isPoint)) ev.push = cleanPush(push);
   return ev;
 }
 
-const isNum = v => typeof v === 'number' && Number.isFinite(v);
-const isPoint = p => isNum(p?.x) && isNum(p?.y);
+// Every token an event hits, as [{kind, id}]: its target, then the others.
+export function eventHits(ev) {
+  const all = [{ kind: ev.targetKind, id: ev.targetId }, ...Object.values(ev.caught || {})];
+  return all.filter(t => t?.id != null).map(t => ({ kind: t.kind === 'monster' ? 'monster' : 'char', id: String(t.id) }));
+}
+
+// The tokens an event pushes, as [{kind, id, x, y}] (where they stood),
+// furthest first, so that they don't stand in each other's way.
+export function eventPushes(ev) {
+  if (!(ev?.push > 0)) return [];
+  const all = [{ kind: ev.targetKind, id: ev.targetId, ...ev.targetAt }, ...Object.values(ev.caught || {})];
+  const far = t => Math.hypot(t.x - ev.from.x, t.y - ev.from.y);
+  return all.filter(t => t.id != null && isPoint(t)).sort((a, b) => far(b) - far(a));
+}
 
 // Should this browser play the event? Only for the room it is looking at,
 // and only when it is recent and well formed.
@@ -167,40 +240,45 @@ const cleanDice = dice => String(dice ?? '').trim().slice(0, 40);
 // What to store for a character's skill edited on its card, or null when the
 // range is no good. sheet: the attack without the player's changes. Only what
 // differs from it is kept, so a resync still updates the rest.
-export function skillEdit(sheet, { range, long, dice, sound }) {
+export function skillEdit(sheet, { range, long, dice, sound, area }) {
   const r = cleanRange(range, long), roll = cleanDice(dice);
   if (!r) return null;
   return {
     ...(r.range !== sheet.range || r.long !== (sheet.long || null) ? r : {}),
     ...(roll !== (sheet.dice || '') ? { dice: roll } : {}),
     ...(isAttackSound(sound) ? { sound } : {}),
+    ...(area && !sameArea(area, sheet.area) ? { area: cleanArea(area) || { shape: 'none' } } : {}),
   };
 }
 
 // ---- monster attacks (stored on the library entry as attacks/<key>) ----
 
-// Tidy a form's input into {name, range, long, effect, push?, dice?, sound?},
-// or null when the name or range is missing.
-export function cleanMonsterAttack({ name, range, long, effect, push, dice, sound }) {
-  const n = String(name ?? '').trim().slice(0, 40);
-  const r = cleanRange(range, long);
+// Tidy a form's input into {name, range, long, effect, color?, push?, dice?, sound?, area?},
+// or null when the name or range is missing. An area that starts at the
+// attacker needs no range.
+export function cleanMonsterAttack({ name, range, long, effect, color, push, dice, sound, area }) {
+  const n = String(name ?? '').trim().slice(0, 40), covers = cleanArea(area);
+  const r = cleanRange(range || (fromSelf(covers) ? covers.size : 0), long);
   if (!n || !r) return null;
+  const fx = isEffectId(effect) ? effect : defaultEffect({ name: n, ...r });
   return {
-    name: n, ...r, effect: isEffectId(effect) ? effect : defaultEffect({ name: n, ...r }),
+    name: n, ...r, effect: fx,
+    ...(chosenColor(color, fx) ? { color } : {}),
     ...(cleanPush(push) ? { push: cleanPush(push) } : {}),
     ...(cleanDice(dice) ? { dice: cleanDice(dice) } : {}),
     ...(isAttackSound(sound) ? { sound } : {}),
+    ...(covers ? { area: covers } : {}),
   };
 }
 
-// A library entry's attacks as [{key, name, range, long, effect, push?, dice?, sound?}], oldest
+// A library entry's attacks as [{key, name, range, long, effect, color?, push?, dice?, sound?, area?}], oldest
 // first (keys sort by creation time).
 export function monsterAttackList(lib) {
   return Object.entries(lib?.attacks || {})
     .filter(([, a]) => a && a.name && Number(a.range) >= 5)
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([key, a]) => ({ key, name: String(a.name), range: Number(a.range), long: Number(a.long) > Number(a.range) ? Number(a.long) : null, effect: a.effect,
-      ...(cleanPush(a.push) ? { push: cleanPush(a.push) } : {}), ...(a.dice ? { dice: String(a.dice) } : {}), ...(a.sound ? { sound: a.sound } : {}) }));
+    .map(([key, a]) => ({ key, name: String(a.name), range: Number(a.range), long: Number(a.long) > Number(a.range) ? Number(a.long) : null, effect: a.effect, ...(a.color ? { color: a.color } : {}),
+      ...(cleanPush(a.push) ? { push: cleanPush(a.push) } : {}), ...(a.dice ? { dice: String(a.dice) } : {}), ...(a.sound ? { sound: a.sound } : {}), ...(cleanArea(a.area) ? { area: cleanArea(a.area) } : {}) }));
 }
 
 // Time-ordered, Firebase-safe key for a new attack.

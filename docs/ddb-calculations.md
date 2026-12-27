@@ -155,16 +155,37 @@ with no name are skipped. A sheet without `actions` lists attacks only.
 
 - `definition.requiresAttackRoll` (Fire Bolt, Guiding Bolt, Shocking Grasp).
   These are the only spells the sheet's attack list shows; or
-- `definition.requiresSavingThrow` **and** `definition.modifiers` has an entry
-  with `type` "damage" (Sacred Flame, Toll the Dead). The sheet leaves these
-  out, but they are attacks in play. Mark them "save" on the board. Save
-  spells without damage (Grease, Charm Person) are left out.
+- `definition.requiresSavingThrow` (Sacred Flame, Hold Person). The sheet leaves
+  these out, but they are aimed at someone in play. Mark them "save" on the
+  board; or
+- it helps ⚠️: no attack roll, saving throw or damage, and either a modifier with
+  `type` "bonus" and `subType` "hit-points" or "temporary-hit-points", or
+  "Healing" or "Buff" in `definition.tags[]` (Cure Wounds, Bless). Stored as
+  `help: true`; from "Self" without a distance, its range is 5 ft; or
+- `definition.tags[]` has "Debuff" ⚠️ (Hex).
 
 ```
 definition.range.origin "Ranged" → rangeValue ft
                         "Touch"  → 5 ft
-                        "Self"   → rangeValue if set (cone/line from self), else skip
+                        "Self"   → rangeValue if set, else the area's size, else skip
 ```
+
+**Areas** ⚠️ (feet; `js/area.js`; field names from ddb-importer's `DDBSpell.ts`,
+`DDBFeatureActivity.ts` and `actions.ts`): stored as `area: {shape, size}` on an
+attack, left out when it has one target.
+
+- Spell: `definition.range.aoeType` (text) and `aoeValue`. Sphere and Cylinder:
+  a circle where you aim, or all round the attacker when `origin` is "Self".
+  Emanation: always all round. Cube and Square: where you aim, or in front of
+  the attacker for "Self". Cone and Line: from the attacker. A line is 5 ft wide
+  unless the description says "N feet wide".
+- Action: `range.aoeType` is a number (1 cone, 2 cube, 3 cylinder, 4 line,
+  5 sphere, 9 and 13 square, 14 emanation) and `range.aoeSize` the size; for a
+  line `range.range` is its length and `aoeSize` its width. No `range.range`
+  means from the attacker. An action with an area and damage dice (Breath
+  Weapon) is an attack even without `attackTypeRange`.
+- On the board an area is its true shape, also diagonally. A token is in it when
+  the centre of one of its squares is.
 
 **Pushes** ⚠️ (feet, whole squares, at most 60; `js/knockback.js`): stored as
 `push` on an attack, left out when there is none.
@@ -191,7 +212,8 @@ no extra dice such as Sneak Attack.
   1d6). Not in armour or with a shield ⚠️. Anyone else's Unarmed Strike has no
   dice.
 - Other action ⚠️: `dice`.
-- Spell ✅: `definition.modifiers[]` with `type` "damage" → `die`. A cantrip
+- Spell ✅: `definition.modifiers[]` with `type` "damage" → `die` (for one that
+  helps, the healing modifiers above ⚠️). A cantrip
   uses the last `atHigherLevels.higherLevelDefinitions[]` entry whose `level`
   is at most the character's. Other spells show their own level's dice, not a
   higher slot's. Equal dice are listed once, because they are usually a choice

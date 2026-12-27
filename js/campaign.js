@@ -33,6 +33,7 @@ import { bindUndoKey, resetMoves } from './moves.js';
 import { bindHotkeys, shortcutsHtml } from './ui/hotkeys.js';
 import { toggleBoard } from './ui/tokenBoard.js';
 import { applyPush } from './pushOps.js';
+import { eventPushes } from './attack.js';
 import { createMemberWatcher } from './accounts.js';
 import { claimCampaign } from './accountOps.js';
 import { setLegacyCheck } from './paths.js';
@@ -106,7 +107,7 @@ export function enterCampaign(root, cid, meta) {
   ctx.unsubs.push(store.subAdded(`campaigns/${cid}/fx`, (id, ev) => {
     if (ev?.kind === 'ping') { ctx.layers.pings.show(ev); return; }
     if (ev?.kind === 'death') { ctx.layers.fx.die(ev); return; }
-    if (ev?.push && ev.mapId === ctx.viewMapId) ctx.layers.tokens.expectSlide(ev.targetKind, ev.targetId);
+    if (ev?.mapId === ctx.viewMapId) eventPushes(ev).forEach(t => ctx.layers.tokens.expectSlide(t.kind, t.id));
     ctx.layers.fx.play(ev);
     applyPush(ev); // the owner's browser moves the target
   }));

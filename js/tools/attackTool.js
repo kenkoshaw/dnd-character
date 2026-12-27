@@ -4,17 +4,27 @@ import { ctx, toast, fallbackRoom } from '../campaign.js';
 import { cellKey } from '../geometry.js';
 import { roomOf } from '../rooms.js';
 import {
-  aimProblem, computeAim, visibleMonsterTargets, characterTargets, chosenEffect, fxEvent, FX_LIFETIME_MS,
+  aimProblem, computeAim, visibleMonsterTargets, characterTargets, inTheWay, computeAreaAim, computeHelpAim, helps, chosenEffect, fxEvent, FX_LIFETIME_MS,
 } from '../attack.js';
+import { areaText, fromSelf } from '../area.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const COLOR = '#ff6a4a';
 const RING = '#ffd23f';
 
+// A placed area (area.js) as an SVG path.
+function outline({ circle: c, points }) {
+  if (points) return `M${points.map(p => `${p.x},${p.y}`).join('L')}Z`;
+  return `M${c.x - c.r},${c.y}a${c.r},${c.r} 0 1 0 ${2 * c.r},0a${c.r},${c.r} 0 1 0 ${-2 * c.r},0Z`;
+}
+
 // Aim mode. start(attacker, attack) (attacker {kind:'char'|'monster', id})
 // puts a line from the attacker to the pointer: solid to normal range,
 // dashed to long range, stopped by walls, fog (players) and the first
-// target. Click fires, Esc or right-click cancels. Nothing runs while not aiming.
+// target; an area attack (area.js) shows its area instead of stopping at
+// tokens, and one that helps (attack.js) goes to the friend under the pointer,
+// or yourself. Every token it would hit lights up. Click fires, Esc or right-click
+// cancels. Nothing runs while not aiming.
 // start's onEnd runs once when the aim is over, fired or not; start returns a
 // function that cancels this aim, or null when it can't be aimed now.
 export function createAttackTool(rail) {
@@ -69,7 +79,8 @@ export function createAttackTool(rail) {
       root,
       solid: el('line', { stroke: COLOR, 'stroke-linecap': 'round' }),
       dashed: el('line', { stroke: COLOR, 'stroke-linecap': 'round' }),
-      ring: el('circle', { fill: 'none', stroke: RING }),
+      area: el('path', { fill: COLOR, 'fill-opacity': 0.16, stroke: COLOR, 'stroke-opacity': 0.7 }),
+      hits: root.appendChild(document.createElementNS(NS, 'g')),
       label: el('text', { fill: '#fff', 'paint-order': 'stroke', stroke: '#000' }),
     };
   }
@@ -80,15 +91,42 @@ export function createAttackTool(rail) {
     const me = whereIs(aim.attacker);
     if (rail !== ctx.rail || !ctx.role || !me || me.mapId !== aim.mapId || ctx.viewMapId !== aim.mapId || !ctx.grid) return null;
     const player = aim.attacker.kind === 'char';
-    const targets = player
-      ? visibleMonsterTargets(ctx.monsterData, ctx.monsterLib, ctx.grid, ctx.revealed)
-      : characterTargets(ctx.characters, ctx.viewMapId, fallbackRoom(), ctx.grid);
-    const result = computeAim({
+    // Nobody hits a token they can't see: a ring would give it away.
+    const others = list => list.filter(t => !(t.kind === aim.attacker.kind && t.id === aim.attacker.id));
+    const monsters = others(visibleMonsterTargets(ctx.monsterData, ctx.monsterLib, ctx.grid, player ? ctx.revealed : null));
+    const chars = others(characterTargets(ctx.characters, ctx.viewMapId, fallbackRoom(), ctx.grid));
+    const aimed = {
       from: me.pos, pointer: p, attack: aim.attack, extraCells: me.extra, grid: ctx.grid, walls: ctx.walls,
       isOpen: player ? (col, row) => ctx.revealed.has(cellKey(col, row)) : undefined, // the DM's monsters ignore fog
-      targets,
-    });
-    return { me, result, hit: targets.find(t => t.kind === result.target?.kind && t.id === result.target?.id) };
+    };
+    const { effect, color } = look();
+    const { area } = aim.attack, help = helps(aim.attack, effect);
+    const self = { ...aim.attacker, x: me.pos.x, y: me.pos.y, r: (0.45 + me.extra) * ctx.grid.cellPx };
+    // A player can't push another player's character (pushOps.js).
+    const pushes = t => Boolean(aim.attack.push) && !help && !(player && t.kind === 'char');
+    if (area) {
+      // One that helps reaches your own side only. Where you aim it, it can catch yourself.
+      const reached = help ? (player ? chars : monsters) : [...monsters, ...chars];
+      const result = computeAreaAim({ ...aimed, targets: help || !fromSelf(area) ? [...reached, self] : reached });
+      return { me, result, lit: result.caught, push: result.caught.some(pushes) ? aim.attack.push : 0, pushes, effect, color, help, lands: true };
+    }
+    if (help) {
+      const all = [...monsters, ...chars], result = computeHelpAim({ ...aimed, self, targets: all });
+      const hit = [...all, self].find(t => t.kind === result.target?.kind && t.id === result.target?.id);
+      return { me, result, hit, lit: hit ? [hit] : [], push: 0, pushes, effect, color, help, lands: false };
+    }
+    const targets = player ? inTheWay(monsters, chars, p) : inTheWay(chars, monsters, p);
+    const result = computeAim({ ...aimed, targets });
+    const hit = targets.find(t => t.kind === result.target?.kind && t.id === result.target?.id);
+    return { me, result, hit, lit: hit ? [hit] : [], push: hit && pushes(hit) ? aim.attack.push : 0, pushes, effect, color, lands: !hit && result.stoppedBy === 'wall' };
+  }
+
+  // The effect and colour it will play with, as they are now.
+  function look() {
+    const { attacker, attack } = aim;
+    if (attacker.kind !== 'char') return { effect: chosenEffect(attack.effect, attack), color: attack.color };
+    const ch = ctx.characters[attacker.id];
+    return { effect: chosenEffect(ch?.attackFx?.[attack.key], attack), color: ch?.attackColor?.[attack.key] };
   }
 
   // Pointer moves are collected and drawn at most once per frame.
@@ -102,18 +140,27 @@ export function createAttackTool(rail) {
     aim.frame = 0;
     const c = compute(ctx.world.toWorld(aim.last));
     if (!c) { end(); return; }
-    const { solid, dashed, ring, label } = aim.svg;
-    const { me, result: r, hit } = c;
+    const { solid, dashed, area, hits, label } = aim.svg;
+    const { me, result: r } = c;
     const z = ctx.world.view.zoom;
     const set = (e, attrs) => { for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); e.style.display = ''; };
-    set(solid, { x1: me.pos.x, y1: me.pos.y, x2: r.solidEnd.x, y2: r.solidEnd.y, 'stroke-width': 4 / z });
-    if (r.solidEnd.x !== r.end.x || r.solidEnd.y !== r.end.y)
+    const { attack } = aim, self = fromSelf(attack.area);
+    if (self) solid.style.display = 'none';
+    else set(solid, { x1: me.pos.x, y1: me.pos.y, x2: r.solidEnd.x, y2: r.solidEnd.y, 'stroke-width': 4 / z });
+    if (!self && (r.solidEnd.x !== r.end.x || r.solidEnd.y !== r.end.y))
       set(dashed, { x1: r.solidEnd.x, y1: r.solidEnd.y, x2: r.end.x, y2: r.end.y, 'stroke-width': 4 / z, 'stroke-dasharray': `${10 / z} ${7 / z}` });
     else dashed.style.display = 'none';
-    if (hit) set(ring, { cx: hit.x, cy: hit.y, r: hit.r + 5 / z, 'stroke-width': 3 / z });
-    else ring.style.display = 'none';
+    if (r.place) set(area, { d: outline(r.place), 'stroke-width': 2 / z });
+    else area.style.display = 'none';
+    const { lit } = c;
+    while (hits.childElementCount > lit.length) hits.lastChild.remove();
+    while (hits.childElementCount < lit.length) hits.appendChild(document.createElementNS(NS, 'circle'));
+    lit.forEach((t, i) => set(hits.children[i], { cx: t.x, cy: t.y, r: t.r + 5 / z, 'stroke-width': 4 / z, stroke: RING, fill: RING, 'fill-opacity': 0.28 }));
     set(label, { x: r.end.x + 14 / z, y: r.end.y - 14 / z, 'font-size': 18 / z, 'stroke-width': 3 / z });
-    label.textContent = `${aim.attack.name} · ${r.ft} ft${r.longRange ? ' · disadv.' : ''}${hit && aim.attack.push ? ` · push ${aim.attack.push} ft` : ''}`;
+    label.textContent = [
+      attack.name, self ? '' : `${r.ft} ft`, areaText(attack.area), r.longRange ? 'disadv.' : '',
+      attack.area ? `hits ${lit.length}` : '', c.push ? `push ${c.push} ft` : '',
+    ].filter(Boolean).join(' · ');
   }
 
   // Mouse: a press fires (left button) or is swallowed: no pan, no token drag.
@@ -130,7 +177,7 @@ export function createAttackTool(rail) {
 
   // Touch/pen aiming for the pointer that pressed. The viewport captures it, so
   // moves (already drawn by onMove) and the release keep arriving off the map.
-  // Lifting on the attacker's own token, or the system cancelling, cancels.
+  // Lifting on the attacker's own token (unless it helps), or the system cancelling, cancels.
   function aimWithFinger(e) {
     if (aim.finger != null) return; // a second finger does nothing
     aim.finger = e.pointerId;
@@ -144,7 +191,7 @@ export function createAttackTool(rail) {
       const w = ctx.world.toWorld(ev);
       const c = compute(w);
       const onSelf = c && Math.hypot(w.x - c.me.pos.x, w.y - c.me.pos.y) < (0.45 + c.me.extra) * ctx.grid.cellPx;
-      if (onSelf) end(); else fire(ev);
+      if (onSelf && !c.help) end(); else fire(ev);
     });
     const cancel = ev => { if (mine(ev)) end(); };
     on('pointercancel', cancel);
@@ -162,13 +209,12 @@ export function createAttackTool(rail) {
 
   function fire(e) {
     const c = compute(ctx.world.toWorld(e));
-    const { attacker, attack, mapId } = aim;
+    const { attack, mapId } = aim;
     if (!c) { end(); return; }
-    const saved = attacker.kind === 'char' ? ctx.characters[attacker.id]?.attackFx?.[attack.key] : attack.effect;
     const ev = fxEvent({
-      sid: sessionId, mapId, from: c.me.pos, to: c.result.end, effect: chosenEffect(saved, attack), sound: attack.sound,
-      target: c.result.target, attackName: attack.name, uid: ctx.uid, at: store.serverNow(),
-      push: attack.push, targetAt: c.hit,
+      sid: sessionId, mapId, from: c.me.pos, to: c.result.landing, effect: c.effect, color: c.color, sound: attack.sound,
+      target: c.result.target, lands: c.lands, help: c.help, caught: attack.area ? c.lit.map(t => (c.pushes(t) ? t : { kind: t.kind, id: t.id })) : [], attackName: attack.name, uid: ctx.uid, at: store.serverNow(),
+      push: c.push, targetAt: c.hit,
     });
     end();
     store.pushExpiring(`campaigns/${ctx.cid}/fx`, ev, FX_LIFETIME_MS).catch(err => toast(err.message));

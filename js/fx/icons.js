@@ -1,7 +1,8 @@
-// A small painted picture for each attack effect, for the skill cards.
-// Pure: builds SVG text, so it works in Node. Used as an <img> address, which
-// keeps each picture's gradients and filters to itself.
-import { effectById } from './effects.js';
+// The picture of each attack effect, for the skill cards, used as an <img>
+// address. The painted effects make their own, in the chosen colour; the first
+// ones have a small painting here, built as SVG text (pure, works in Node).
+import { effectById, effectColor } from './catalogue.js';
+import { paintStill } from './stage.js';
 
 // bg: the glow behind it, from its bright middle to its dark edge.
 // glow: shapes drawn blurred under the art. art: the picture (64×64).
@@ -138,12 +139,16 @@ const svg = ({ bg, glow, art }) => `<svg xmlns="http://www.w3.org/2000/svg" view
 
 const made = new Map();
 
-// The picture of an effect, as an <img src>. Unknown ids get the picture of
-// the effect that would play for them (effectById).
-export function effectIcon(id) {
-  const known = effectById(id).id;
-  if (!made.has(known)) made.set(known, `data:image/svg+xml,${encodeURIComponent(svg(ICONS[known]).replace(/\s+/g, ' '))}`);
-  return made.get(known);
+// The picture of an effect, as an <img src>, in the colour chosen for it if
+// that may change. Unknown ids get the picture of the effect that would play
+// for them (effectById).
+export function effectIcon(id, color = null) {
+  const def = effectById(id), tint = effectColor(def, color), key = `${def.id} ${tint}`;
+  if (!made.has(key)) {
+    if (made.size > 300) made.clear(); // dragging through a colour picker
+    made.set(key, def.paint ? paintStill(def, tint) : `data:image/svg+xml,${encodeURIComponent(svg(ICONS[def.id]).replace(/\s+/g, ' '))}`);
+  }
+  return made.get(key);
 }
 
 export const ICON_IDS = Object.freeze(Object.keys(ICONS));

@@ -5,11 +5,13 @@
 //   Delete         asks first
 import { toast } from '../campaign.js';
 import { rangeText } from '../ddb.js';
-import { EFFECTS, effectById } from '../fx/effects.js';
+import { helps } from '../attack.js';
+import { EFFECT_GROUPS, effectById, effectColor, canRecolour } from '../fx/catalogue.js';
 import { effectIcon } from '../fx/icons.js';
 import { playOnHover } from '../fx/iconPreview.js';
 import { ATTACK_SOUNDS, playSound } from '../fx/sounds.js';
 import { askConfirm } from './ask.js';
+import { areaOptions } from './attackEffects.js';
 import { esc } from './esc.js';
 
 const GAP = 10; // px between the window and the board
@@ -76,12 +78,12 @@ export function createSkillPopup(host) {
 
   function infoHtml(s) {
     const aiming = open.mode === 'pinned' && open.stopAim;
-    return `<div class="skill-head"><img src="${effectIcon(s.effect)}" alt=""><h4>${esc(s.name)}</h4></div>
+    return `<div class="skill-head"><img src="${effectIcon(s.effect, s.color)}" alt=""><h4>${esc(s.name)}</h4></div>
       <dl class="skill-facts"><div><dt>Distance</dt><dd>${esc(rangeText(s))}</dd></div>
-        <div><dt>Damage roll</dt><dd>${esc(s.dice || '–')}</dd></div>
+        <div><dt>${s.help ? 'Healing' : 'Damage'} roll</dt><dd>${esc(s.dice || '–')}</dd></div>
         ${s.push ? `<div><dt>Pushes</dt><dd>${esc(s.push)} ft</dd></div>` : ''}</dl>
       ${s.save ? '<p>The target makes a saving throw.</p>' : ''}
-      ${aiming ? '<p>Click a target on the map. Esc cancels.</p>' : ''}
+      ${aiming ? `<p>Click ${helps(s, s.effect) ? 'an ally or yourself' : 'a target'} on the map. Esc cancels.</p>` : ''}
       ${open.mode === 'pinned' && host.canEdit(s) ? '<div class="skill-buttons"><button data-s="edit">Edit</button><button class="danger" data-s="delete">Delete</button></div>' : ''}`;
   }
 
@@ -113,13 +115,17 @@ export function createSkillPopup(host) {
   // ---- edit ----
 
   function formHtml(s) {
-    return `<form><div class="skill-head"><img src="${effectIcon(s.effect)}" alt=""><h4>${esc(s.name)}</h4></div>
-      <fieldset><legend>Effect: <b data-s="effect">${esc(effectById(s.effect).label)}</b></legend><div class="skill-effects">${EFFECTS.map(e =>
-        `<label title="${esc(e.label)}"><input type="radio" name="effect" value="${e.id}" aria-label="${esc(e.label)}"${e.id === s.effect ? ' checked' : ''}><img src="${effectIcon(e.id)}" alt=""></label>`).join('')}</div></fieldset>
+    return `<form><div class="skill-head"><img src="${effectIcon(s.effect, s.color)}" alt=""><h4>${esc(s.name)}</h4></div>
+      <fieldset><legend>Effect: <b data-s="effect">${esc(effectById(s.effect).label)}</b></legend><div class="skill-tabs">${EFFECT_GROUPS.map(g =>
+        `<button type="button" data-tab="${g.id}">${esc(g.label)}</button>`).join('')}</div>${EFFECT_GROUPS.map(g => `<div class="skill-effects" data-group="${g.id}">${g.effects.map(e =>
+        `<label title="${esc(e.label)}"><input type="radio" name="effect" value="${e.id}" aria-label="${esc(e.label)}"${e.id === s.effect ? ' checked' : ''}><img src="${effectIcon(e.id, s.color)}" alt=""></label>`).join('')}</div>`).join('')}</fieldset>
+      <div class="skill-colour"><label>Colour<input name="color" type="color"></label><button type="button" data-s="own-colour">Use the effect's own</button></div>
       <label>Sound<select name="sound"><option value="">Goes with the effect</option>${ATTACK_SOUNDS.map(([id, label]) =>
         `<option value="${id}"${id === s.sound ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></label>
       <div class="skill-pair"><label>Distance (ft)<input name="range" type="number" min="5" step="any" value="${esc(s.range)}"></label>
         <label>Long range (ft)<input name="long" type="number" min="0" step="any" placeholder="none" value="${esc(s.long ?? '')}"></label></div>
+      <div class="skill-pair"><label>Hits<select name="area">${areaOptions(s.area?.shape)}</select></label>
+        <label>Area size (ft)<input name="size" type="number" min="5" step="any" value="${esc(s.area?.size ?? '')}"></label></div>
       <label>Damage roll<input name="dice" maxlength="40" autocomplete="off" placeholder="e.g. 1d8 + 3" value="${esc(s.dice ?? '')}"></label>
       ${host.note ? `<p>${esc(host.note)}</p>` : ''}
       <div class="skill-buttons"><button class="primary">Save</button><button type="button" data-s="cancel">Cancel</button></div></form>`;
@@ -130,14 +136,46 @@ export function createSkillPopup(host) {
     const form = el.querySelector('form'), field = name => form.elements[name];
     const listen = () => playSound(field('sound').value || effectById(field('effect').value).sound);
     field('sound').addEventListener('change', listen);
-    form.querySelectorAll('.skill-effects label').forEach(tile =>
-      playOnHover(tile, tile.querySelector('img'), () => tile.querySelector('input').value));
-    form.querySelector('.skill-effects').addEventListener('change', () => {
+    // No area, no size; and a size to start with once there is one.
+    const sized = () => {
+      const none = field('area').value === 'none';
+      field('size').disabled = none;
+      if (!none && !field('size').value) field('size').value = 10;
+    };
+    field('area').addEventListener('change', sized);
+    sized();
+    let color = skill.color || null; // null: the effect's own
+    const tiles = [...form.querySelectorAll('.skill-effects label')];
+    const idOf = tile => tile.querySelector('input').value;
+    // Show the effect and colour as they are chosen now.
+    const look = () => {
       const id = field('effect').value;
-      el.querySelector('.skill-head img').src = effectIcon(id);
+      el.querySelector('.skill-head img').src = effectIcon(id, color);
       el.querySelector('[data-s=effect]').textContent = effectById(id).label;
-      listen();
-    });
+      field('color').value = effectColor(effectById(id), color);
+      field('color').disabled = !canRecolour(id);
+      const own = el.querySelector('[data-s=own-colour]');
+      own.disabled = !color || !canRecolour(id);
+      own.textContent = canRecolour(id) ? "Use the effect's own" : 'Fixed colours';
+    };
+    const recolour = () => { look(); tiles.forEach(tile => { tile.querySelector('img').src = effectIcon(idOf(tile), color); }); };
+    look();
+    tiles.forEach(tile => playOnHover(tile, tile.querySelector('img'), () => idOf(tile), () => color));
+    const lists = [...form.querySelectorAll('.skill-effects')];
+    lists.forEach(list => list.addEventListener('change', () => { look(); listen(); }));
+    field('color').addEventListener('input', () => { color = field('color').value; look(); });
+    field('color').addEventListener('change', recolour);
+    form.querySelector('[data-s=own-colour]').addEventListener('click', () => { color = null; recolour(); });
+    // One group at a time, opening at the chosen effect.
+    const tabs = [...form.querySelectorAll('[data-tab]')];
+    const showGroup = id => {
+      lists.forEach(list => { list.hidden = list.dataset.group !== id; });
+      tabs.forEach(tab => tab.setAttribute('aria-pressed', String(tab.dataset.tab === id)));
+    };
+    tabs.forEach(tab => tab.addEventListener('click', () => showGroup(tab.dataset.tab)));
+    const at = form.querySelector('.skill-effects input:checked').parentElement, list = at.parentElement;
+    showGroup(list.dataset.group);
+    list.scrollTop = at.offsetTop - list.offsetTop - list.clientHeight / 2 + at.offsetHeight / 2;
     form.querySelector('[data-s=cancel]').addEventListener('click', () => close());
     form.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
     form.addEventListener('submit', async e => {
@@ -145,7 +183,7 @@ export function createSkillPopup(host) {
       const now = host.find(skill.key);
       if (!now) { close(); return; }
       const typed = Object.fromEntries(['effect', 'sound', 'range', 'long', 'dice'].map(name => [name, field(name).value]));
-      const saving = host.save(now, typed);
+      const saving = host.save(now, { ...typed, color, area: { shape: field('area').value, size: field('size').value, width: skill.area?.width } });
       if (!saving) { toast('The distance must be at least 5 ft.'); field('range').focus(); return; }
       close();
       try { await saving; } catch (err) { toast(err.message); }
@@ -165,7 +203,7 @@ export function createSkillPopup(host) {
       const leave = () => { if (open?.mode === 'hover') close(); };
       card.addEventListener('mouseenter', enter);
       card.addEventListener('mouseleave', leave);
-      playOnHover(card, card.querySelector('img'), () => host.find(key)?.effect);
+      playOnHover(card, card.querySelector('img'), () => host.find(key)?.effect, () => host.find(key)?.color);
       card.addEventListener('focus', () => { if (card.matches(':focus-visible')) enter(); });
       card.addEventListener('blur', leave);
       card.addEventListener('click', e => {

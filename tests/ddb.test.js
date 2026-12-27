@@ -60,7 +60,8 @@ test('hand-built cleric attack list: reach, thrown, spells', () => {
     { key: 'u-1', name: 'Unarmed Strike', range: 5, long: null, act: 'A', save: false },
     { key: 'a-8001', name: 'Breath Weapon', range: 15, long: null, act: 'A', save: false }, // Channel Divinity is no attack
     { key: 's-9001', name: 'Sacred Flame', range: 60, long: null, act: 'A', save: true },   // save + damage
-    { key: 's-9002', name: 'Guiding Bolt', range: 120, long: null, act: 'A', save: false }, // Command (no damage) and
+    { key: 's-9002', name: 'Guiding Bolt', range: 120, long: null, act: 'A', save: false },
+    { key: 's-9003', name: 'Command', range: 60, long: null, act: 'A', save: true },        // a save without damage;
     { key: 's-9010', name: 'Shocking Grasp', range: 5, long: null, act: 'A', save: false }, // unprepared Inflict Wounds left out
     { key: 's-9011', name: 'Toll the Dead', range: 60, long: null, act: 'A', save: true },
   ]);
@@ -220,6 +221,25 @@ test('attacks: pushes come from the weapon mastery, the rules text and Repelling
   ]);
 });
 
+test('attacks: spells that heal, strengthen or weaken', () => {
+  const die = { diceCount: 1, diceValue: 8 };
+  const spell = (id, name, range, more) => ({ prepared: true, definition: { id, name, level: 1, range, modifiers: [], tags: [], ...more } });
+  const touch = { origin: 'Touch' }, self = { origin: 'Self' }, far = { origin: 'Ranged', rangeValue: 60 };
+  const list = attacks({ inventory: [], classSpells: [{ spells: [
+    spell(1, 'Cure Wounds', touch, { modifiers: [{ type: 'bonus', subType: 'hit-points', die }], tags: ['Healing'] }),
+    spell(2, 'Shield', self, { tags: ['Buff'] }),
+    spell(3, 'Mass Healing Word', far, { tags: ['Healing'] }),
+    spell(4, 'Hold Person', far, { requiresSavingThrow: true, tags: ['Control'] }),
+    spell(5, 'Hex', far, { tags: ['Debuff'], modifiers: [{ type: 'damage', die }] }),
+    spell(6, 'Knock', far, { tags: ['Utility'] }),
+    { ...spell(7, 'Bless', far, { tags: ['Buff'] }), prepared: false },
+  ] }] });
+  assert.deepEqual(list.slice(1).map(a => [a.name, a.range, a.save, a.help, a.dice]), [
+    ['Cure Wounds', 5, false, true, '1d8'], ['Shield', 5, false, true, undefined], ['Mass Healing Word', 60, false, true, undefined],
+    ['Hold Person', 60, true, undefined, undefined], ['Hex', 60, false, undefined, '1d8'],
+  ]);
+});
+
 test('attacks: the sheet\'s damage dice', () => {
   const dice = c => Object.fromEntries(attacks(c).map(a => [a.name, a.dice]));
   // Monk 5: the d6 Martial Arts die beats the Sickle's d4; a Dart is no monk weapon.
@@ -236,7 +256,7 @@ test('attacks: the sheet\'s damage dice', () => {
 
   assert.deepEqual(dice(cleric), {
     Glaive: '1d10', Sunhammer: '1d6', Javelin: '1d6', 'Unarmed Strike': undefined, 'Breath Weapon': undefined,
-    'Sacred Flame': '1d8', 'Guiding Bolt': '4d6', 'Shocking Grasp': '1d8', 'Toll the Dead': '1d8',
+    'Sacred Flame': '1d8', 'Guiding Bolt': '4d6', Command: undefined, 'Shocking Grasp': '1d8', 'Toll the Dead': '1d8',
   });
 });
 

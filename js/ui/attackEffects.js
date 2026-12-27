@@ -3,11 +3,20 @@ import { ctx } from '../campaign.js';
 import { charDataPath } from '../paths.js';
 import { boardActions, boardAttacks, SHOVE } from '../ddb.js';
 import { cleanPush, MAX_PUSH_FT } from '../knockback.js';
-import { EFFECTS } from '../fx/effects.js';
+import { EFFECT_GROUPS } from '../fx/catalogue.js';
 import { effectIcon } from '../fx/icons.js';
 import { playOnHover } from '../fx/iconPreview.js';
 import { chosenEffect } from '../attack.js';
+import { AREA_SHAPES } from '../area.js';
 import { esc } from './esc.js';
+
+// Every effect, in its groups, as the <option>s of a <select>.
+export const effectOptions = selected => EFFECT_GROUPS.map(g => `<optgroup label="${esc(g.label)}">${g.effects.map(e =>
+  `<option value="${e.id}"${e.id === selected ? ' selected' : ''}>${esc(e.label)}</option>`).join('')}</optgroup>`).join('');
+
+// What an attack can cover, as <option>s.
+export const areaOptions = selected => `<option value="none">One target</option>${AREA_SHAPES.map(([id, label]) =>
+  `<option value="${id}"${id === selected ? ' selected' : ''}>${esc(label)}</option>`).join('')}`;
 
 // "Attack effects" block of the character panel: one select per attack
 // (including the Unarmed Strike of a character not linked to D&D Beyond).
@@ -18,12 +27,11 @@ export function attackEffectsHtml(ch) {
   const synced = new Map(boardActions({ ...ch, attackPush: null }).map(a => [a.key, a.push || 0]));
   const rows = boardActions(ch).map(a => {
     const now = chosenEffect(ch.attackFx?.[a.key], a);
-    return `<label>${esc(a.name)}</label><div class="fx-row"><img src="${effectIcon(now)}" alt=""><select data-fx="${esc(a.key)}">${
-      EFFECTS.map(e => `<option value="${e.id}"${e.id === now ? ' selected' : ''}>${esc(e.label)}</option>`).join('')}</select>
+    return `<label>${esc(a.name)}</label><div class="fx-row"><img src="${effectIcon(now, ch.attackColor?.[a.key])}" alt=""><select data-fx="${esc(a.key)}">${effectOptions(now)}</select>
       <input type="number" min="0" max="${MAX_PUSH_FT}" step="5" data-push="${esc(a.key)}" placeholder="${synced.get(a.key)}" value="${esc(ch.attackPush?.[a.key] ?? '')}" aria-label="${esc(a.name)} pushes, in feet"></div>`;
   }).join('');
   return `<h3 class="ddb-head">Attack effects and pushes</h3>
-    <div class="help">Rest the mouse on a picture to see the effect. Right: how many feet it pushes the target. Leave it empty to use your sheet.</div>${rows}
+    <div class="help">Rest the mouse on a picture to see the effect. Its colour is on the skill's own card, under Edit. Right: how many feet it pushes the target. Leave it empty to use your sheet.</div>${rows}
     ${deletedHtml(ch)}`;
 }
 
@@ -42,9 +50,10 @@ export function bindAttackEffects(p, charId, reopen) {
   }));
   p.querySelectorAll('[data-fx]').forEach(select => {
     const img = select.parentElement.querySelector('img');
-    playOnHover(img, img, () => select.value);
+    const color = () => ctx.characters[charId]?.attackColor?.[select.dataset.fx];
+    playOnHover(img, img, () => select.value, color);
     select.addEventListener('change', () => {
-      img.src = effectIcon(select.value);
+      img.src = effectIcon(select.value, color());
       store.patch(charDataPath(ctx.cid, charId), { [`attackFx/${select.dataset.fx}`]: select.value });
     });
   });
