@@ -97,7 +97,7 @@
 - [ ] D&D Beyond: link by URL; panel shows walk/jump/HP/attacks; ring on the token in both windows
 - [ ] Take damage on D&D Beyond → Resync (player) or ↻ (DM roster) → ring shrinks anticlockwise
 - [ ] Walk override drives the ruler and survives Resync; clearing it restores the synced value
-- [ ] Attacks synced from D&D Beyond show their dice (a longsword "1d8 (1d10 two-handed)", a monk's unarmed strike the Martial Arts die); a character synced earlier shows them after Resync
+- [ ] Attacks synced from D&D Beyond show their dice and fixed bonus, the same as the sheet's attack list (a longsword with Strength 16 "1d8 + 3 (1d10 + 3 two-handed)", a monk's unarmed strike the Martial Arts die); Magic Missile has a card, "3 × (1d4 + 1)"; a character synced earlier shows them after Resync
 - [ ] Hidden or deleted attack survives Resync, and so do a skill's own distance, roll, effect and sound; ring colour syncs to other windows
 - [ ] Private character → Public message; junk link → link message; Worker down → "Couldn't reach"
 - [ ] Unlink → ring gone, walk box back with the last speed
