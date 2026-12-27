@@ -4,7 +4,7 @@
 // are SVG elements animated with the Web Animations API.
 // Nothing here runs at import time, so the pure parts work in Node.
 import { playSound, playHitSound, isAttackSound } from './sounds.js';
-import { effectById, effectColor, impactTime } from './catalogue.js';
+import { effectById, effectColor, effectScale, impactTime, MAX_SCALE } from './catalogue.js';
 import { runPainted } from './stage.js';
 import { MELEE } from './melee.js';
 import { RANGED } from './ranged.js';
@@ -25,7 +25,8 @@ const num = (v, d) => (Number.isFinite(v) ? v : d);
 // Everything an effect builder needs. Shapes are drawn around (0,0) and moved
 // with CSS transforms; every node starts at opacity 0 and is revealed by its
 // own animation, so delayed parts never show early.
-function makeCtx(doc, root, from, to, u, hit, color) {
+// u: a square as big as it is drawn; cell: a square of the map.
+function makeCtx(doc, root, from, to, u, hit, color, cell = u) {
   const dx = to.x - from.x, dy = to.y - from.y;
   const dist = Math.hypot(dx, dy);
   const ang = Math.atan2(dy, dx) * 180 / Math.PI;
@@ -33,7 +34,7 @@ function makeCtx(doc, root, from, to, u, hit, color) {
   const at = (p, s = 1, rot = 0) => `translate(${p.x}px,${p.y}px) rotate(${rot}deg) scale(${s})`;
 
   const c = {
-    u, from, to, dist, ang, hit, color, anims, at,
+    u, cell, from, to, dist, ang, hit, color, anims, at,
     // A gradient to fill a shape with. stops: [offset, colour, opacity]; line:
     // { x1, y1, x2, y2 } from 0 to 1 for a straight one, else it is round.
     grad(stops, line = null) {
@@ -79,7 +80,7 @@ function simple(c, def) {
     c.ring(c.to, 0.5, def.color, 160);
     return 50;
   }
-  const ms = clamp(c.dist / u * 20, 90, 220);
+  const ms = clamp(c.dist / c.cell * 20, 90, 220);
   const dot = c.el('circle', { r: 0.14 * u, fill: def.color });
   c.anim(dot, [
     { offset: 0, transform: c.at(c.from), opacity: 1 },
@@ -102,34 +103,39 @@ function dispose(e) {
 }
 
 // Draw effect `id` inside world-space layer `layerEl`, from -> to in world
-// pixels ({x, y}). cellPx sizes everything; hit (default true) = it lands on
+// pixels ({x, y}). cellPx: a square of the map; hit (default true) = it lands on
 // something, so it ends with an impact.
-// color: '#rrggbb' instead of the effect's own; or a
-// function that gives it, and then the effect changes colour as it plays.
-// The effect's sound plays at launch, unless silent. speed: 1 is normal.
+// look: how it was changed, { color, fxSize, fxSpeed }, each left out for the
+// effect's own; or a function that gives them, and then the effect changes as it
+// plays. pace: slower or faster than it plays on the map, for a small picture.
+// The effect's sound plays at launch, unless silent.
 // Resolves at the impact moment, then the effect removes its own elements and
 // calls onEnd. Never rejects.
-export function playEffect(layerEl, id, from, to, { cellPx = 50, hit = true, color = null, sound = null, silent = false, speed = 1, onEnd = null } = {}) {
+export function playEffect(layerEl, id, from, to, { cellPx = 50, hit = true, look = null, sound = null, silent = false, pace = 1, onEnd = null } = {}) {
   const def = effectById(id);
   if (!silent) playSound(isAttackSound(sound) ? sound : def.sound);
   const doc = layerEl?.ownerDocument;
   if (!doc || !from || !to) { onEnd?.(); return Promise.resolve(); }
   const entry = { root: null, anims: [], resolve: () => {}, timer: 0, onEnd };
   try {
-    const u = cellPx > 0 ? cellPx : 50;
+    const cell = cellPx > 0 ? cellPx : 50, live = typeof look === 'function';
     const p0 = { x: num(from.x, 0), y: num(from.y, 0) }, p1 = { x: num(to.x, 0), y: num(to.y, 0) };
-    const tintNow = () => effectColor(def, typeof color === 'function' ? color() : color);
+    const now = () => (live ? look() : look) ?? {};
+    const tintNow = () => effectColor(def, now().color), sizeNow = () => cell * effectScale(now().fxSize), speedNow = () => pace * effectScale(now().fxSpeed);
     let impactMs, follow = null;
     if (def.paint && !reducedMotion()) {
-      impactMs = impactTime(def, Math.hypot(p1.x - p0.x, p1.y - p0.y) / u);
-      entry.root = runPainted(layerEl, def, { u, from: p0, to: p1, impact: impactMs, hit: hit !== false, get color() { return tintNow(); }, speed }, () => dispose(entry));
+      impactMs = impactTime(def, Math.hypot(p1.x - p0.x, p1.y - p0.y) / cell);
+      entry.root = runPainted(layerEl, def, {
+        widest: live ? cell * MAX_SCALE : sizeNow(), from: p0, to: p1, impact: impactMs, hit: hit !== false,
+        get u() { return sizeNow(); }, get color() { return tintNow(); }, get speed() { return speedNow(); },
+      }, () => dispose(entry));
     } else {
-      let tint = tintNow();
+      let tint = tintNow(), u = sizeNow(), speed = speedNow();
       const draw = () => {
         const root = entry.root = doc.createElementNS(NS, 'svg');
         root.setAttribute('style', 'position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none');
         layerEl.appendChild(root);
-        const c = makeCtx(doc, root, p0, p1, u, hit !== false, tint);
+        const c = makeCtx(doc, root, p0, p1, u, hit !== false, tint, cell);
         const ms = reducedMotion() ? simple(c, { ...def, color: tint }) : B[def.id](c);
         entry.anims = c.anims;
         if (speed !== 1) c.anims.forEach(a => { a.playbackRate = speed; });
@@ -137,13 +143,18 @@ export function playEffect(layerEl, id, from, to, { cellPx = 50, hit = true, col
         return ms;
       };
       impactMs = draw();
-      // Another colour: draw it anew and go on from the same moment.
-      if (typeof color === 'function') follow = () => {
+      // Another colour or size: draw it anew and go on from the same moment.
+      if (live) follow = () => {
         if (!active.includes(entry)) return;
         if (!entry.root.isConnected) { dispose(entry); return; }
-        if (tintNow() !== tint) {
+        if (speedNow() !== speed) {
+          speed = speedNow();
+          entry.anims.forEach(a => { a.playbackRate = speed; });
+        }
+        if (tintNow() !== tint || sizeNow() !== u) {
           const { root, anims } = entry, at = Math.max(0, ...anims.map(a => Number(a.currentTime) || 0));
           tint = tintNow();
+          u = sizeNow();
           draw();
           entry.anims.forEach(a => { a.currentTime = at; });
           anims.forEach(a => a.cancel());
@@ -153,7 +164,7 @@ export function playEffect(layerEl, id, from, to, { cellPx = 50, hit = true, col
       };
     }
     const done = new Promise(r => { entry.resolve = r; });
-    entry.timer = setTimeout(entry.resolve, impactMs / speed);
+    entry.timer = setTimeout(entry.resolve, impactMs / speedNow());
     active.push(entry);
     follow?.();
     while (active.length > MAX_ACTIVE) dispose(active[0]); // oldest dropped

@@ -7,7 +7,7 @@ import * as store from '../store.js';
 import { ctx, toast } from '../campaign.js';
 import { esc } from './esc.js';
 import { effective, tokenImage, hpText, attackText, boardActions, SHOVE, ago } from '../ddb.js';
-import { monsterAttackList, chosenEffect, chosenColor, skillEdit, cleanMonsterAttack } from '../attack.js';
+import { monsterAttackList, chosenEffect, characterLook, lookWrites, skillEdit, cleanMonsterAttack } from '../attack.js';
 import { effectIcon } from '../fx/icons.js';
 import { charDataPath } from '../paths.js';
 import { setAttackHidden } from '../ddbSync.js';
@@ -157,7 +157,7 @@ function monsterHtml(m) {
 
 // ---- skills ----
 
-const characterSkills = ch => boardActions(ch).map(a => ({ ...a, effect: chosenEffect(ch.attackFx?.[a.key], a), color: ch.attackColor?.[a.key] }));
+const characterSkills = ch => boardActions(ch).map(a => ({ ...a, effect: chosenEffect(ch.attackFx?.[a.key], a), ...characterLook(ch, a.key) }));
 
 // What the skill popup needs to know about this board and may do with it.
 function skillHost(el, who) {
@@ -185,8 +185,7 @@ function skillHost(el, who) {
       }
       const sheet = boardActions({ ...find(who), attackEdits: null }).find(a => a.key === skill.key);
       const edit = skillEdit(sheet, typed);
-      return edit && store.patch(charDataPath(ctx.cid, who.id), { [`attackEdits/${skill.key}`]: edit, [`attackFx/${skill.key}`]: typed.effect,
-        [`attackColor/${skill.key}`]: chosenColor(typed.color) });
+      return edit && store.patch(charDataPath(ctx.cid, who.id), { [`attackEdits/${skill.key}`]: edit, [`attackFx/${skill.key}`]: typed.effect, ...lookWrites(skill.key, typed) });
     },
     removeText: skill => `Are you sure you want to delete ${skill.name}? ${char ? 'You can bring it back under "Edit my character".'
       : `Every ${lib()?.label} loses it, and it can't be brought back.`}`,

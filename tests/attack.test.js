@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   reachPx, maxRangeFt, distFt, visibleMonsterTargets, characterTargets, aimProblem, computeAim,
-  chosenEffect, chosenColor, inTheWay, computeHelpAim, helps, eventHits, fxEvent, playableEvent, cleanMonsterAttack, monsterAttackList, newAttackKey, skillEdit,
+  chosenEffect, chosenLook, characterLook, lookWrites, inTheWay, computeHelpAim, helps, eventHits, fxEvent, playableEvent, cleanMonsterAttack, monsterAttackList, newAttackKey, skillEdit,
   FX_MAX_AGE_MS,
 } from '../js/attack.js';
 
@@ -365,7 +365,23 @@ test('a colour is kept on an NPC attack only when it can be used', () => {
   assert.equal('color' in cleanMonsterAttack({ ...a, color: null }), false);
   assert.equal(cleanMonsterAttack({ ...a, effect: 'firebolt' }).effect, 'fire-1');
   assert.equal(monsterAttackList({ attacks: { k: { ...a, color: '#112233' } } })[0].color, '#112233');
-  assert.equal(chosenColor(undefined), null);
+});
+
+test('size and speed of an effect: within limits, and kept only when they differ from normal', () => {
+  assert.deepEqual(chosenLook({ color: '#112233', fxSize: 1.5, fxSpeed: 0.7 }), { color: '#112233', fxSize: 1.5, fxSpeed: 0.7 });
+  assert.deepEqual(chosenLook({ color: 'red', fxSize: 50, fxSpeed: 0 }), { fxSize: 2, fxSpeed: 0.5 });
+  for (const plain of [undefined, {}, { color: null, fxSize: 1, fxSpeed: 1 }, { fxSize: '2', fxSpeed: NaN }]) assert.deepEqual(chosenLook(plain), {});
+  const ch = { attackColor: { a: '#112233' }, attackSize: { a: 2, b: 0.5 }, attackSpeed: { b: 9 } };
+  assert.deepEqual(characterLook(ch, 'a'), { color: '#112233', fxSize: 2 });
+  assert.deepEqual(characterLook(ch, 'b'), { fxSize: 0.5, fxSpeed: 2 });
+  assert.deepEqual([characterLook(ch, 'c'), characterLook(null, 'a')], [{}, {}]);
+  assert.deepEqual(lookWrites('a', { color: null, fxSize: 1.4, fxSpeed: 1 }), { 'attackColor/a': null, 'attackSize/a': 1.4, 'attackSpeed/a': null });
+  const npc = cleanMonsterAttack({ name: 'Bite', range: 5, effect: 'bite-2', fxSize: 1.5, fxSpeed: 1 });
+  assert.deepEqual(npc, { name: 'Bite', range: 5, long: null, effect: 'bite-2', fxSize: 1.5 });
+  assert.equal(monsterAttackList({ attacks: { k: npc } })[0].fxSize, 1.5);
+  const ev = fxEvent({ sid: 's', mapId: 'm', from: { x: 0, y: 0 }, to: { x: 1, y: 1 }, effect: 'fire-2', attackName: 'Fire', at: 1, fxSize: 2, fxSpeed: 1 });
+  assert.equal(ev.fxSize, 2);
+  assert.equal('fxSpeed' in ev, false);
 });
 
 test('computeHelpAim: past everyone to the token under the pointer, or yourself', () => {

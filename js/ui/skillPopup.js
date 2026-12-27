@@ -6,7 +6,7 @@
 import { toast } from '../campaign.js';
 import { rangeText } from '../ddb.js';
 import { helps } from '../attack.js';
-import { EFFECT_GROUPS, effectById, effectColor } from '../fx/catalogue.js';
+import { EFFECT_GROUPS, effectById, effectColor, effectScale, MIN_SCALE, MAX_SCALE } from '../fx/catalogue.js';
 import { effectIcon } from '../fx/icons.js';
 import { play, playOnHover } from '../fx/iconPreview.js';
 import { reducedMotion } from '../fx/effects.js';
@@ -125,12 +125,17 @@ export function createSkillPopup(host) {
 
   // ---- edit ----
 
+  const percent = v => `${Math.round(v * 100)}%`;
+  const slider = (name, label, value) => `<label>${label} <span>${percent(effectScale(value))}</span>
+    <input name="${name}" type="range" min="${MIN_SCALE}" max="${MAX_SCALE}" step="0.1" value="${effectScale(value)}" aria-label="${label}" aria-valuetext="${percent(effectScale(value))}"></label>`;
+
   function formHtml(s) {
     return `<form><div class="skill-head"><img src="${effectIcon(s.effect, s.color)}" alt=""><h4>${esc(s.name)}</h4></div>
       <fieldset><legend>Effect: <b data-s="effect">${esc(effectById(s.effect).label)}</b></legend><div class="skill-picker"><div class="skill-groups">${EFFECT_GROUPS.map(g =>
         `<button type="button" data-open="${g.id}"><img src="${effectIcon(g.cover)}" alt="">${esc(g.label)}</button>`).join('')}</div><div class="skill-back" hidden><button type="button">‹ All groups</button><b></b></div>${EFFECT_GROUPS.map(g => `<div class="skill-effects" data-group="${g.id}" hidden>${g.effects.map(e =>
         `<label title="${esc(e.label)}"><input type="radio" name="effect" value="${e.id}" aria-label="${esc(e.label)}"${e.id === s.effect ? ' checked' : ''}><img src="${effectIcon(e.id, s.color)}" alt=""></label>`).join('')}</div>`).join('')}</div></fieldset>
       <div class="skill-settings"><div class="skill-colour"><button type="button" data-s="colour">Colour<i></i></button><button type="button" data-s="own-colour">Use the effect's own</button></div>
+      <div class="skill-pair">${slider('fxSize', 'Effect size', s.fxSize)}${slider('fxSpeed', 'Effect speed', s.fxSpeed)}</div>
       <label>Sound<select name="sound"><option value="">Goes with the effect</option>${ATTACK_SOUNDS.map(([id, label]) =>
         `<option value="${id}"${id === s.sound ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></label>
       <div class="skill-pair"><label>Distance (ft)<input name="range" type="number" min="5" step="any" value="${esc(s.range)}"></label>
@@ -159,6 +164,13 @@ export function createSkillPopup(host) {
     const swatch = el.querySelector('[data-s=colour]'), picking = el.querySelector('.skill-picking');
     const tiles = [...form.querySelectorAll('.skill-effects label')];
     const idOf = tile => tile.querySelector('input').value;
+    const sliders = [field('fxSize'), field('fxSpeed')];
+    // As chosen now: whatever plays keeps up with it.
+    const chosen = () => ({ color, fxSize: Number(field('fxSize').value), fxSpeed: Number(field('fxSpeed').value) });
+    sliders.forEach(s => s.addEventListener('input', () => {
+      s.previousElementSibling.textContent = percent(s.value);
+      s.setAttribute('aria-valuetext', percent(s.value));
+    }));
     // Show the effect and colour as they are chosen now.
     const look = () => {
       const id = field('effect').value;
@@ -171,7 +183,7 @@ export function createSkillPopup(host) {
     };
     const recolour = () => { look(); tiles.forEach(tile => { tile.querySelector('img').src = effectIcon(idOf(tile), color); }); };
     look();
-    const stops = tiles.map(tile => playOnHover(tile, tile.querySelector('img'), () => idOf(tile), () => color, PICK_MS));
+    const stops = tiles.map(tile => playOnHover(tile, tile.querySelector('img'), () => idOf(tile), chosen, PICK_MS));
     const lists = [...form.querySelectorAll('.skill-effects')];
     // The chosen effect plays on for as long as it shows.
     let stopChosen = null;
@@ -179,7 +191,7 @@ export function createSkillPopup(host) {
       stopChosen?.();
       const i = tiles.findIndex(tile => tile.querySelector('input').checked);
       stops[i](); // the pointer may have started it
-      stopChosen = chosenList().hidden || reducedMotion() ? null : play(tiles[i].querySelector('img'), () => idOf(tiles[i]), () => color);
+      stopChosen = chosenList().hidden || reducedMotion() ? null : play(tiles[i].querySelector('img'), () => idOf(tiles[i]), chosen);
     };
     lists.forEach(list => list.addEventListener('change', () => {
       look(); showSettings(); listen(); playChosen(); open.playView?.();
@@ -197,7 +209,7 @@ export function createSkillPopup(host) {
       let stopView = null;
       mine.playView = () => {
         stopView?.();
-        if (!reducedMotion()) stopView = play(picking.querySelector('img'), () => field('effect').value, () => color);
+        if (!reducedMotion()) stopView = play(picking.querySelector('img'), () => field('effect').value, chosen);
       };
       mine.playView();
       mine.endPick = () => {
@@ -248,7 +260,7 @@ export function createSkillPopup(host) {
       const now = host.find(skill.key);
       if (!now) { close(); return; }
       const typed = Object.fromEntries(['effect', 'sound', 'range', 'long', 'dice'].map(name => [name, field(name).value]));
-      const saving = host.save(now, { ...typed, color, area: { shape: field('area').value, size: field('size').value, width: skill.area?.width } });
+      const saving = host.save(now, { ...typed, ...chosen(), area: { shape: field('area').value, size: field('size').value, width: skill.area?.width } });
       if (!saving) { toast('The distance must be at least 5 ft.'); field('range').focus(); return; }
       close();
       try { await saving; } catch (err) { toast(err.message); }
@@ -268,7 +280,7 @@ export function createSkillPopup(host) {
       const leave = () => { if (open?.mode === 'hover') close(); };
       card.addEventListener('mouseenter', enter);
       card.addEventListener('mouseleave', leave);
-      playOnHover(card, card.querySelector('img'), () => host.find(key)?.effect, () => host.find(key)?.color);
+      playOnHover(card, card.querySelector('img'), () => host.find(key)?.effect, () => host.find(key));
       card.addEventListener('focus', () => { if (card.matches(':focus-visible')) enter(); });
       card.addEventListener('blur', leave);
       card.addEventListener('click', e => {

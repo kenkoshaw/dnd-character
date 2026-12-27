@@ -276,10 +276,12 @@ body:has(#toolopts) .toast { bottom: 76px; }
 .skill-pop legend b { color: #ece4d2; }
 .skill-settings > label, .skill-pair label { display: block; margin-top: 8px; }
 .skill-pop input:not([type=radio]), .skill-pop select { width: 100%; margin-top: 3px; padding: 7px 8px; border: 1px solid #4a4338; border-radius: 7px; background: #131217; color: #f2ecdf; }
+.skill-pop input[type=range]:not(.picker-hue) { display: block; height: 16px; padding: 0; border: 0; background: none; accent-color: #ffd36b; }
+.skill-pair label span { float: right; color: #b3a890; }
 .skill-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .skill-effects { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-top: 5px; min-height: 0; align-content: start; overflow-y: auto; padding: 2px 4px 2px 2px; }
 /* one height for both views, so that the window's buttons stay where they are */
-.skill-picker { display: flex; flex-direction: column; height: max(150px, min(234px, 36vh)); }
+.skill-picker { display: flex; flex-direction: column; height: max(150px, min(234px, 31vh)); }
 .skill-groups { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 5px; min-height: 0; align-content: start; overflow-y: auto; padding: 2px; }
 .skill-groups button { position: relative; padding: 0 0 5px; border: 0; border-radius: 7px; background: #35313b; color: #ece4d2; font-size: 12px; }
 .skill-groups img { display: block; width: 100%; aspect-ratio: 1; margin-bottom: 4px; border-radius: 6px; }

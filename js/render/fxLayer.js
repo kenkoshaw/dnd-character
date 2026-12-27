@@ -33,7 +33,7 @@ export function createFxLayer(worldEl) {
       if (hurt.length) setTimeout(react, HIDDEN_SHOT_DELAY_MS);
       return;
     }
-    playEffect(el, ev.effect, ev.from, ev.to, { cellPx: ctx.grid.cellPx, hit: hits.length > 0 || ev.lands === true, color: ev.color, sound: ev.sound }).then(react);
+    playEffect(el, ev.effect, ev.from, ev.to, { cellPx: ctx.grid.cellPx, hit: hits.length > 0 || ev.lands === true, look: ev, sound: ev.sound }).then(react);
   }
 
   // A monster was killed (monsterOps.js). Players see it only on a square they

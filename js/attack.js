@@ -6,7 +6,7 @@ import { cellOf, cellKey } from './geometry.js';
 import { castRay } from './walls.js';
 import { placeArea, caughtInArea, cleanArea, direction, fromSelf, sameArea } from './area.js';
 import { roomOf } from './rooms.js';
-import { currentEffect, defaultEffect, isBuff } from './fx/catalogue.js';
+import { currentEffect, defaultEffect, effectScale, isBuff } from './fx/catalogue.js';
 import { isColor } from './fx/kit.js';
 import { cleanPush } from './knockback.js';
 import { isAttackSound } from './fx/sounds.js';
@@ -169,8 +169,20 @@ export function computeHelpAim({ self, targets, ...aim }) {
 // The effect to fire: the player's saved choice, else the default for the attack.
 export const chosenEffect = (saved, attack) => currentEffect(saved) ?? defaultEffect(attack);
 
-// The colour chosen for it, or null for the effect's own.
-export const chosenColor = color => (isColor(color) ? color : null);
+// The colour, size and speed chosen for it. Only what differs from the effect's own.
+export function chosenLook({ color, fxSize, fxSpeed } = {}) {
+  const size = effectScale(fxSize), speed = effectScale(fxSpeed);
+  return { ...(isColor(color) ? { color } : {}), ...(size !== 1 ? { fxSize: size } : {}), ...(speed !== 1 ? { fxSpeed: speed } : {}) };
+}
+
+// Where a character's are saved, each by the attack's key.
+const LOOK_FIELDS = { color: 'attackColor', fxSize: 'attackSize', fxSpeed: 'attackSpeed' };
+export const characterLook = (ch, key) => chosenLook(Object.fromEntries(Object.entries(LOOK_FIELDS).map(([name, field]) => [name, ch?.[field]?.[key]])));
+// The writes that save them: null takes one away.
+export function lookWrites(key, typed) {
+  const look = chosenLook(typed);
+  return Object.fromEntries(Object.entries(LOOK_FIELDS).map(([name, field]) => [`${field}/${key}`, look[name] ?? null]));
+}
 
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
 const isPoint = p => isNum(p?.x) && isNum(p?.y);
@@ -180,11 +192,11 @@ const point = p => ({ x: round1(p.x), y: round1(p.y) });
 // The one record written for a shot. `by` only when signed in (rules need it
 // once accounts exist). target: {kind, id} | null. push: feet the target is
 // pushed, with targetAt, where it stood (pushOps.js). sound: the skill's own,
-// left out when it goes with the effect; color likewise. lands: it hits
+// left out when it goes with the effect; color, fxSize and fxSpeed likewise. lands: it hits
 // something that is no token (a wall, or the ground for an area). caught:
 // everyone in the attack's area, as [{kind, id}], with x and y, where it stood,
 // for those that are pushed. help: nobody is hurt, so nobody shakes.
-export function fxEvent({ sid, mapId, from, to, effect, sound = null, color = null, target, lands = false, caught = [], attackName, uid, at, push = 0, targetAt = null, help = false }) {
+export function fxEvent({ sid, mapId, from, to, effect, sound = null, color, fxSize, fxSpeed, target, lands = false, caught = [], attackName, uid, at, push = 0, targetAt = null, help = false }) {
   const ev = {
     sid, mapId, from: point(from), to: point(to), effect,
     targetKind: target ? target.kind : null, targetId: target ? target.id : null,
@@ -192,7 +204,7 @@ export function fxEvent({ sid, mapId, from, to, effect, sound = null, color = nu
   };
   if (uid) ev.by = uid;
   if (isAttackSound(sound)) ev.sound = sound;
-  if (chosenColor(color)) ev.color = color;
+  Object.assign(ev, chosenLook({ color, fxSize, fxSpeed }));
   if (help) ev.help = true;
   if (lands) ev.lands = true;
   if (caught.length) ev.caught = caught.map(({ kind, id, x, y }) => ({ kind, id, ...(push && x !== undefined ? { x, y } : {}) }));
@@ -253,16 +265,16 @@ export function skillEdit(sheet, { range, long, dice, sound, area }) {
 
 // ---- monster attacks (stored on the library entry as attacks/<key>) ----
 
-// Tidy a form's input into {name, range, long, effect, color?, push?, dice?, sound?, area?},
+// Tidy a form's input into {name, range, long, effect, color?, fxSize?, fxSpeed?, push?, dice?, sound?, area?},
 // or null when the name or range is missing. An area that starts at the
 // attacker needs no range.
-export function cleanMonsterAttack({ name, range, long, effect, color, push, dice, sound, area }) {
+export function cleanMonsterAttack({ name, range, long, effect, color, fxSize, fxSpeed, push, dice, sound, area }) {
   const n = String(name ?? '').trim().slice(0, 40), covers = cleanArea(area);
   const r = cleanRange(range || (fromSelf(covers) ? covers.size : 0), long);
   if (!n || !r) return null;
   return {
     name: n, ...r, effect: chosenEffect(effect, { name: n, ...r }),
-    ...(chosenColor(color) ? { color } : {}),
+    ...chosenLook({ color, fxSize, fxSpeed }),
     ...(cleanPush(push) ? { push: cleanPush(push) } : {}),
     ...(cleanDice(dice) ? { dice: cleanDice(dice) } : {}),
     ...(isAttackSound(sound) ? { sound } : {}),
@@ -270,13 +282,13 @@ export function cleanMonsterAttack({ name, range, long, effect, color, push, dic
   };
 }
 
-// A library entry's attacks as [{key, name, range, long, effect, color?, push?, dice?, sound?, area?}], oldest
+// A library entry's attacks as [{key, name, range, long, effect, color?, fxSize?, fxSpeed?, push?, dice?, sound?, area?}], oldest
 // first (keys sort by creation time).
 export function monsterAttackList(lib) {
   return Object.entries(lib?.attacks || {})
     .filter(([, a]) => a && a.name && Number(a.range) >= 5)
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([key, a]) => ({ key, name: String(a.name), range: Number(a.range), long: Number(a.long) > Number(a.range) ? Number(a.long) : null, effect: a.effect, ...(a.color ? { color: a.color } : {}),
+    .map(([key, a]) => ({ key, name: String(a.name), range: Number(a.range), long: Number(a.long) > Number(a.range) ? Number(a.long) : null, effect: a.effect, ...chosenLook(a),
       ...(cleanPush(a.push) ? { push: cleanPush(a.push) } : {}), ...(a.dice ? { dice: String(a.dice) } : {}), ...(a.sound ? { sound: a.sound } : {}), ...(cleanArea(a.area) ? { area: cleanArea(a.area) } : {}) }));
 }
 
