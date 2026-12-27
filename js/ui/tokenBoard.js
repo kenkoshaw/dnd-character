@@ -7,7 +7,7 @@ import * as store from '../store.js';
 import { ctx, toast } from '../campaign.js';
 import { esc } from './esc.js';
 import { effective, tokenImage, hpText, attackText, boardActions, SHOVE, ago } from '../ddb.js';
-import { monsterAttackList, chosenEffect, skillEdit, cleanMonsterAttack } from '../attack.js';
+import { monsterAttackList, chosenEffect, chosenColor, skillEdit, cleanMonsterAttack } from '../attack.js';
 import { effectIcon } from '../fx/icons.js';
 import { charDataPath } from '../paths.js';
 import { setAttackHidden } from '../ddbSync.js';
@@ -89,7 +89,7 @@ function open(rail, who, openMonsters) {
 const head = (image, name) => `<div class="card-head"><img class="card-portrait" src="${esc(image)}" alt=""><h3>${esc(name)}</h3></div>`;
 const stats = rows => `<dl class="card-stats">${rows.filter(Boolean).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
 const hpBar = (cur, max) => `<div class="hpbar"><div style="width:${Math.max(0, Math.min(100, cur / max * 100)) || 0}%"></div></div>`;
-const cards = skills => `<div class="skills">${skills.map(s => `<button class="skill" data-key="${esc(s.key)}" aria-label="${esc(attackText(s, false))}"><img src="${effectIcon(s.effect)}" alt=""><span>${esc(s.name)}</span></button>`).join('')}</div>`;
+const cards = skills => `<div class="skills">${skills.map(s => `<button class="skill" data-key="${esc(s.key)}" aria-label="${esc(attackText(s, false))}"><img src="${effectIcon(s.effect, s.color)}" alt=""><span>${esc(s.name)}</span></button>`).join('')}</div>`;
 
 // ---- characters ----
 
@@ -157,7 +157,7 @@ function monsterHtml(m) {
 
 // ---- skills ----
 
-const characterSkills = ch => boardActions(ch).map(a => ({ ...a, effect: chosenEffect(ch.attackFx?.[a.key], a) }));
+const characterSkills = ch => boardActions(ch).map(a => ({ ...a, effect: chosenEffect(ch.attackFx?.[a.key], a), color: ch.attackColor?.[a.key] }));
 
 // What the skill popup needs to know about this board and may do with it.
 function skillHost(el, who) {
@@ -185,7 +185,8 @@ function skillHost(el, who) {
       }
       const sheet = boardActions({ ...find(who), attackEdits: null }).find(a => a.key === skill.key);
       const edit = skillEdit(sheet, typed);
-      return edit && store.patch(charDataPath(ctx.cid, who.id), { [`attackEdits/${skill.key}`]: edit, [`attackFx/${skill.key}`]: typed.effect });
+      return edit && store.patch(charDataPath(ctx.cid, who.id), { [`attackEdits/${skill.key}`]: edit, [`attackFx/${skill.key}`]: typed.effect,
+        [`attackColor/${skill.key}`]: chosenColor(typed.color, typed.effect) });
     },
     removeText: skill => `Are you sure you want to delete ${skill.name}? ${char ? 'You can bring it back under "Edit my character".'
       : `Every ${lib()?.label} loses it, and it can't be brought back.`}`,

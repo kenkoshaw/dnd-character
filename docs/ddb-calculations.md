@@ -163,8 +163,25 @@ with no name are skipped. A sheet without `actions` lists attacks only.
 ```
 definition.range.origin "Ranged" → rangeValue ft
                         "Touch"  → 5 ft
-                        "Self"   → rangeValue if set (cone/line from self), else skip
+                        "Self"   → rangeValue if set, else the area's size, else skip
 ```
+
+**Areas** ⚠️ (feet; `js/area.js`; field names from ddb-importer's `DDBSpell.ts`,
+`DDBFeatureActivity.ts` and `actions.ts`): stored as `area: {shape, size}` on an
+attack, left out when it has one target.
+
+- Spell: `definition.range.aoeType` (text) and `aoeValue`. Sphere and Cylinder:
+  a circle where you aim, or all round the attacker when `origin` is "Self".
+  Emanation: always all round. Cube and Square: where you aim, or in front of
+  the attacker for "Self". Cone and Line: from the attacker. A line is 5 ft wide
+  unless the description says "N feet wide".
+- Action: `range.aoeType` is a number (1 cone, 2 cube, 3 cylinder, 4 line,
+  5 sphere, 9 and 13 square, 14 emanation) and `range.aoeSize` the size; for a
+  line `range.range` is its length and `aoeSize` its width. No `range.range`
+  means from the attacker. An action with an area and damage dice (Breath
+  Weapon) is an attack even without `attackTypeRange`.
+- On the board an area is its true shape, also diagonally. A token is in it when
+  the centre of one of its squares is.
 
 **Pushes** ⚠️ (feet, whole squares, at most 60; `js/knockback.js`): stored as
 `push` on an attack, left out when there is none.

@@ -2,6 +2,7 @@
 // Every rule, and the evidence for it, is in docs/ddb-calculations.md.
 // Pure: no DOM, no Firebase, so node --test covers it.
 import { cleanPush, pushFeet } from './knockback.js';
+import { areaText, actionArea, cleanArea, fromSelf, spellArea } from './area.js';
 
 const ABILITIES = ['strength', 'dexterity', 'constitution', 'intelligence', 'wisdom', 'charisma']; // DDB stat ids 1–6
 const ACTIVATION = { 1: 'A', 3: 'BA', 4: 'R' }; // anything else is 'S' (special)
@@ -137,15 +138,16 @@ function spellDice(d, level) {
   return [...new Set(dice.filter(Boolean))].join(' + ');
 }
 
-// §6. Returns [{ key, name, range, long, act, save, push?, dice? }] in sheet order.
+// §6. Returns [{ key, name, range, long, act, save, push?, dice?, area? }] in sheet order.
 // push: feet it pushes the target away; left out when it doesn't.
 // dice: the damage dice as text, without bonuses; left out when the sheet has none.
+// area: what it covers (area.js); left out when it has one target.
 export function attacks(c) {
   const renames = new Map((c.characterValues || []).filter(v => v.typeId === 8).map(v => [String(v.valueId), v.value]));
   const nameOf = (id, fallback) => renames.get(String(id)) || fallback;
   const list = [];
-  const add = (key, name, range, long, act, { dice, save = false, push = 0 } = {}) =>
-    list.push({ key, name, range, long: long || null, act, save, ...(push ? { push } : {}), ...(dice ? { dice } : {}) });
+  const add = (key, name, range, long, act, { dice, save = false, push = 0, area = null } = {}) =>
+    list.push({ key, name, range, long: long || null, act, save, ...(push ? { push } : {}), ...(dice ? { dice } : {}), ...(area ? { area } : {}) });
   const martial = martialArtsDice(c);
   const level = sum((c.classes || []).map(k => num(k.level)));
   const repelling = (c.options?.class || []).some(o => o.definition?.name === 'Repelling Blast');
@@ -163,9 +165,10 @@ export function attacks(c) {
   for (const actions of Object.values(c.actions || {})) {
     for (const a of actions || []) {
       const push = pushFeet(a.description) || pushFeet(a.snippet);
-      if (a.attackTypeRange !== 1 && a.attackTypeRange !== 2 && !push) continue;
+      const area = actionArea(a.range);
+      if (a.attackTypeRange !== 1 && a.attackTypeRange !== 2 && !push && !(area && diceText(a.dice))) continue;
       const long = a.range?.longRange && a.range.longRange !== a.range.range ? a.range.longRange : null;
-      add(`a-${a.id}`, nameOf(a.id, a.name), a.range?.range || 5, long, ACTIVATION[a.activation?.activationType] || 'S', { dice: diceText(a.dice) || (a.isMartialArts ? martial : ''), push });
+      add(`a-${a.id}`, nameOf(a.id, a.name), a.range?.range || (fromSelf(area) ? area.size : 5), long, ACTIVATION[a.activation?.activationType] || 'S', { dice: diceText(a.dice) || (a.isMartialArts ? martial : ''), push, area, save: Boolean(area && a.saveStatId) });
     }
   }
   const spells = [
@@ -178,11 +181,11 @@ export function attacks(c) {
     const push = pushFeet(d.description) || (repelling && d.name === 'Eldritch Blast' ? 10 : 0);
     if (!d.requiresAttackRoll && !save && !push) continue;
     if (fromClass && !(d.level === 0 || s.prepared || s.alwaysPrepared)) continue;
-    const r = d.range || {};
-    const range = r.origin === 'Ranged' ? r.rangeValue : r.origin === 'Touch' ? 5 : r.origin === 'Self' ? r.rangeValue : null;
+    const r = d.range || {}, area = spellArea(d);
+    const range = r.origin === 'Ranged' ? r.rangeValue : r.origin === 'Touch' ? 5 : r.origin === 'Self' ? r.rangeValue || area?.size : null;
     if (!range) continue;
     const activation = s.activation?.activationType ?? d.activation?.activationType;
-    add(`s-${d.id}`, nameOf(d.id, d.name), range, null, ACTIVATION[activation] || 'S', { dice: spellDice(d, level), save, push });
+    add(`s-${d.id}`, nameOf(d.id, d.name), range, null, ACTIVATION[activation] || 'S', { dice: spellDice(d, level), save, push, area });
   }
   return list;
 }
@@ -229,10 +232,11 @@ export const SHOVE = Object.freeze({ key: 'shove', name: 'Shove', range: 5, long
 // range, or none.
 function withEdits(attack, edits) {
   if (!edits) return attack;
-  const { dice, ...rest } = attack;
+  const { dice, area: sheetArea, ...rest } = attack;
+  const area = edits.area ? cleanArea(edits.area) : sheetArea; // { shape: 'none' }: the player took it off
   const text = typeof edits.dice === 'string' ? edits.dice : dice;
   return {
-    ...rest, ...(text ? { dice: text } : {}), ...(edits.sound ? { sound: edits.sound } : {}),
+    ...rest, ...(text ? { dice: text } : {}), ...(edits.sound ? { sound: edits.sound } : {}), ...(area ? { area } : {}),
     ...(Number(edits.range) >= 5 ? { range: Number(edits.range), long: Number(edits.long) || null } : {}),
   };
 }
@@ -308,7 +312,11 @@ export function hpText(eff) {
 
 const ACT_LABEL = { A: 'action', BA: 'bonus action', R: 'reaction', S: 'special' };
 // "5 ft", or "20/60 ft": normal range / long range. The first is not a minimum.
-export const rangeText = a => `${a.long ? `${a.range}/${a.long}` : a.range} ft`;
+// With an area: "150 ft · 20 ft radius", or "15 ft cone" from the attacker.
+export function rangeText(a) {
+  const area = areaText(a.area);
+  return [area && fromSelf(a.area) ? '' : `${a.long ? `${a.range}/${a.long}` : a.range} ft`, area].filter(Boolean).join(' · ');
+}
 
 // "Fire Bolt · 1d10 · 120 ft · action" (caller escapes it). withAct false
 // leaves out "· action" where a heading already says it.

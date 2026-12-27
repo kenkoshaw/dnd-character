@@ -1,7 +1,7 @@
 import { ctx } from '../campaign.js';
 import * as store from '../store.js';
 import { playEffect, playDeath, hitReaction } from '../fx/effects.js';
-import { playableEvent, FX_MAX_AGE_MS } from '../attack.js';
+import { playableEvent, eventHits, FX_MAX_AGE_MS } from '../attack.js';
 import { cellOf, cellKey } from '../geometry.js';
 
 const HIDDEN_SHOT_DELAY_MS = 300;
@@ -17,21 +17,22 @@ export function createFxLayer(worldEl) {
   function play(ev) {
     if (!ctx.grid || !playableEvent(ev, { now: store.serverNow(), viewMapId: ctx.viewMapId })) return;
     const mapId = ev.mapId;
-    const targetId = ev.targetId == null ? null : String(ev.targetId);
+    const hits = eventHits(ev);
     const react = () => {
-      if (targetId === null || ctx.viewMapId !== mapId) return; // looking at another room by now
-      const kind = ev.targetKind === 'monster' ? 'monster' : 'char';
-      const attr = kind === 'monster' ? 'data-monster-id' : 'data-char-id';
-      hitReaction(ctx.world.el.querySelector(`[${attr}="${CSS.escape(targetId)}"]`), `${kind}:${targetId}`); // null when not drawn (fogged)
+      if (ctx.viewMapId !== mapId) return; // looking at another room by now
+      hits.forEach(({ kind, id }, i) => {
+        const attr = kind === 'monster' ? 'data-monster-id' : 'data-char-id';
+        hitReaction(ctx.world.el.querySelector(`[${attr}="${CSS.escape(id)}"]`), `${kind}:${id}`, i > 0); // null when not drawn (fogged)
+      });
     };
     // A shot from a fogged square would give a hidden monster away: players
     // see no projectile, only the hit land after a short delay.
     const c = cellOf(ev.from.x, ev.from.y, ctx.grid);
     if (ctx.role?.kind !== 'dm' && !ctx.revealed.has(cellKey(c.col, c.row))) {
-      if (targetId !== null) setTimeout(react, HIDDEN_SHOT_DELAY_MS);
+      if (hits.length) setTimeout(react, HIDDEN_SHOT_DELAY_MS);
       return;
     }
-    playEffect(el, ev.effect, ev.from, ev.to, { cellPx: ctx.grid.cellPx, hit: targetId !== null, sound: ev.sound }).then(react);
+    playEffect(el, ev.effect, ev.from, ev.to, { cellPx: ctx.grid.cellPx, hit: hits.length > 0 || ev.lands === true, color: ev.color, sound: ev.sound }).then(react);
   }
 
   // A monster was killed (monsterOps.js). Players see it only on a square they

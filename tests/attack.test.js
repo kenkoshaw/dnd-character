@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   reachPx, maxRangeFt, distFt, visibleMonsterTargets, characterTargets, aimProblem, computeAim,
-  chosenEffect, fxEvent, playableEvent, cleanMonsterAttack, monsterAttackList, newAttackKey, skillEdit,
+  chosenEffect, chosenColor, inTheWay, eventHits, fxEvent, playableEvent, cleanMonsterAttack, monsterAttackList, newAttackKey, skillEdit,
   FX_MAX_AGE_MS,
 } from '../js/attack.js';
 
@@ -186,9 +186,9 @@ test('computeAim: pointer on the attacker itself does not throw', () => {
 
 test('chosenEffect: the saved choice, else the default for the attack', () => {
   assert.equal(chosenEffect('fireball', { name: 'Longbow', range: 150, long: 600 }), 'fireball');
-  assert.equal(chosenEffect(undefined, { name: 'Longbow', range: 150, long: 600 }), 'arrow');
-  assert.equal(chosenEffect('not-an-effect', { name: 'Shortsword', range: 5 }), 'slash');
-  assert.equal(chosenEffect(null, { name: 'Unarmed Strike', range: 5 }), 'punch');
+  assert.equal(chosenEffect(undefined, { name: 'Longbow', range: 150, long: 600 }), 'arrow-1');
+  assert.equal(chosenEffect('not-an-effect', { name: 'Shortsword', range: 5 }), 'pierce-1');
+  assert.equal(chosenEffect(null, { name: 'Unarmed Strike', range: 5 }), 'punch-1');
 });
 
 test('fxEvent: the shape written to campaigns/<cid>/fx, `by` only when signed in', () => {
@@ -248,7 +248,7 @@ test('cleanMonsterAttack: needs a name and a range of at least 5 ft; long only w
   assert.equal(cleanMonsterAttack({ name: 'x', range: '' }), null);
   assert.equal(cleanMonsterAttack({ name: 'x', range: '0' }), null);
   assert.equal(cleanMonsterAttack({ name: 'x', range: 'abc' }), null);
-  assert.equal(cleanMonsterAttack({ name: 'Firebolt', range: '120', effect: 'nope' }).effect, 'firebolt'); // default by name
+  assert.equal(cleanMonsterAttack({ name: 'Firebolt', range: '120', effect: 'nope' }).effect, 'fire-1'); // default by name
   assert.equal(cleanMonsterAttack({ name: 'x'.repeat(80), range: '5' }).name.length, 40);
 });
 
@@ -312,4 +312,58 @@ test('monster attacks keep a damage roll and a sound', () => {
   assert.deepEqual(bite, { name: 'Bite', range: 5, long: null, effect: 'claws', dice: '1d6 + 2', sound: 'claw' });
   assert.deepEqual(monsterAttackList({ attacks: { k: bite } }), [{ key: 'k', ...bite }]);
   assert.equal('sound' in cleanMonsterAttack({ name: 'Bite', range: 5, sound: 'death' }), false);
+});
+
+// ---- who else is hit, and walls ----
+
+const token = (kind, id, col, row, r = 22.5) => ({ kind, id, ...centre(col, row), r });
+
+test('visibleMonsterTargets: the DM (no fog set) gets them all', () => {
+  const monsters = { a: { ...centre(1, 0), libRef: 'g' }, b: { ...centre(9, 9), libRef: 'g' } };
+  assert.equal(visibleMonsterTargets(monsters, { g: {} }, grid, null).length, 2);
+});
+
+test('inTheWay: a friend is hit only when pointed at; foes always stop a shot', () => {
+  const foe = token('monster', 'm', 4, 0), friend = token('char', 'f', 2, 0);
+  assert.deepEqual(inTheWay([foe], [friend], centre(4, 0)), [foe]);
+  assert.deepEqual(inTheWay([foe], [friend], centre(2, 0)), [foe, friend]);
+  const shot = pointer => computeAim({ from: centre(0, 0), pointer, attack: { range: 60 }, grid, targets: inTheWay([foe], [friend], pointer) }).target?.id;
+  assert.equal(shot(centre(4, 0)), 'm');
+  assert.equal(shot(centre(2, 0)), 'f');
+});
+
+test('computeAim: it lands on the body of a token, and just short of a wall', () => {
+  const from = centre(0, 0), foe = token('monster', 'm', 4, 0, 25);
+  const r = computeAim({ from, pointer: centre(6, 0), attack: { range: 60 }, grid, targets: [foe] });
+  near(r.end.x, foe.x - 25);
+  near(r.landing.x, foe.x);
+  const big = computeAim({ from, pointer: centre(6, 0), attack: { range: 60 }, grid, targets: [{ ...foe, r: 100 }] });
+  near(big.landing.x, foe.x - 75, 'half a square into a huge one');
+  const wall = computeAim({ from, pointer: centre(6, 0), attack: { range: 60 }, grid, walls: new Set(['v_3_0']) });
+  assert.equal(wall.stoppedBy, 'wall');
+  near(wall.landing.x, 10 + 3 * 50 - 2);
+});
+
+test('fxEvent and eventHits: colour, wall and everyone it hits', () => {
+  const base = { sid: 's', mapId: 'm', from: { x: 0, y: 0 }, to: { x: 1, y: 1 }, effect: 'fire-2', target: null, attackName: 'Fire', at: 1 };
+  const plain = fxEvent(base);
+  for (const key of ['color', 'lands', 'caught']) assert.equal(key in plain, false);
+  assert.equal(fxEvent({ ...base, color: '#00ff00' }).color, '#00ff00');
+  assert.equal('color' in fxEvent({ ...base, color: 'green' }), false);
+  assert.equal('color' in fxEvent({ ...base, effect: 'fireball', color: '#00ff00' }), false);
+  const full = fxEvent({ ...base, target: { kind: 'monster', id: 'a' }, caught: [token('char', 'b', 1, 1)], lands: true });
+  assert.deepEqual(full.caught, [{ kind: 'char', id: 'b' }]);
+  assert.equal(full.lands, true);
+  assert.deepEqual(eventHits(full), [{ kind: 'monster', id: 'a' }, { kind: 'char', id: 'b' }]);
+  assert.deepEqual(eventHits(plain), []);
+  assert.deepEqual(eventHits({ targetKind: 'char', targetId: 'x' }), [{ kind: 'char', id: 'x' }]); // sent by an older window
+});
+
+test('a colour is kept on an NPC attack only when it can be used', () => {
+  const a = { name: 'Burn', range: 30, effect: 'fire-1' };
+  assert.equal(cleanMonsterAttack({ ...a, color: '#112233' }).color, '#112233');
+  assert.equal('color' in cleanMonsterAttack({ ...a, color: null }), false);
+  assert.equal('color' in cleanMonsterAttack({ ...a, effect: 'firebolt', color: '#112233' }), false);
+  assert.equal(monsterAttackList({ attacks: { k: { ...a, color: '#112233' } } })[0].color, '#112233');
+  assert.equal(chosenColor(undefined, 'fire-1'), null);
 });

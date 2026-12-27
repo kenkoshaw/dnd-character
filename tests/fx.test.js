@@ -1,26 +1,37 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EFFECTS, effectById, defaultEffect, isEffectId, playEffect, hitReaction, resumeHit } from '../js/fx/effects.js';
+import { playEffect, hitReaction, resumeHit } from '../js/fx/effects.js';
+import { EFFECTS, EFFECT_GROUPS, effectById, defaultEffect, isEffectId, canRecolour, effectColor, impactTime } from '../js/fx/catalogue.js';
+import { paintFrame } from '../js/fx/stage.js';
+import { isColor, shades } from '../js/fx/kit.js';
 import { effectIcon, ICON_IDS } from '../js/fx/icons.js';
 import { ATTACK_SOUNDS, SOUND_IDS, HIT_SOUND_IDS, playSound, playHitSound, setMuted, isMuted } from '../js/fx/sounds.js';
 
-const WANTED = ['arrow', 'bolt', 'dagger', 'firebolt', 'fireball', 'missile', 'lightning', 'ice', 'acid', 'eldritch', 'radiant', 'slash', 'punch', 'claws'];
+// The first effects, which saved attacks may still use, and the painted ones Ben picked.
+const ORIGINALS = ['arrow', 'bolt', 'dagger', 'firebolt', 'fireball', 'missile', 'lightning', 'ice', 'acid', 'eldritch', 'radiant', 'slash', 'punch', 'claws'];
 
-test('EFFECTS: the 14 effects, unique ids and labels, valid kind, existing sound', () => {
-  assert.deepEqual(EFFECTS.map(e => e.id).sort(), [...WANTED].sort());
+const PAINTED = `slash-1 slash-2 cleave-2 cleave-3 pierce-1 pierce-2 pierce-3 smash-1 smash-2 smash-3 punch-1 punch-3 claws-1 claws-2 bite-2
+  arrow-1 arrow-2 arrow-3 bolt-2 bolt-3 dagger-2 dagger-3 javelin-2 javelin-3 stone-1 stone-2 stone-3 whip-1 gust-1 gust-2 gust-3
+  fire-1 fire-2 fire-3 ice-1 ice-2 ice-3 lightning-2 lightning-3 water-1 water-3 earth-1 earth-2 earth-3 poison-1 poison-3
+  arcane-1 arcane-2 arcane-3 shadow-1 shadow-3`.split(/\s+/);
+
+test('EFFECTS: the originals and the painted ones, unique ids and labels, valid kind, existing sound', () => {
+  assert.deepEqual(EFFECTS.map(e => e.id).sort(), [...ORIGINALS, ...PAINTED].sort());
+  assert.equal(EFFECT_GROUPS.flatMap(g => g.effects).length, EFFECTS.length);
   assert.equal(new Set(EFFECTS.map(e => e.label)).size, EFFECTS.length);
   for (const e of EFFECTS) {
     assert.ok(['ranged', 'melee'].includes(e.kind), e.id);
     assert.ok(SOUND_IDS.includes(e.sound), `${e.id} uses unknown sound ${e.sound}`);
+    assert.ok(isColor(e.color), e.id);
+    assert.equal(canRecolour(e.id), PAINTED.includes(e.id), e.id);
   }
-  assert.deepEqual(EFFECTS.filter(e => e.kind === 'melee').map(e => e.id).sort(), ['claws', 'punch', 'slash']);
+  assert.equal(new Set(EFFECTS.map(e => e.label.toLowerCase())).size, EFFECTS.length); // told apart when read out
 });
 
-test('every effect has a picture of its own, and unknown ids get the default one', () => {
-  assert.deepEqual([...ICON_IDS].sort(), [...WANTED].sort());
-  assert.equal(new Set(WANTED.map(effectIcon)).size, WANTED.length);
-  for (const id of WANTED) assert.match(effectIcon(id), /^data:image\/svg\+xml,[^"<>\s]*$/); // safe inside src="…"
-  assert.equal(effectIcon('nope'), effectIcon('missile'));
+test('every original effect has a picture of its own', () => {
+  assert.deepEqual([...ICON_IDS].sort(), [...ORIGINALS].sort());
+  assert.equal(new Set(ORIGINALS.map(effectIcon)).size, ORIGINALS.length);
+  for (const id of ORIGINALS) assert.match(effectIcon(id), /^data:image\/svg\+xml,[^"<>\s]*$/); // safe inside src="…"
 });
 
 test('SOUND_IDS: attack sounds and three hit sounds exist', () => {
@@ -32,33 +43,39 @@ test('SOUND_IDS: attack sounds and three hit sounds exist', () => {
   for (const id of HIT_SOUND_IDS) assert.ok(SOUND_IDS.includes(id), id);
 });
 
-test('defaultEffect: melee -> slash, long-range weapon -> arrow, else magic missile', () => {
-  assert.equal(defaultEffect({ range: 5, long: null }), 'slash');
-  assert.equal(defaultEffect({ range: 10, long: null }), 'slash');   // reach weapon
-  assert.equal(defaultEffect({ range: 5, long: 20 }), 'slash');      // melee check wins
-  assert.equal(defaultEffect({ range: 80, long: 320 }), 'arrow');
-  assert.equal(defaultEffect({ range: 20, long: 60 }), 'arrow');     // thrown weapon
-  assert.equal(defaultEffect({ range: 120, long: null }), 'missile'); // spell
-  assert.equal(defaultEffect({}), 'missile');
-  assert.equal(defaultEffect(null), 'missile');
+test('defaultEffect: melee -> slash, long-range weapon -> arrow, else arcane orb', () => {
+  assert.equal(defaultEffect({ range: 5, long: null }), 'slash-1');
+  assert.equal(defaultEffect({ range: 10, long: null }), 'slash-1');   // reach weapon
+  assert.equal(defaultEffect({ range: 5, long: 20 }), 'slash-1');      // melee check wins
+  assert.equal(defaultEffect({ range: 80, long: 320 }), 'arrow-1');
+  assert.equal(defaultEffect({ range: 20, long: 60 }), 'arrow-1');     // thrown weapon
+  assert.equal(defaultEffect({ range: 120, long: null }), 'arcane-1'); // spell
+  assert.equal(defaultEffect({}), 'arcane-1');
+  assert.equal(defaultEffect(null), 'arcane-1');
 });
 
 test('defaultEffect: the attack name picks a closer match first', () => {
-  assert.equal(defaultEffect({ name: 'Unarmed Strike', range: 5 }), 'punch');
-  assert.equal(defaultEffect({ name: 'Mantis Kick', range: 5 }), 'punch');
-  assert.equal(defaultEffect({ name: 'Claws of Fury', range: 5 }), 'claws');
-  assert.equal(defaultEffect({ name: 'Light Crossbow', range: 80, long: 320 }), 'bolt');
-  assert.equal(defaultEffect({ name: 'Dagger', range: 20, long: 60 }), 'dagger');
-  assert.equal(defaultEffect({ name: 'Fire Bolt', range: 120 }), 'firebolt');
-  assert.equal(defaultEffect({ name: 'Ray of Frost', range: 60 }), 'ice');
-  assert.equal(defaultEffect({ name: 'Longsword', range: 5 }), 'slash');
-  assert.equal(defaultEffect({ name: 'Longbow', range: 150, long: 600 }), 'arrow');
+  assert.equal(defaultEffect({ name: 'Unarmed Strike', range: 5 }), 'punch-1');
+  assert.equal(defaultEffect({ name: 'Mantis Kick', range: 5 }), 'punch-1');
+  assert.equal(defaultEffect({ name: 'Claws of Fury', range: 5 }), 'claws-1');
+  assert.equal(defaultEffect({ name: 'Light Crossbow', range: 80, long: 320 }), 'bolt-2');
+  assert.equal(defaultEffect({ name: 'Dagger', range: 20, long: 60 }), 'dagger-2');
+  assert.equal(defaultEffect({ name: 'Fire Bolt', range: 120 }), 'fire-1');
+  assert.equal(defaultEffect({ name: 'Ray of Frost', range: 60 }), 'ice-1');
+  assert.equal(defaultEffect({ name: 'Longsword', range: 5 }), 'slash-1');
+  assert.equal(defaultEffect({ name: 'Longbow', range: 150, long: 600 }), 'arrow-1');
+  assert.equal(defaultEffect({ name: 'Greataxe', range: 5 }), 'cleave-2');
+  assert.equal(defaultEffect({ name: 'Handaxe', range: 20, long: 60 }), 'javelin-2');
+  assert.equal(defaultEffect({ name: 'Warhammer', range: 5 }), 'smash-1');
+  assert.equal(defaultEffect({ name: 'Bite', range: 5 }), 'bite-2');
+  assert.equal(defaultEffect({ name: 'Fireball', range: 150 }), 'fire-2');
+  assert.equal(defaultEffect({ name: 'Firearm', range: 30, long: 90 }), 'arrow-1');
 });
 
 test('effectById: known id, unknown id falls back to the default', () => {
   assert.equal(effectById('ice').id, 'ice');
-  assert.equal(effectById('no-such-effect').id, 'missile');
-  assert.equal(effectById(undefined).id, 'missile');
+  assert.equal(effectById('no-such-effect').id, 'arcane-1');
+  assert.equal(effectById(undefined).id, 'arcane-1');
   assert.ok(isEffectId('claws'));
   assert.ok(!isEffectId('no-such-effect'));
 });
@@ -125,7 +142,7 @@ const flush = () => new Promise(r => setTimeout(r, 5));
 test('each effect: resolves, then removes every element it added', async () => {
   const doc = fakeDoc();
   for (const hit of [true, false]) {
-    for (const e of EFFECTS) {
+    for (const e of EFFECTS.filter(x => !x.paint)) {
       const layer = doc.layer();
       const p = playEffect(layer, e.id, { x: 100, y: 100 }, { x: 460, y: 220 }, { cellPx: 60, hit });
       assert.equal(layer.children.length, 1, e.id);
@@ -139,7 +156,7 @@ test('each effect: resolves, then removes every element it added', async () => {
 
 test('effects survive a zero-length shot and odd options', async () => {
   const doc = fakeDoc();
-  for (const e of EFFECTS) {
+  for (const e of EFFECTS.filter(x => !x.paint)) {
     const layer = doc.layer();
     const p = playEffect(layer, e.id, { x: 50, y: 50 }, { x: 50, y: 50 }, { cellPx: 0 });
     doc.pending.splice(0).forEach(f => f());
@@ -159,4 +176,51 @@ test('at most 8 effects at once: the oldest is dropped and its promise resolves'
   doc.pending.splice(0).forEach(f => f());
   await flush();
   assert.equal(layer.children.length, 0);
+});
+
+// ---- the painted effects, drawn on a canvas that only takes notes
+
+test('effectColor: a chosen colour only where it may change, and only a real one', () => {
+  const fire = effectById('fire-1'), old = effectById('firebolt');
+  assert.equal(effectColor(fire, '#00ff00'), '#00ff00');
+  for (const bad of [null, undefined, 'red', '#fff', '#00ff00"><b>', 7]) assert.equal(effectColor(fire, bad), fire.color);
+  assert.equal(effectColor(old, '#00ff00'), old.color);
+  assert.deepEqual(shades('#808080'), { deep: '#2d2d2d', dark: '#575757', base: '#808080', light: '#c0c0c0', core: '#f2f2f2' });
+});
+
+test('impactTime: longer over a longer way, within bounds; the same up close for melee', () => {
+  const fire = effectById('fire-1'), slash = effectById('slash-1');
+  assert.ok(impactTime(fire, 4) < impactTime(fire, 10));
+  assert.equal(impactTime(fire, 1000), 1200);
+  assert.equal(impactTime(slash, 0), impactTime(slash, 9));
+});
+
+test('painted effects: every frame draws real numbers in the chosen colour, and a miss has no impact', t => {
+  globalThis.Path2D ??= class { constructor(d) { assert.doesNotMatch(d, /NaN|undefined|Infinity/); } };
+  let calls, colors;
+  const g = new Proxy({ globalAlpha: 1 }, {
+    get: (o, name) => (name in o ? o[name] : (...args) => {
+      calls++;
+      for (const a of args) if (typeof a === 'number') assert.ok(Number.isFinite(a), String(name));
+      if (name === 'arc') assert.ok(args[2] >= 0, 'radius');
+      return { addColorStop() {} };
+    }),
+    set: (o, name, v) => { if (/Style$/.test(name)) colors.add(v); if (typeof v === 'number') assert.ok(Number.isFinite(v), name); o[name] = v; return true; },
+  });
+  for (const def of EFFECTS.filter(e => e.paint)) {
+    for (const to of [{ x: 5, y: 5 }, { x: 400, y: -120 }]) {
+      const cells = Math.hypot(to.x - 5, to.y - 5) / 50, impact = impactTime(def, cells);
+      const draw = (ms, hit) => {
+        calls = 0; colors = new Set();
+        paintFrame(g, def, { u: 50, from: { x: 5, y: 5 }, to, impact, hit, color: '#12ab34', ms });
+        return calls;
+      };
+      let drawn = 0;
+      for (let ms = 0; ms <= impact + def.tail; ms += 20) drawn += draw(ms, true);
+      assert.ok(drawn > 0, def.id);
+      draw(impact * 0.6, true);
+      assert.ok(colors.has('#12ab34') && !colors.has(def.color), `${def.id} takes the colour`);
+      if (def.id !== 'earth-2') assert.ok(draw(impact + 40, true) > draw(impact + 40, false), `${def.id} lands only on a hit`);
+    }
+  }
 });

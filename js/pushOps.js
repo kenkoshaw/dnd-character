@@ -6,15 +6,18 @@ import { ctx, fallbackRoom, toast } from './campaign.js';
 import { roomOf } from './rooms.js';
 import { recordMove } from './moves.js';
 import { pushedTo } from './knockback.js';
-import { FX_MAX_AGE_MS } from './attack.js';
+import { FX_MAX_AGE_MS, eventPushes } from './attack.js';
 
 const PUSH_DELAY_MS = 450; // about when the blow lands
 
 export function applyPush(ev) {
-  if (!(ev?.push > 0) || !ev.targetAt || !ctx.meta?.owner || ctx.meta.owner !== ctx.uid) return;
+  const pushes = eventPushes(ev);
+  if (!pushes.length || !ctx.meta?.owner || ctx.meta.owner !== ctx.uid) return;
   if (!(store.serverNow() - ev.at <= FX_MAX_AGE_MS)) return;
   const cid = ctx.cid;
-  setTimeout(() => { if (ctx.cid === cid) push(ev).catch(err => toast(err.message)); }, PUSH_DELAY_MS);
+  setTimeout(async () => {
+    try { for (const hit of pushes) if (ctx.cid === cid) await push(ev, hit); } catch (err) { toast(err.message); }
+  }, PUSH_DELAY_MS);
 }
 
 // The room's grid, walls, size and monsters, also when it isn't the one on screen.
@@ -26,7 +29,8 @@ async function roomState(mapId) {
   return { grid, walls: new Set(Object.keys(walls || {})), mapSize: { w, h }, monsters: monsters || {} };
 }
 
-async function push(ev) {
+// hit: {kind, id, x, y}, one token it pushes and where that stood.
+async function push(ev, hit) {
   const { grid, walls, mapSize, monsters } = await roomState(ev.mapId);
   if (!grid) return;
   const chars = Object.entries(ctx.characters)
@@ -35,9 +39,9 @@ async function push(ev) {
   const mons = Object.entries(monsters)
     .map(([id, m]) => ({ kind: 'monster', id, name: ctx.monsterLib?.[m.libRef]?.label || 'NPC', x: m.x, y: m.y, size: m.size || 1 }));
   const all = [...chars, ...mons];
-  const target = all.find(t => t.kind === ev.targetKind && t.id === ev.targetId);
+  const target = all.find(t => t.kind === hit.kind && t.id === hit.id);
   // Moved since the shot: pushed already (a second window of mine), or gone.
-  if (!target || Math.hypot(target.x - ev.targetAt.x, target.y - ev.targetAt.y) > 1) return;
+  if (!target || Math.hypot(target.x - hit.x, target.y - hit.y) > 1) return;
   // A player pushes monsters only, from where their own character stands.
   if (ev.by !== ctx.uid && !(target.kind === 'monster'
     && chars.some(c => c.owner === ev.by && Math.hypot(c.x - ev.from.x, c.y - ev.from.y) < grid.cellPx))) return;

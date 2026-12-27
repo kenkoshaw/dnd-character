@@ -1,60 +1,11 @@
-// Attack effects: a few SVG elements animated with the Web Animations API,
-// drawn inside a world-space layer so they pan and zoom with the map.
+// Plays attack effects in a world-space layer, so they pan and zoom with the
+// map. Which effects there are: catalogue.js. The painted ones are drawn frame
+// by frame on a canvas (paintWeapons.js, paintMagic.js); the first ones, below,
+// are a few SVG elements animated with the Web Animations API.
 // Nothing here runs at import time, so the pure parts work in Node.
 import { playSound, playHitSound, isAttackSound } from './sounds.js';
-
-// kind: 'ranged' flies from attacker to target, 'melee' plays at the target.
-// color is used by the reduced-motion version.
-export const EFFECTS = Object.freeze([
-  { id: 'arrow',     label: 'Arrow',          kind: 'ranged', sound: 'twang',   color: '#c9a36b' },
-  { id: 'bolt',      label: 'Crossbow bolt',  kind: 'ranged', sound: 'thunk',   color: '#9aa0aa' },
-  { id: 'dagger',    label: 'Thrown dagger',  kind: 'ranged', sound: 'whoosh',  color: '#e8edf5' },
-  { id: 'firebolt',  label: 'Fire bolt',      kind: 'ranged', sound: 'fire',    color: '#ff8a1e' },
-  { id: 'fireball',  label: 'Fireball',       kind: 'ranged', sound: 'fire',    color: '#ff5a00' },
-  { id: 'missile',   label: 'Magic missile',  kind: 'ranged', sound: 'magic',   color: '#6fc3ff' },
-  { id: 'lightning', label: 'Lightning',      kind: 'ranged', sound: 'thunder', color: '#a9c4ff' },
-  { id: 'ice',       label: 'Ice shard',      kind: 'ranged', sound: 'ice',     color: '#aee8ff' },
-  { id: 'acid',      label: 'Acid splash',    kind: 'ranged', sound: 'splash',  color: '#7bd32a' },
-  { id: 'eldritch',  label: 'Eldritch blast', kind: 'ranged', sound: 'zap',     color: '#b45cff' },
-  { id: 'radiant',   label: 'Radiant beam',   kind: 'ranged', sound: 'magic',   color: '#ffe9a0' },
-  { id: 'slash',     label: 'Sword slash',    kind: 'melee',  sound: 'swish',   color: '#f4f8ff' },
-  { id: 'punch',     label: 'Punch',          kind: 'melee',  sound: 'punch',   color: '#ffd23f' },
-  { id: 'claws',     label: 'Claws',          kind: 'melee',  sound: 'claw',    color: '#ff3b3b' },
-]);
-
-const FALLBACK = 'missile';
-const BY_ID = new Map(EFFECTS.map(e => [e.id, e]));
-
-export const isEffectId = id => BY_ID.has(id);
-// Unknown or missing ids fall back to the default effect (magic missile).
-export const effectById = id => BY_ID.get(id) || BY_ID.get(FALLBACK);
-
-// attack: { range, long } in feet. Melee (reach 10 ft or less) -> slash;
-// a weapon with a long range -> arrow; anything else (spells) -> magic missile.
-// The attack's name picks a closer match first (a punch for an unarmed
-// strike, claws for claws), then range decides.
-const BY_NAME = [
-  [/crossbow/i, 'bolt'],
-  [/dagger|knife|dart|javelin|handaxe|throw/i, 'dagger'],
-  [/claw|talon|bite|fang|rend/i, 'claws'],
-  [/unarmed|punch|fist|kick|jab|slam|strike|shove/i, 'punch'],
-  [/fire ?bolt/i, 'firebolt'],
-  [/fireball/i, 'fireball'],
-  [/eldritch/i, 'eldritch'],
-  [/lightning|shock|thunder/i, 'lightning'],
-  [/ray of frost|ice|frost|cold/i, 'ice'],
-  [/acid|poison/i, 'acid'],
-  [/radiant|sacred|guiding|holy|sun/i, 'radiant'],
-];
-
-export function defaultEffect(attack) {
-  const byName = BY_NAME.find(([re]) => re.test(String(attack?.name || '')));
-  if (byName) return byName[1];
-  const range = Number(attack?.range);
-  if (range <= 10) return 'slash';
-  if (Number(attack?.long) > range) return 'arrow';
-  return FALLBACK;
-}
+import { effectById, effectColor, impactTime } from './catalogue.js';
+import { runPainted } from './stage.js';
 
 // ---------------------------------------------------------------- drawing
 
@@ -468,36 +419,48 @@ function dispose(e) {
   for (const a of e.anims) { try { a.cancel(); } catch { /* already gone */ } }
   e.root.remove();
   e.resolve();
+  e.onEnd?.();
 }
 
 // Draw effect `id` inside world-space layer `layerEl`, from -> to in world
-// pixels ({x, y}). cellPx sizes everything; hit (default true) = the attack
-// lands, so ranged effects end with an impact burst (fireball always bursts).
-// The effect's sound plays at launch, unless silent. Resolves at the impact moment, then the
-// effect removes its own elements. Never rejects.
-export function playEffect(layerEl, id, from, to, { cellPx = 50, hit = true, sound = null, silent = false } = {}) {
+// pixels ({x, y}). cellPx sizes everything; hit (default true) = it lands on
+// something, so it ends with an impact (the original fireball always bursts).
+// color: '#rrggbb' instead of the effect's own, for the painted ones.
+// The effect's sound plays at launch, unless silent. speed: 1 is normal.
+// Resolves at the impact moment, then the effect removes its own elements and
+// calls onEnd. Never rejects.
+export function playEffect(layerEl, id, from, to, { cellPx = 50, hit = true, color = null, sound = null, silent = false, speed = 1, onEnd = null } = {}) {
   const def = effectById(id);
   if (!silent) playSound(isAttackSound(sound) ? sound : def.sound);
   const doc = layerEl?.ownerDocument;
-  if (!doc || !from || !to) return Promise.resolve();
-  let root = null;
+  if (!doc || !from || !to) { onEnd?.(); return Promise.resolve(); }
+  const entry = { root: null, anims: [], resolve: () => {}, timer: 0, onEnd };
   try {
     const u = cellPx > 0 ? cellPx : 50;
-    root = doc.createElementNS(NS, 'svg');
-    root.setAttribute('style', 'position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none');
-    layerEl.appendChild(root);
     const p0 = { x: num(from.x, 0), y: num(from.y, 0) }, p1 = { x: num(to.x, 0), y: num(to.y, 0) };
-    const c = makeCtx(doc, root, p0, p1, u, hit !== false);
-    const impactMs = reducedMotion() ? simple(c, def) : B[def.id](c);
-    let resolve;
-    const done = new Promise(r => { resolve = r; });
-    const entry = { root, anims: c.anims, resolve, timer: setTimeout(resolve, impactMs) };
+    const tint = effectColor(def, color);
+    let impactMs;
+    if (def.paint && !reducedMotion()) {
+      impactMs = impactTime(def, Math.hypot(p1.x - p0.x, p1.y - p0.y) / u);
+      entry.root = runPainted(layerEl, def, { u, from: p0, to: p1, impact: impactMs, hit: hit !== false, color: tint, speed }, () => dispose(entry));
+    } else {
+      const root = entry.root = doc.createElementNS(NS, 'svg');
+      root.setAttribute('style', 'position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none');
+      layerEl.appendChild(root);
+      const c = makeCtx(doc, root, p0, p1, u, hit !== false);
+      impactMs = reducedMotion() ? simple(c, { ...def, color: tint }) : B[def.id](c);
+      entry.anims = c.anims;
+      if (speed !== 1) c.anims.forEach(a => { a.playbackRate = speed; });
+      Promise.allSettled(c.anims.map(a => a.finished)).then(() => dispose(entry));
+    }
+    const done = new Promise(r => { entry.resolve = r; });
+    entry.timer = setTimeout(entry.resolve, impactMs / speed);
     active.push(entry);
     while (active.length > MAX_ACTIVE) dispose(active[0]); // oldest dropped
-    Promise.allSettled(c.anims.map(a => a.finished)).then(() => dispose(entry));
     return done;
   } catch {
-    root?.remove();
+    entry.root?.remove();
+    onEnd?.();
     return Promise.resolve();
   }
 }
@@ -510,10 +473,11 @@ const hitUntil = new Map(); // 'char:<id>' | 'monster:<id>' -> Date.now() when i
 
 // Shake and red glow on a token for ~600 ms (CSS class .hit) plus a hit
 // sound. Calling it again restarts the animation. key ('kind:id') lets
-// resumeHit carry the shake over to a rebuilt token element.
-export function hitReaction(tokenEl, key) {
+// resumeHit carry the shake over to a rebuilt token element. silent: one of
+// several hit at once, whose sound already plays.
+export function hitReaction(tokenEl, key, silent = false) {
   if (!tokenEl?.classList) return;
-  playHitSound();
+  if (!silent) playHitSound();
   clearTimeout(hitTimers.get(tokenEl));
   tokenEl.classList.remove('hit');
   tokenEl.style.animationDelay = '';

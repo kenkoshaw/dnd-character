@@ -132,7 +132,7 @@ test('effects play in their picture after a second under the mouse, for you only
     await box.hover({ force: true }); // a tile's radio button lies over its picture
     await player.waitForTimeout(600);
     await expect(stage).toHaveCount(0);
-    await expect(stage.locator('svg')).not.toHaveCount(0);
+    await expect(stage.locator('svg, canvas')).not.toHaveCount(0);
     const [a, b] = [await stage.boundingBox(), await box.boundingBox()];
     for (const k of ['x', 'y', 'width', 'height']) expect(Math.abs(a[k] - b[k])).toBeLessThan(2);
     await player.mouse.move(300, 500);
@@ -158,6 +158,6 @@ test('effects play in their picture after a second under the mouse, for you only
   await row.locator('select').selectOption('ice');
   await expect.poll(() => row.locator('img').getAttribute('src')).not.toBe(before);
   await plays(row.locator('img'));
-  await expect(dm.locator('.fx-stage, #fx svg')).toHaveCount(0);
+  await expect(dm.locator('.fx-stage, #fx svg, #fx canvas')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

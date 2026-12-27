@@ -4,11 +4,10 @@ import { cropCircle } from '../ui/cropper.js';
 import { holdToken } from './placeTool.js';
 import { killMonster } from '../monsterOps.js';
 import { esc } from '../ui/esc.js';
-import { EFFECTS } from '../fx/effects.js';
+import { isEffectId, effectById } from '../fx/catalogue.js';
+import { areaOptions, effectOptions } from '../ui/attackEffects.js';
 import { cleanMonsterAttack, monsterAttackList, newAttackKey } from '../attack.js';
 import { rangeText } from '../ddb.js';
-
-const effectOptions = selected => EFFECTS.map(e => `<option value="${e.id}"${e.id === selected ? ' selected' : ''}>${esc(e.label)}</option>`).join('');
 
 // The fields a monster kind has, for the edit and the new-monster views.
 const fieldsHtml = lib => `
@@ -129,19 +128,23 @@ export function createMonsterTool(rail, getLib, stopAim) {
       const box = p.querySelector('#monAttacks');
       const drawAttacks = () => {
         box.innerHTML = `<ul class="card-attacks">${monsterAttackList(library()[libId]).map(a =>
-          `<li>${esc(a.name)} · ${rangeText(a)}${a.push ? ` · push ${a.push} ft` : ''} · ${esc(EFFECTS.find(e => e.id === a.effect)?.label || '')} <button data-rm="${esc(a.key)}" title="Remove">✕</button></li>`).join('')
+          `<li>${esc(a.name)} · ${rangeText(a)}${a.push ? ` · push ${a.push} ft` : ''} · ${esc(isEffectId(a.effect) ? effectById(a.effect).label : '')} <button data-rm="${esc(a.key)}" title="Remove">✕</button></li>`).join('')
           || '<li class="help">No attacks yet.</li>'}</ul>
         <input id="atkName" placeholder="Attack name" maxlength="40">
         <input id="atkRange" type="number" min="5" step="5" placeholder="Normal range (ft)">
         <input id="atkLong" type="number" min="5" step="5" placeholder="Long range (ft, optional)">
+        <select id="atkArea" aria-label="What it hits">${areaOptions('')}</select>
+        <input id="atkSize" type="number" min="5" step="5" placeholder="Area size (ft)" hidden>
         <input id="atkPush" type="number" min="0" step="5" placeholder="Pushes the target (ft, optional)">
         <select id="atkFx">${effectOptions('')}</select>
         <button id="atkAdd">Add attack</button>`;
         const attempt = promise => promise.then(drawAttacks, e => toast(e.message));
         box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => attempt(store.del(`${base}/${b.dataset.rm}`)));
+        box.querySelector('#atkArea').onchange = e => { box.querySelector('#atkSize').hidden = e.target.value === 'none'; };
         box.querySelector('#atkAdd').onclick = () => {
           const q = sel => box.querySelector(sel).value;
-          const attack = cleanMonsterAttack({ name: q('#atkName'), range: q('#atkRange'), long: q('#atkLong'), effect: q('#atkFx'), push: q('#atkPush') });
+          const attack = cleanMonsterAttack({ name: q('#atkName'), range: q('#atkRange'), long: q('#atkLong'), effect: q('#atkFx'), push: q('#atkPush'), area: { shape: q('#atkArea'), size: q('#atkSize') } });
+          if (q('#atkArea') !== 'none' && !attack?.area) { toast('The area needs a size of at least 5 ft, and the attack a name and a range.'); return; }
           if (!attack) { toast('Attack needs a name and a range of at least 5 ft.'); return; }
           attempt(store.write(`${base}/${newAttackKey()}`, attack));
         };

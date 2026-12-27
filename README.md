@@ -96,8 +96,8 @@ with HP tracking, live token movement with distance rulers.
   with the picture of its effect; hover it for its distance and damage roll,
   and rest the mouse on it for a second to see the effect play in the picture.
   Click it, aim with the mouse and click to fire. The window beside the card
-  stays open while you aim: **Edit** there changes the effect, sound, distance
-  and damage roll (the roll is only shown, the board never rolls), and
+  stays open while you aim: **Edit** there changes the effect, its colour, the sound, distance,
+  area and damage roll (the roll is only shown, the board never rolls), and
   **Delete** removes the skill. A character's deleted skills come back under
   *Edit my character*; an NPC's do not. Each attack synced from
   D&D Beyond shows its damage dice (such as 1d8) so you can compare them;
@@ -108,12 +108,22 @@ with HP tracking, live token movement with distance rulers.
   square including diagonals. A weapon's "20/60" means 20 ft normally and up to
   60 ft with disadvantage; 20 is not a minimum, so closer targets are fine
   (D&D also gives disadvantage on a ranged attack with an enemy within 5 ft,
-  which the board doesn't point out). Walls, fog (for players) and the first target
-  stop it. Esc or right-click cancels. Everyone looking at that room sees the
-  effect and hears it, and the target shakes red. No attack changes HP. Pick
-  each attack's effect on its card or in the 🧝 panel; 🔊/🔇 mutes sound for yourself.
+  which the board doesn't point out). Walls, fog (for players) and the first enemy
+  stop it. You can hit your own side too: point straight at an ally (otherwise a
+  shot goes past them). Every token that will be hit lights up yellow while you
+  aim. An attack with an area (Fireball's 20 ft radius, a 15 ft cone, a 100 ft
+  line) shows that area while you aim and hits everyone in it, allies included,
+  except those behind a wall. One you place on the map isn't stopped by tokens on
+  the way and can catch yourself too. The area comes from your D&D Beyond sheet
+  (press **Resync** once for a character linked before this existed); change it
+  under **Edit**, or set it when adding an NPC's attack. It has nothing to do
+  with the effect you pick. An attack that meets a wall lands on
+  the wall. Esc or right-click cancels. Everyone looking at that room sees the
+  effect and hears it, and whoever is hit shakes red. No attack changes HP. Pick
+  each attack's effect on its card or in the 🧝 panel, and its colour on the card
+  under **Edit** (the 14 originals keep their own colours); 🔊/🔇 mutes sound for yourself.
 - Knockback: an attack marked "push 10 ft" moves its target straight away from
-  the attacker, until a wall, the map edge or another token stops it. Against
+  the attacker (an area attack moves everyone it hits), until a wall, the map edge or another token stops it. Against
   a wall it goes as far as it fits, even part of a square. The
   distance comes from your D&D Beyond sheet (press **Resync** once for a
   character linked before this existed) or from the box beside the attack in

@@ -46,6 +46,7 @@ python3 -m http.server 8080                            # serve the site; there i
 ## Game rules the board follows
 
 - One square is 5 ft. Movement and attack range count 5 ft per square, diagonals included (`distanceFt`). The ruler tool measures the straight line to the nearest foot (`straightFt`).
+- An attack's area (`js/area.js`) comes from the attack, never from the effect that plays.
 - Attacks never change health, and the board never rolls dice.
 - Walls block movement and attacks. Only the DM sees them.
 - A player must not be able to tell hidden map from no map: fog is the page's background colour, and their view reaches only as far as the revealed squares (`refreshArea` in `js/campaign.js`).
@@ -63,7 +64,8 @@ python3 -m http.server 8080                            # serve the site; there i
 | DM and player tools | `js/tools/` |
 | Panels and dialogs | `js/ui/` (`rail.js` buttons, `tokenBoard.js` token board, `skillPopup.js` skill window) |
 | Movement and undo | `js/moves.js`, `js/ui/moveHere.js`, `js/walls.js`, `js/geometry.js` |
-| Attacks, effects, sounds | `js/attack.js`, `js/tools/attackTool.js`, `js/knockback.js`, `js/pushOps.js`, `js/fx/` |
+| Attack effects: the list and defaults, the painters, playing them | `js/fx/catalogue.js`, `js/fx/paintWeapons.js`, `js/fx/paintMagic.js` (brushes in `kit.js`), `js/fx/stage.js`, `js/fx/effects.js` |
+| Attacks, effects, sounds | `js/attack.js`, `js/area.js`, `js/tools/attackTool.js`, `js/knockback.js`, `js/pushOps.js`, `js/fx/` |
 | D&D Beyond | `js/ddb.js` (maths), `js/ddbSync.js` (network), `workers/ddb-proxy/` |
 
 ## Database

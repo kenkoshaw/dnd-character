@@ -139,7 +139,7 @@ test('a 20/60 attack: 20 ft is not a minimum, and past it the label says disadv.
   const { dm, player, errors, cid } = await table(browser, 'Ranges', { near: [9, 6], far: [16, 6] }); // Thorn is at 8,6
   await dbPut(`campaigns/${cid}/monsterLibrary/gob/attacks/k2`, { name: 'Dagger', range: 20, long: 60, effect: 'arrow' });
   const dagger = dm.locator('.skill', { hasText: 'Dagger' });
-  const label = dm.locator('#aim text'), ring = dm.locator('#aim circle');
+  const label = dm.locator('#aim text'), ring = dm.locator('#aim g circle');
   const pointAt = async (col, row) => { const p = await mapPoint(dm, centre(col, row).x, centre(col, row).y); await dm.mouse.move(p.x, p.y); };
 
   // the far goblin aims: 3 squares is normal range, 6 squares is long range
