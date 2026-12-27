@@ -49,9 +49,11 @@ with HP tracking, live token movement with distance rulers.
   **Finished**, the whole change.
 - What players see of a map: hidden squares look like the empty page, so they
   can't tell hidden map from no map. They can pan and zoom out only as far as
-  the revealed squares reach (a box round all of them), and that grows as the
-  DM reveals more. With nothing revealed their window is empty. The DM always
-  sees the whole map.
+  the revealed squares reach (a box round all of them) plus an empty border, and
+  that grows as the DM reveals more. The border is 124 pixels on screen on every
+  side at any zoom (less in a very small window), so it gives nothing away. With
+  nothing revealed their window is empty. The DM always sees the whole map, with
+  the same border.
 - Rooms: each map is a room, shown as a tab along the top. The DM adds rooms
   with **＋** (one picture can be cropped into several), and unlocks a tab when
   the party gets there; players only see unlocked tabs. Right-click or

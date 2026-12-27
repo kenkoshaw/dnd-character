@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   screenToWorld, worldToScreen, cellOf, cellKey, parseCellKey, cellRect,
-  distanceFt, clampView, fitZoom, calibrate, clampToRevealed, squareCentre,
+  distanceFt, clampView, fitZoom, borderFor, calibrate, clampToRevealed, squareCentre,
 } from '../js/geometry.js';
 
 const view = { panX: 100, panY: 50, zoom: 2 };
@@ -87,16 +87,23 @@ test('clampToRevealed blocks moves into fogged cells', () => {
 });
 
 const map = { x: 0, y: 0, w: 1000, h: 1000 };
-test('clampView keeps the map covering the viewport', () => {
-  // viewport 800×600, map 1000×1000 at zoom 1: pan must stay in [-200, 0] × [-400, 0]
-  assert.deepEqual(clampView({ panX: 50, panY: 30, zoom: 1 }, 800, 600, map), { panX: 0, panY: 0, zoom: 1 });
-  assert.deepEqual(clampView({ panX: -900, panY: -900, zoom: 1 }, 800, 600, map), { panX: -200, panY: -400, zoom: 1 });
-  assert.deepEqual(clampView({ panX: -100, panY: -100, zoom: 1 }, 800, 600, map), { panX: -100, panY: -100, zoom: 1 });
+test('the border is a set size, and smaller only in a small window', () => {
+  assert.equal(borderFor(1280, 720), 124);
+  assert.equal(borderFor(2560, 1440), 124);
+  assert.equal(borderFor(360, 700), 90);
 });
 
-test('clampView centres an axis where the map is smaller than the viewport', () => {
-  // map 1000×1000 at zoom 0.6 = 600×600 in an 800×600 viewport: x centred, y exact fit
-  assert.deepEqual(clampView({ panX: -50, panY: 20, zoom: 0.6 }, 800, 600, map), { panX: 100, panY: 0, zoom: 0.6 });
+test('clampView stops one border past each edge of the map, at any zoom', () => {
+  // viewport 800×600, map 1000×1000 at zoom 1: pan stays in [-324, 124] × [-524, 124]
+  assert.deepEqual(clampView({ panX: 500, panY: 300, zoom: 1 }, 800, 600, map), { panX: 124, panY: 124, zoom: 1 });
+  assert.deepEqual(clampView({ panX: -900, panY: -900, zoom: 1 }, 800, 600, map), { panX: -324, panY: -524, zoom: 1 });
+  assert.deepEqual(clampView({ panX: -100, panY: 60, zoom: 1 }, 800, 600, map), { panX: -100, panY: 60, zoom: 1 });
+  assert.deepEqual(clampView({ panX: 500, panY: 300, zoom: 3 }, 800, 600, map), { panX: 124, panY: 124, zoom: 3 });
+});
+
+test('clampView centres an axis where the map and its border are smaller than the viewport', () => {
+  // map 1000×1000 at zoom 0.4 = 400×400 in an 800×600 viewport: 648 of 800 wide, 648 of 600 high
+  assert.deepEqual(clampView({ panX: -50, panY: 300, zoom: 0.4 }, 800, 600, map), { panX: 200, panY: 124, zoom: 0.4 });
 });
 
 test('clampView leaves the view alone before a map loads', () => {
@@ -105,17 +112,17 @@ test('clampView leaves the view alone before a map loads', () => {
   assert.equal(clampView(v, 800, 600, { x: 0, y: 0, w: 0, h: 0 }), v);
 });
 
-test('clampView keeps to an area inside the map: a player never pans past what is revealed', () => {
+test('clampView keeps to an area inside the map: a player pans one border past what is revealed', () => {
   const area = { x: 400, y: 200, w: 1000, h: 300 };
-  // x: wider than the window, so its edges stop the pan; y: smaller, so it is centred
-  assert.deepEqual(clampView({ panX: 0, panY: 0, zoom: 1 }, 800, 600, area), { panX: -400, panY: -50, zoom: 1 });
-  assert.deepEqual(clampView({ panX: -5000, panY: 0, zoom: 1 }, 800, 600, area), { panX: -600, panY: -50, zoom: 1 });
-  // the same at another zoom: the area's left edge sits on the window's
-  assert.equal(clampView({ panX: 0, panY: 0, zoom: 2 }, 800, 600, area).panX, -800);
+  // x: wider than the window, so its border stops the pan; y: smaller, so it is centred
+  assert.deepEqual(clampView({ panX: 0, panY: 0, zoom: 1 }, 800, 600, area), { panX: -276, panY: -50, zoom: 1 });
+  assert.deepEqual(clampView({ panX: -5000, panY: 0, zoom: 1 }, 800, 600, area), { panX: -724, panY: -50, zoom: 1 });
+  // the same at another zoom: the area's left edge sits 124 px into the window
+  assert.equal(clampView({ panX: 0, panY: 0, zoom: 2 }, 800, 600, area).panX, 124 - 800);
 });
 
-test('fitZoom: the whole area just fits, and never closer than the closest zoom', () => {
-  assert.equal(fitZoom(800, 600, { x: 0, y: 0, w: 1600, h: 600 }), 0.5);
-  assert.equal(fitZoom(800, 600, { x: 90, y: 50, w: 100, h: 200 }), 3);
-  assert.equal(fitZoom(800, 600, { x: 0, y: 0, w: 50, h: 50 }), 4);
+test('fitZoom: the whole area and its border just fit, and never closer than the closest zoom', () => {
+  assert.equal(fitZoom(1048, 848, { x: 0, y: 0, w: 1600, h: 600 }), 0.5);
+  assert.equal(fitZoom(1048, 848, { x: 90, y: 50, w: 100, h: 200 }), 3);
+  assert.equal(fitZoom(1048, 848, { x: 0, y: 0, w: 50, h: 50 }), 4);
 });

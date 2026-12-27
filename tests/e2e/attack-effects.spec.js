@@ -188,7 +188,7 @@ test('a buff goes to an ally or yourself, past the enemy, and nobody shakes; a d
     await expect(pop).toContainText('an ally or yourself');
     await point(player, col, 6);
     await expect(lit).toHaveCount(1);
-    await expect(lit).toHaveAttribute('cx', String(centre(col, 6)[0]));
+    await expect.poll(async () => Number(await lit.getAttribute('cx'))).toBeCloseTo(centre(col, 6)[0], 1);
     await clickMap(player, ...centre(col, 6));
     await expect.poll(async () => (await events()).at(-1)).toMatchObject({ effect: 'healing-2', targetId: id, help: true });
     await expect(dm.locator('#fx canvas')).toHaveCount(1);

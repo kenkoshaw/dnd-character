@@ -2,8 +2,9 @@ import { screenToWorld, clampView, fitZoom, ZOOM_MAX } from './geometry.js';
 
 // Creates the transformed world container + pan/zoom + pointer dispatch.
 // Tools/tokens register handlers; first handler returning true wins, else pan.
-// setArea says which part of the map the view may show: panning stops at its
-// edges and zooming out stops when all of it is on screen.
+// setArea says which part of the map the view may show: panning stops a border
+// (VIEW_BORDER) past its edges and zooming out stops when all of it and that
+// border are on screen.
 export function createWorld(viewport) {
   const el = document.createElement('div');
   el.id = 'world';
