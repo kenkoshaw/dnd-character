@@ -60,6 +60,8 @@ test('aiming lights up who is hit: past an ally, on an ally, and everyone in an 
   await strike(player).click();
   await player.getByRole('button', { name: 'Edit', exact: true }).click();
   const pop = player.locator('.skill-pop');
+  await expect(pop.locator('[name=size]')).toBeHidden();
+  await pop.getByRole('button', { name: 'Ranged', exact: true }).click(); // where its effect is
   await expect(pop.locator('[name=size]')).toBeDisabled();
   await pop.locator('[name=area]').selectOption('circle');
   await pop.locator('[name=size]').fill('10');
@@ -103,10 +105,21 @@ test('a wall takes the hit, and a chosen colour is what everyone sees', async ({
   await strike(player).click();
   await player.getByRole('button', { name: 'Edit', exact: true }).click();
   const pop = player.locator('.skill-pop');
-  await expect(pop.getByRole('radio', { name: 'Quick Jab' })).toBeVisible(); // it opens at the effect it has
+  // a picture for each group; only the opened one shows its effects
+  await expect(pop.getByRole('radio')).toHaveCount(0);
+  await expect(pop.locator('.skill-groups [aria-current=true]')).toHaveText('Melee'); // where its effect is
+  await pop.getByRole('button', { name: 'Melee', exact: true }).click();
+  await expect(pop.getByRole('radio', { name: 'Quick Jab' })).toBeChecked();
+  await expect(pop.getByRole('radio', { name: 'Fireball' })).toHaveCount(0);
+  await expect(pop.getByRole('button', { name: 'Magic', exact: true })).toBeHidden();
+  await pop.getByRole('button', { name: 'All groups' }).click();
   await pop.getByRole('button', { name: 'Magic', exact: true }).click();
   await expect(pop.getByRole('radio', { name: 'Quick Jab' })).toBeHidden();
+  await expect(pop.locator('[name=color], [name=range]')).toHaveCount(2);
+  for (const name of ['color', 'range']) await expect(pop.locator(`[name=${name}]`)).toBeHidden(); // none chosen here yet
   await pop.getByRole('radio', { name: 'Fireball' }).check({ force: true });
+  await expect(pop.locator('[name=range]')).toBeVisible();
+  await expect(pop.getByRole('button', { name: 'Save' })).toBeInViewport({ ratio: 1 });
   await expect(pop.locator('[name=color]')).toBeDisabled(); // an original keeps its colours
   await pop.getByRole('radio', { name: 'Flaming Comet' }).check({ force: true });
   await expect(pop.locator('[name=color]')).toHaveValue('#ff702e');
@@ -144,6 +157,7 @@ test('a wall takes the hit, and a chosen colour is what everyone sees', async ({
   // back to its own colour
   await strike(player).click();
   await player.getByRole('button', { name: 'Edit', exact: true }).click();
+  await pop.getByRole('button', { name: 'Magic', exact: true }).click(); // its settings are with it
   await pop.getByRole('button', { name: "Use the effect's own" }).click();
   await expect(pop.locator('[name=color]')).toHaveValue('#ff702e');
   await pop.getByRole('button', { name: 'Save' }).click();

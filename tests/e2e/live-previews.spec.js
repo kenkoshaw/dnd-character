@@ -124,14 +124,16 @@ test('NPC size: the DM sees it while choosing, the players on Save', async ({ br
   expect(errors).toEqual([]);
 });
 
-test('effects play in their picture after a second under the mouse, for you only', async ({ browser }) => {
+test('effects play in their picture under the mouse, for you only', async ({ browser }) => {
   const { dm, player, errors } = await table(browser, 'Effect pictures');
   const stage = player.locator('.fx-stage');
-  // Plays inside `box`, but not before a second has gone by, until the mouse leaves.
-  const plays = async box => {
+  // Plays inside `box` until the mouse leaves; on a card not before a second has gone by.
+  const plays = async (box, late = true) => {
     await box.hover({ force: true }); // a tile's radio button lies over its picture
-    await player.waitForTimeout(600);
-    await expect(stage).toHaveCount(0);
+    if (late) {
+      await player.waitForTimeout(600);
+      await expect(stage).toHaveCount(0);
+    }
     await expect(stage.locator('svg, canvas')).not.toHaveCount(0);
     const [a, b] = [await stage.boundingBox(), await box.boundingBox()];
     for (const k of ['x', 'y', 'width', 'height']) expect(Math.abs(a[k] - b[k])).toBeLessThan(2);
@@ -145,8 +147,14 @@ test('effects play in their picture after a second under the mouse, for you only
   await plays(strike.locator('img'));
   await strike.click();
   await player.locator('.skill-pop').getByRole('button', { name: 'Edit' }).click();
-  await player.locator('.skill-tabs').getByRole('button', { name: 'Magic' }).click();
-  await plays(player.locator('.skill-effects label[title="Fire bolt"] img'));
+  const magic = player.locator('.skill-groups').getByRole('button', { name: 'Magic' });
+  await plays(magic.locator('img'), false);
+  await magic.hover();
+  await expect(stage).toHaveCount(1);
+  await magic.click();
+  await player.mouse.move(300, 500);
+  await expect(stage).toHaveCount(0); // it doesn't play on, hidden
+  await plays(player.locator('.skill-effects label[title="Fire bolt"] img'), false);
   await player.locator('.skill-effects label[title="Fire bolt"]').hover();
   await expect(stage).toHaveCount(1);
   await player.mouse.down(); await player.mouse.up(); // it can still be chosen while it plays

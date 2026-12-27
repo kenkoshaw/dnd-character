@@ -107,6 +107,10 @@ test('editing a skill: effect, sound, distance and roll; deleting asks first', a
   await pop.locator('[name=dice]').fill('2d6 + <b>3');
   await button('Save').click();
   await expect(pop.locator('form')).toBeVisible(); // 2 ft is no distance
+  await button('All groups').click();
+  await expect(pop.locator('[name=range]')).toBeHidden();
+  await button('Save').click(); // it shows what is wrong
+  await expect(pop.locator('[name=range]')).toBeFocused();
   await pop.locator('[name=range]').fill('30');
   await pop.locator('[name=long]').fill('60');
   await button('Save').click();
@@ -146,6 +150,7 @@ test('NPC skills: the DM edits and deletes them; others only look', async ({ bro
   await skill('Bite').click();
   await button('Edit').click();
   await expect(pop).toContainText('Changes every Goblin.');
+  await button('Melee').click();
   await pop.locator('[name=dice]').fill('1d6 + 2');
   await pop.locator('[name=range]').fill('10');
   await button('Save').click();
