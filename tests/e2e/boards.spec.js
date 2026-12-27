@@ -294,7 +294,7 @@ test('Place: the token follows the pointer until a click puts it on a square', a
 
   // zooming under a still pointer keeps it there
   await dm.mouse.wheel(0, -300);
-  await expect.poll(async () => Math.round((await middle(held)).x - pointer.x)).toBe(0);
+  await expect.poll(async () => (await middle(held)).x - pointer.x).toBeCloseTo(0, 0);
 
   // Esc and right-click put it away; a tool takes over
   await dm.keyboard.press('Escape');
@@ -340,7 +340,7 @@ test('Place: the token follows the pointer until a click puts it on a square', a
   await expect(held).toBeVisible();
   const lift = await mapPoint(dm, 440, 210);
   await touch('touchMove', lift);
-  await expect.poll(async () => Math.round((await middle(held)).x - lift.x)).toBe(0);
+  await expect.poll(async () => (await middle(held)).x - lift.x).toBeCloseTo(0, 0);
   expect((await placed()).length).toBe(1);
   await touch('touchEnd');
   await expect.poll(async () => (await placed()).map(m => [Math.round(m.x), Math.round(m.y)]).sort()).toEqual([[425, 225], [625, 425]]);

@@ -10,11 +10,12 @@ const block = (c0, r0, c1, r1) => {
 };
 const middle = (col, row) => [(col + 0.5) * MAP.cell, (row + 0.5) * MAP.cell];
 
-// The part of the map picture inside the window, in squares.
-const inView = page => page.locator('#mapImg').evaluate((img, cell) => {
+const BORDER = 124; // screen px left free round what a player or the DM may look at
+// The part of the map picture inside the window and its border, in squares.
+const inView = page => page.locator('#mapImg').evaluate((img, { cell, b }) => {
   const r = img.getBoundingClientRect(), k = img.naturalWidth / r.width / cell;
-  return { left: -r.left * k, top: -r.top * k, right: (innerWidth - r.left) * k, bottom: (innerHeight - r.top) * k };
-}, MAP.cell);
+  return { left: (b - r.left) * k, top: (b - r.top) * k, right: (innerWidth - b - r.left) * k, bottom: (innerHeight - b - r.top) * k };
+}, { cell: MAP.cell, b: BORDER });
 const wheel = (page, dy) => page.locator('#viewport').evaluate((el, deltaY) => {
   for (let i = 0; i < 30; i++) el.dispatchEvent(new WheelEvent('wheel', { deltaY, ctrlKey: true, bubbles: true, cancelable: true, clientX: 640, clientY: 360 }));
 }, dy);
@@ -55,22 +56,23 @@ test('fog: a player sees only the revealed part, as large as it grows, once the 
   const seen = async () => Object.keys(await dbRead(fogPath) || {}).length;
   const world = player.locator('#world');
 
-  // ---- one room revealed: that is all the player can zoom out to or pan to ----
+  // ---- one room revealed: that is all the player can zoom out to or pan to, with a border round it ----
   await dbPut(fogPath, block(4, 5, 11, 8));
   const room = async () => { const v = await inView(player); return [v.left + v.right, v.top + v.bottom].map(n => Math.round(n)); };
   await expect.poll(room).toEqual([16, 14]); // centred on squares 4–11 × 5–8
   await zoomOut(player);
   for (const key of ['ArrowLeft', 'ArrowUp']) for (let i = 0; i < 10; i++) await player.keyboard.press(key);
   let v = await inView(player);
-  expect(v.left).toBeCloseTo(4, 1);
-  expect(v.right).toBeCloseTo(12, 1);
-  // zoomed in, panning stops at the room's edge
+  expect(v.top).toBeCloseTo(5, 1); // in this window the room's height is what fills it
+  expect(v.bottom).toBeCloseTo(9, 1);
+  expect(v.left + v.right).toBeCloseTo(16, 1); // the arrow keys moved nothing
+  // zoomed in, panning stops at the border, which is as wide as before
   await wheel(player, -2);
   for (let i = 0; i < 20; i++) await player.keyboard.press('ArrowLeft');
   expect((await inView(player)).left).toBeCloseTo(4, 1);
   for (let i = 0; i < 40; i++) await player.keyboard.press('ArrowRight');
   expect((await inView(player)).right).toBeCloseTo(12, 1);
-  // the DM still has the whole map
+  // the DM still has the whole map, with the same border
   v = await inView(dm);
   expect(v.left).toBeLessThan(0.01);
   expect(v.bottom).toBeGreaterThan(15.9);
@@ -101,7 +103,7 @@ test('fog: a player sees only the revealed part, as large as it grows, once the 
   await dm.keyboard.press('Control+z'); // the second stroke only
   await player.waitForTimeout(300);
   expect(await seen()).toBe(before);
-  expect((await inView(player)).right).toBeCloseTo(12, 1);
+  expect((await inView(player)).bottom).toBeCloseTo(9, 1);
   // Cancel asks, and going back keeps the painting
   await dm.keyboard.press('Escape');
   await dm.locator('.ask [data-ask=cancel]').click();

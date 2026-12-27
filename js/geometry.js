@@ -54,18 +54,28 @@ export function distanceFt(a, b, grid) {
 // The Dungeon Master's is the whole map, a player's is revealedArea (fogLogic.js).
 export const ZOOM_MAX = 4;
 
-// The zoom at which the whole area just fits the viewport: the zoom-out limit.
-export const fitZoom = (viewW, viewH, area) => Math.min(ZOOM_MAX, viewW / area.w, viewH / area.h);
+// Empty space left round the area at every zoom, in screen px. The same on all
+// sides, so it tells a player nothing about where more map lies. In a window
+// under four borders wide or high it shrinks, or no room would be left for the map.
+export const VIEW_BORDER = 124;
+export const borderFor = (viewW, viewH) => Math.min(VIEW_BORDER, viewW / 4, viewH / 4);
 
-// Keeps the area covering the viewport, so the view never pans past it. On an
-// axis where the scaled area is smaller than the viewport, it is centred
-// instead. No area → unchanged.
+// The zoom at which the whole area and its border just fit the viewport: the zoom-out limit.
+export function fitZoom(viewW, viewH, area) {
+  const border = 2 * borderFor(viewW, viewH);
+  return Math.min(ZOOM_MAX, (viewW - border) / area.w, (viewH - border) / area.h);
+}
+
+// Stops the view panning further past the area than its border. On an axis
+// where the scaled area and both borders are smaller than the viewport, the
+// area is centred instead. No area → unchanged.
 export function clampView(view, viewW, viewH, area) {
   if (!(area?.w > 0 && area.h > 0)) return view;
+  const border = borderFor(viewW, viewH);
   const axis = (pan, viewLen, from, len) => {
     const start = from * view.zoom, scaled = len * view.zoom;
-    if (scaled <= viewLen) return (viewLen - scaled) / 2 - start;
-    return Math.min(0 - start, Math.max(viewLen - scaled - start, pan));
+    if (scaled + 2 * border <= viewLen) return (viewLen - scaled) / 2 - start;
+    return Math.min(border - start, Math.max(viewLen - border - scaled - start, pan));
   };
   return { ...view, panX: axis(view.panX, viewW, area.x, area.w), panY: axis(view.panY, viewH, area.y, area.h) };
 }
