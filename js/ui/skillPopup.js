@@ -10,7 +10,7 @@ import { EFFECT_GROUPS, effectById, effectColor, effectScale, MIN_SCALE, MAX_SCA
 import { effectIcon } from '../fx/icons.js';
 import { play, playOnHover } from '../fx/iconPreview.js';
 import { reducedMotion } from '../fx/effects.js';
-import { ATTACK_SOUNDS, playSound } from '../fx/sounds.js';
+import { playSound } from '../fx/sounds.js';
 import { askConfirm } from './ask.js';
 import { areaOptions } from './attackEffects.js';
 import { openColorPicker } from './colorPicker.js';
@@ -136,8 +136,6 @@ export function createSkillPopup(host) {
         `<label title="${esc(e.label)}"><input type="radio" name="effect" value="${e.id}" aria-label="${esc(e.label)}"${e.id === s.effect ? ' checked' : ''}><img src="${effectIcon(e.id, s.color)}" alt=""></label>`).join('')}</div>`).join('')}</div></fieldset>
       <div class="skill-settings"><div class="skill-colour"><button type="button" data-s="colour">Colour<i></i></button><button type="button" data-s="own-colour">Use the effect's own</button></div>
       <div class="skill-pair">${slider('fxSize', 'Effect size', s.fxSize)}${slider('fxSpeed', 'Effect speed', s.fxSpeed)}</div>
-      <label>Sound<select name="sound"><option value="">Goes with the effect</option>${ATTACK_SOUNDS.map(([id, label]) =>
-        `<option value="${id}"${id === s.sound ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></label>
       <div class="skill-pair"><label>Distance (ft)<input name="range" type="number" min="5" step="any" value="${esc(s.range)}"></label>
         <label>Long range (ft)<input name="long" type="number" min="0" step="any" placeholder="none" value="${esc(s.long ?? '')}"></label></div>
       <div class="skill-pair"><label>Hits<select name="area">${areaOptions(s.area?.shape)}</select></label>
@@ -150,8 +148,7 @@ export function createSkillPopup(host) {
   function bindForm(skill) {
     const { el } = open;
     const form = el.querySelector('form'), field = name => form.elements[name];
-    const listen = () => playSound(field('sound').value || effectById(field('effect').value).sound);
-    field('sound').addEventListener('change', listen);
+    const listen = () => playSound(effectById(field('effect').value).sound);
     // No area, no size; and a size to start with once there is one.
     const sized = () => {
       const none = field('area').value === 'none';
@@ -259,8 +256,8 @@ export function createSkillPopup(host) {
       e.preventDefault();
       const now = host.find(skill.key);
       if (!now) { close(); return; }
-      const typed = Object.fromEntries(['effect', 'sound', 'range', 'long', 'dice'].map(name => [name, field(name).value]));
-      const saving = host.save(now, { ...typed, ...chosen(), area: { shape: field('area').value, size: field('size').value, width: skill.area?.width } });
+      const typed = Object.fromEntries(['effect', 'range', 'long', 'dice'].map(name => [name, field(name).value]));
+      const saving = host.save(now, { ...typed, sound: now.sound, ...chosen(), area: { shape: field('area').value, size: field('size').value, width: skill.area?.width } });
       if (!saving) { toast('The distance must be at least 5 ft.'); field('range').focus(); return; }
       close();
       try { await saving; } catch (err) { toast(err.message); }

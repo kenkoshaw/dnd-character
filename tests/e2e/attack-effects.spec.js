@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, clickMap, mapPoint, MAP, dbRead, dbPut } from './helpers.js';
+import { RECORDED } from '../../js/fx/sounds.js';
 
 const centre = (col, row) => [(col + 0.5) * MAP.cell, (row + 0.5) * MAP.cell];
 const DOT = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
@@ -149,7 +150,7 @@ test('a wall takes the hit, and a chosen colour is what everyone sees', async ({
   });
   await strike(player).click();
   await clickMap(player, ...centre(3, 6)); // the wall is in between
-  await expect.poll(async () => (await events())[0]).toMatchObject({ effect: 'fire-2', color: '#20ff60', lands: true });
+  await expect.poll(async () => (await events())[0]).toMatchObject({ effect: 'fire-2', color: '#20ff60', lands: true, wall: true });
   const [shot] = await events();
   expect(shot.targetId).toBeUndefined();
   expect(shot.to.x).toBeCloseTo(5 * MAP.cell + 2, 0); // on the near side of it
@@ -357,6 +358,6 @@ test('the recorded sounds load at the first click and can be played', async ({ p
   await page.goto('/?emu');
   await page.evaluate(() => import('/js/fx/sounds.js')); // the board does this
   await page.mouse.click(5, 5);
-  await expect.poll(() => page.evaluate(() => window.decoded.length)).toBe(5);
-  expect(loaded.sort()).toEqual(['arrow', 'dagger', 'hit1', 'hit2', 'hit3'].map(name => [`${name}.wav`, 200]));
+  await expect.poll(() => page.evaluate(() => window.decoded.length)).toBe(Object.keys(RECORDED).length);
+  expect(loaded.sort()).toEqual(Object.keys(RECORDED).map(id => [`${id}.mp3`, 200]).sort());
 });

@@ -252,8 +252,8 @@ export function createAttackTool(rail) {
     const points = targets.length ? await askRolled(mine, targets, Boolean(c.help)) : [];
     if (!points) return;
     const ev = fxEvent({
-      sid: sessionId, mapId, from: c.me.pos, to: c.result.landing, effect: c.effect, ...c.look, sound: attack.sound,
-      target: c.result.target, lands: c.lands, help: c.help, caught: attack.area ? c.lit.map(t => (c.pushes(t) ? t : { kind: t.kind, id: t.id })) : [], attackName: attack.name, uid: ctx.uid, at: store.serverNow(),
+      sid: sessionId, mapId, from: c.me.pos, to: c.result.landing, effect: c.effect, ...c.look,
+      target: c.result.target, lands: c.lands, wall: c.lands && c.result.stoppedBy === 'wall', help: c.help, caught: attack.area ? c.lit.map(t => (c.pushes(t) ? t : { kind: t.kind, id: t.id })) : [], attackName: attack.name, uid: ctx.uid, at: store.serverNow(),
       push: c.push, targetAt: c.hit, points,
     });
     store.pushExpiring(`campaigns/${cid}/fx`, ev, FX_LIFETIME_MS)

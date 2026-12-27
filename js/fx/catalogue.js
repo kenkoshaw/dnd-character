@@ -8,6 +8,7 @@ const family = (type, common, variants) => variants.map(([v, label, extra]) =>
   ({ id: `${type}-${v}`, label, paint: type, v, kind: 'ranged', tail: 590, ...common, ...extra }));
 // Drawn by melee.js or ranged.js, not painted; they know when the blow lands.
 // still: how far on its picture is, 1 as it lands.
+// wall: what it sounds like when a wall stops it, 'metal' or 'blunt'.
 const drawn = kind => (type, common, variants) => variants.map(([v, label]) => ({ id: `${type}-${v}`, label, kind, ...common }));
 const melee = drawn('melee'), ranged = drawn('ranged');
 const spell = (type, common, variants) => family(type, { spell: true, start: 95, land: 240, slowest: 1200, ...common }, variants);
@@ -19,21 +20,21 @@ const support = (type, common, variants) => family(type, { kind: 'support', land
 // cover: the effect whose picture stands for the group.
 export const EFFECT_GROUPS = Object.freeze([
   { id: 'melee', label: 'Melee', cover: 'slash-2', effects: [
-    ...melee('slash', { sound: 'swish', color: '#f4f8ff' }, [[1, 'Silver Flick'], [2, 'Moonblade']]),
-    ...melee('cleave', { sound: 'swish', color: '#ffb27a' }, [[2, 'Executioner'], [3, 'Reaper’s Hook']]),
-    ...melee('pierce', { sound: 'swish', color: '#dfe8f5' }, [[1, 'Needlepoint'], [2, 'Lancebreaker'], [3, 'Thread the Eye']]),
-    ...melee('smash', { sound: 'punch', color: '#ffc46b' }, [[1, 'Hammerfall'], [2, 'Faultline'], [3, 'Bellringer']]),
-    ...melee('punch', { sound: 'punch', color: '#ffd23f' }, [[1, 'Straight Jab'], [3, 'Knuckle Stamp']]),
-    ...melee('claws', { sound: 'claw', color: '#ff3b3b' }, [[1, 'Red Rake'], [2, 'Predator’s Wake']]),
-    ...melee('bite', { sound: 'claw', color: '#ff5a4d' }, [[2, 'Direwolf Clamp']]),
+    ...melee('slash', { sound: 'sword', wall: 'metal', color: '#f4f8ff' }, [[1, 'Silver Flick'], [2, 'Moonblade']]),
+    ...melee('cleave', { sound: 'heavy', wall: 'metal', color: '#ffb27a' }, [[2, 'Executioner'], [3, 'Reaper’s Hook']]),
+    ...melee('pierce', { sound: 'stab', wall: 'metal', color: '#dfe8f5' }, [[1, 'Needlepoint'], [2, 'Lancebreaker'], [3, 'Thread the Eye']]),
+    ...melee('smash', { sound: 'punch', wall: 'blunt', color: '#ffc46b' }, [[1, 'Hammerfall'], [2, 'Faultline'], [3, 'Bellringer']]),
+    ...melee('punch', { sound: 'punch', wall: 'blunt', color: '#ffd23f' }, [[1, 'Straight Jab'], [3, 'Knuckle Stamp']]),
+    ...melee('claws', { sound: 'claw', wall: 'blunt', color: '#ff3b3b' }, [[1, 'Red Rake'], [2, 'Predator’s Wake']]),
+    ...melee('bite', { sound: 'claw', wall: 'blunt', color: '#ff5a4d' }, [[2, 'Direwolf Clamp']]),
   ] },
   { id: 'ranged', label: 'Ranged', cover: 'arrow-1', effects: [
-    ...ranged('arrow', { sound: 'twang', color: '#c9a36b' }, [[1, 'Trueflight'], [2, 'Hawk’s Descent'], [3, 'Serpent Fletch']]),
-    ...ranged('bolt', { sound: 'thunk', color: '#9aa0aa' }, [[2, 'Siegebreaker'], [3, 'Barbed Lock']]),
-    ...ranged('dagger', { sound: 'dagger', color: '#e8edf5' }, [[2, 'Blade Carousel'], [3, 'Last-Turn Trick']]),
-    ...ranged('javelin', { sound: 'whoosh', color: '#d8b98a' }, [[2, 'Skyspike'], [3, 'Tomahawk']]),
-    ...ranged('stone', { sound: 'thunk', color: '#b8a78f' }, [[1, 'Slingstone'], [2, 'Giant’s Pitch'], [3, 'Skipping Shot']]),
-    ...ranged('whip', { sound: 'swish', color: '#c98a5a', still: 1.1 }, [[1, 'Cracklash']]),
+    ...ranged('arrow', { sound: 'arrow', wall: 'metal', color: '#c9a36b' }, [[1, 'Trueflight'], [2, 'Hawk’s Descent'], [3, 'Serpent Fletch']]),
+    ...ranged('bolt', { sound: 'thunk', wall: 'metal', color: '#9aa0aa' }, [[2, 'Siegebreaker'], [3, 'Barbed Lock']]),
+    ...ranged('dagger', { sound: 'dagger', wall: 'metal', color: '#e8edf5' }, [[2, 'Blade Carousel'], [3, 'Last-Turn Trick']]),
+    ...ranged('javelin', { sound: 'whoosh', wall: 'metal', color: '#d8b98a' }, [[2, 'Skyspike'], [3, 'Tomahawk']]),
+    ...ranged('stone', { sound: 'thunk', wall: 'blunt', color: '#b8a78f' }, [[1, 'Slingstone'], [2, 'Giant’s Pitch'], [3, 'Skipping Shot']]),
+    ...ranged('whip', { sound: 'swish', wall: 'blunt', color: '#c98a5a', still: 1.1 }, [[1, 'Cracklash']]),
     ...ranged('gust', { sound: 'whoosh', color: '#cfe9ff' }, [[1, 'Palm Wind'], [2, 'Gale Wall'], [3, 'Rolling Vortex']]),
   ] },
   { id: 'magic', label: 'Magic', cover: 'fire-1', effects: [
@@ -48,11 +49,11 @@ export const EFFECT_GROUPS = Object.freeze([
   ] },
   // Healing too. These don't hurt: see helps in attack.js.
   { id: 'buff', label: 'Buff', cover: 'healing-2', effects: [
-    ...support('healing', { sound: 'magic' }, [[1, 'Healing Pulse', '#b1c4ba', 2200], [2, 'Rising Crosses', '#55ef87', 2400], [3, 'Restoration Spiral', '#19f5b0', 2700]]),
-    ...support('holy', { sound: 'magic' }, [[1, 'Divine Light', '#ffe177', 2500], [2, 'Sacred Radiance', '#ffca42', 2100], [3, 'Celestial Blessing', '#ffdf85', 2800]]),
-    ...support('shield', { sound: 'magic' }, [[2, 'Hexagonal Barrier', '#46deff', 2800], [3, 'Shield Conjuration', '#729aff', 2500]]),
-    ...support('attack', { sound: 'fire' }, [[1, 'Power Surge', '#ff493d', 1800], [2, 'Rising Swords', '#ff7547', 2500, { sound: 'swish' }]]),
-    ...support('speed', { sound: 'whoosh' }, [[1, 'Quickening', '#36efff', 2000], [3, 'Wind Rush', '#cc1e1e', 2600]]),
+    ...support('healing', { sound: 'buff' }, [[1, 'Healing Pulse', '#b1c4ba', 2200], [2, 'Rising Crosses', '#55ef87', 2400], [3, 'Restoration Spiral', '#19f5b0', 2700]]),
+    ...support('holy', { sound: 'buff' }, [[1, 'Divine Light', '#ffe177', 2500], [2, 'Sacred Radiance', '#ffca42', 2100], [3, 'Celestial Blessing', '#ffdf85', 2800]]),
+    ...support('shield', { sound: 'buff' }, [[2, 'Hexagonal Barrier', '#46deff', 2800], [3, 'Shield Conjuration', '#729aff', 2500]]),
+    ...support('attack', { sound: 'buff' }, [[1, 'Power Surge', '#ff493d', 1800], [2, 'Rising Swords', '#ff7547', 2500]]),
+    ...support('speed', { sound: 'buff' }, [[1, 'Quickening', '#36efff', 2000], [3, 'Wind Rush', '#cc1e1e', 2600]]),
   ] },
   { id: 'debuff', label: 'Debuff', cover: 'curse-2', effects: [
     ...support('curse', { sound: 'magic' }, [[1, 'Cursed Sigil', '#bc65ff', 2900], [2, 'Spectral Skull', '#b475ff', 2800], [3, 'Dark Chains', '#a474ed', 2600]]),

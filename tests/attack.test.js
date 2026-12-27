@@ -291,10 +291,11 @@ test('monster attacks keep a push', () => {
   assert.equal('push' in cleanMonsterAttack({ name: 'Bite', range: 5, effect: '', push: '' }), false);
 });
 
-test('fxEvent: a skill\'s own sound travels along, anything else is left out', () => {
+test('fxEvent: says when a wall stopped it, and never carries a sound', () => {
   const base = { sid: 's', mapId: 'm', from: { x: 0, y: 0 }, to: { x: 1, y: 1 }, effect: 'arrow-1', target: null, attackName: 'Bow', at: 1 };
-  assert.equal(fxEvent({ ...base, sound: 'thunder' }).sound, 'thunder');
-  for (const sound of [undefined, '', 'nope', 'ping']) assert.equal('sound' in fxEvent({ ...base, sound }), false);
+  assert.equal(fxEvent({ ...base, lands: true, wall: true }).wall, true);
+  assert.equal('wall' in fxEvent({ ...base, lands: true }), false);
+  assert.equal('sound' in fxEvent({ ...base, sound: 'thunder' }), false);
 });
 
 test('skillEdit: keeps only what differs from the sheet', () => {

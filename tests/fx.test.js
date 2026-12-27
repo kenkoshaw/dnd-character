@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
 import { playEffect, hitReaction, resumeHit } from '../js/fx/effects.js';
 import { EFFECTS, EFFECT_GROUPS, effectById, defaultEffect, currentEffect, effectColor, effectScale, MIN_SCALE, MAX_SCALE, impactTime, isBuff } from '../js/fx/catalogue.js';
 import { paintFrame } from '../js/fx/stage.js';
@@ -7,7 +8,7 @@ import { MELEE } from '../js/fx/melee.js';
 import { RANGED } from '../js/fx/ranged.js';
 import { isColor, shades } from '../js/fx/kit.js';
 import { heard, stretch } from '../js/fx/stretch.js';
-import { ATTACK_SOUNDS, SOUND_IDS, HIT_SOUND_IDS, playSound, playHitSound, setMuted, isMuted } from '../js/fx/sounds.js';
+import { RECORDED, SOUND_IDS, HIT_SOUND_IDS, playSound, playHitSound, setMuted, isMuted } from '../js/fx/sounds.js';
 
 // The first effects, which attacks may still be saved with.
 const GONE = ['arrow', 'bolt', 'dagger', 'firebolt', 'fireball', 'missile', 'lightning', 'ice', 'acid', 'eldritch', 'radiant', 'slash', 'punch', 'claws'];
@@ -67,13 +68,22 @@ test('the effects that are gone: an attack saved with one plays the closest ther
   }
 });
 
-test('SOUND_IDS: attack sounds and three hit sounds exist', () => {
-  assert.ok(ATTACK_SOUNDS.every(([id]) => SOUND_IDS.includes(id)));
-  for (const id of ['twang', 'thunk', 'whoosh', 'fire', 'zap', 'thunder', 'ice', 'splash', 'magic', 'swish', 'punch', 'claw']) {
-    assert.ok(SOUND_IDS.includes(id), id);
+test('every recording is there, and stands for a sound that exists', () => {
+  const files = readdirSync(new URL('../sounds/', import.meta.url)).sort();
+  assert.deepEqual(files, Object.keys(RECORDED).map(id => `${id}.mp3`).sort());
+  for (const [id, [volume, standIn]] of Object.entries(RECORDED)) {
+    assert.ok(volume > 0, id);
+    assert.ok(SOUND_IDS.includes(standIn) && !(standIn in RECORDED), id);
   }
   assert.equal(HIT_SOUND_IDS.length, 3);
-  for (const id of HIT_SOUND_IDS) assert.ok(SOUND_IDS.includes(id), id);
+  for (const id of HIT_SOUND_IDS) assert.ok(id in RECORDED, id);
+});
+
+test('what hits a wall sounds like metal or not; magic makes no sound of its own there', () => {
+  const wall = id => effectById(id).wall;
+  for (const id of ['slash-1', 'pierce-2', 'arrow-1', 'dagger-2']) assert.equal(wall(id), 'metal', id);
+  for (const id of ['smash-1', 'punch-1', 'bite-2', 'stone-1']) assert.equal(wall(id), 'blunt', id);
+  for (const id of ['fire-1', 'gust-1', 'healing-1', 'curse-1']) assert.equal(wall(id), undefined, id);
 });
 
 // A 1 kHz note that swells and fades, with silence round it.

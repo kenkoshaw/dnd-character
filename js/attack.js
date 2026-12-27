@@ -9,7 +9,7 @@ import { roomOf } from './rooms.js';
 import { currentEffect, defaultEffect, effectScale, isBuff } from './fx/catalogue.js';
 import { isColor } from './fx/kit.js';
 import { cleanPush } from './knockback.js';
-import { isAttackSound } from './fx/sounds.js';
+import { isSavedSound } from './fx/sounds.js';
 import { typedPoints } from './hp.js';
 
 export const FX_LIFETIME_MS = 5000;  // the firer deletes its event after this long
@@ -192,23 +192,23 @@ const point = p => ({ x: round1(p.x), y: round1(p.y) });
 
 // The one record written for a shot. `by` only when signed in (rules need it
 // once accounts exist). target: {kind, id} | null. push: feet the target is
-// pushed, with targetAt, where it stood (pushOps.js). sound: the skill's own,
-// left out when it goes with the effect; color, fxSize and fxSpeed likewise. lands: it hits
-// something that is no token (a wall, or the ground for an area). caught:
+// pushed, with targetAt, where it stood (pushOps.js). color, fxSize
+// and fxSpeed: left out when they are the effect's own. lands: it hits something that is
+// no token (a wall, or the ground for an area). wall: a wall stopped it. caught:
 // everyone in the attack's area, as [{kind, id}], with x and y, where it stood,
 // for those that are pushed. help: nobody is hurt, so nobody shakes. points:
 // [{kind, id, n}], the damage typed for each token hit (healing, with help).
-export function fxEvent({ sid, mapId, from, to, effect, sound = null, color, fxSize, fxSpeed, target, lands = false, caught = [], attackName, uid, at, push = 0, targetAt = null, help = false, points = [] }) {
+export function fxEvent({ sid, mapId, from, to, effect, color, fxSize, fxSpeed, target, lands = false, wall = false, caught = [], attackName, uid, at, push = 0, targetAt = null, help = false, points = [] }) {
   const ev = {
     sid, mapId, from: point(from), to: point(to), effect,
     targetKind: target ? target.kind : null, targetId: target ? target.id : null,
     attackName: String(attackName ?? ''), at,
   };
   if (uid) ev.by = uid;
-  if (isAttackSound(sound)) ev.sound = sound;
   Object.assign(ev, chosenLook({ color, fxSize, fxSpeed }));
   if (help) ev.help = true;
   if (lands) ev.lands = true;
+  if (wall) ev.wall = true;
   if (caught.length) ev.caught = caught.map(({ kind, id, x, y }) => ({ kind, id, ...(push && x !== undefined ? { x, y } : {}) }));
   if (target && push && targetAt) Object.assign(ev, { push: cleanPush(push), targetAt: { x: targetAt.x, y: targetAt.y } });
   else if (push && ev.caught?.some(isPoint)) ev.push = cleanPush(push);
@@ -272,7 +272,7 @@ export function skillEdit(sheet, { range, long, dice, sound, area }) {
   return {
     ...(r.range !== sheet.range || r.long !== (sheet.long || null) ? r : {}),
     ...(roll !== cleanDice(sheet.dice) ? { dice: roll } : {}),
-    ...(isAttackSound(sound) ? { sound } : {}),
+    ...(isSavedSound(sound) ? { sound } : {}),
     ...(area && !sameArea(area, sheet.area) ? { area: cleanArea(area) || { shape: 'none' } } : {}),
   };
 }
@@ -291,7 +291,7 @@ export function cleanMonsterAttack({ name, range, long, effect, color, fxSize, f
     ...chosenLook({ color, fxSize, fxSpeed }),
     ...(cleanPush(push) ? { push: cleanPush(push) } : {}),
     ...(cleanDice(dice) ? { dice: cleanDice(dice) } : {}),
-    ...(isAttackSound(sound) ? { sound } : {}),
+    ...(isSavedSound(sound) ? { sound } : {}),
     ...(covers ? { area: covers } : {}),
   };
 }
