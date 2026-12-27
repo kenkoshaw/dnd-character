@@ -1,7 +1,7 @@
 // The sounds. Many are recordings (recordings.js), the rest are made here with
 // the Web Audio API. Safe to import anywhere: nothing here touches the DOM or
 // audio until a sound is played, and every entry point swallows audio errors.
-import { heard, stretch } from './stretch.js';
+import { heard, stretch, cut } from './stretch.js';
 import { RECORDED, RECORDING_FILES, versionsOf } from './recordings.js';
 
 const KEY = 'vtt_sound'; // localStorage: 'off' = muted, anything else = on
@@ -127,10 +127,10 @@ async function load(file) {
   }
 }
 
-// lasts: seconds to stretch or squeeze it to, or 0 for as it was recorded.
-function playRecording(c, t, { file, volume }, lasts) {
+// lasts: seconds to fit it to with fit (stretch or cut), or 0 for as it was recorded.
+function playRecording(c, t, { file, volume }, lasts, fit) {
   const { samples, rate } = recordings.get(file);
-  const fitted = lasts ? stretch(samples, lasts * rate, rate) : samples;
+  const fitted = lasts ? fit(samples, lasts * rate, rate) : samples;
   const buffer = c.createBuffer(1, fitted.length, rate);
   buffer.copyToChannel(fitted, 0);
   const src = c.createBufferSource(), g = c.createGain();
@@ -226,7 +226,7 @@ const SAVED_SOUNDS = ['twang', 'dagger', 'thunk', 'whoosh', 'swish', 'punch', 'c
 export const isSavedSound = id => SAVED_SOUNDS.includes(id);
 
 // A recording with several versions plays one of them at random. spans: how long the effect it
-// belongs to takes, in ms: { flight, effect } (see `fits` in recordings.js).
+// belongs to takes, in ms: { flight, effect }, or { move } for a token's (see `fits` in recordings.js).
 export function playSound(id, spans = {}) {
   try {
     if (!SOUND_IDS.includes(id) || isMuted()) return;
@@ -236,7 +236,7 @@ export function playSound(id, spans = {}) {
     const version = versions[Math.floor(Math.random() * versions.length)];
     if (version) load(version.file);
     const make = (c, t) => {
-      if (recordings.get(version?.file)) playRecording(c, t, version, (spans[recorded.fits] || 0) / 1000);
+      if (recordings.get(version?.file)) playRecording(c, t, version, (spans[recorded.fits] || 0) / 1000, recorded.fits === 'move' ? cut : stretch);
       else SOUNDS[recorded ? recorded.standIn : id](c, t);
     };
     if (c.state !== 'running') {
@@ -249,6 +249,11 @@ export function playSound(id, spans = {}) {
     }
     make(c, c.currentTime + 0.005);
   } catch { /* audio must never break play */ }
+}
+
+// A token went somewhere else, taking ms.
+export function playMoveSound(ms) {
+  playSound('board/running', { move: ms });
 }
 
 export function playHitSound() {

@@ -7,7 +7,7 @@ import { paintFrame } from '../js/fx/stage.js';
 import { MELEE } from '../js/fx/melee.js';
 import { RANGED } from '../js/fx/ranged.js';
 import { isColor, shades } from '../js/fx/kit.js';
-import { heard, stretch } from '../js/fx/stretch.js';
+import { heard, stretch, cut } from '../js/fx/stretch.js';
 import { RECORDED, RECORDING_FILES, versionsOf } from '../js/fx/recordings.js';
 import { SOUND_IDS, playSound, playHitSound, setMuted, isMuted } from '../js/fx/sounds.js';
 
@@ -75,7 +75,7 @@ test('the files in sounds/ are the recordings, each in the folder of its group, 
   for (const [id, { standIn, volumes, fits }] of Object.entries(RECORDED)) {
     assert.match(id, /^(melee|ranged|magic|buff|debuff|board)\/[a-z]+(-[a-z]+)*$/);
     assert.ok(volumes.length && volumes.every(v => v > 0), id);
-    assert.ok([null, 'flight', 'effect'].includes(fits), id);
+    assert.ok([null, 'flight', 'effect', 'move'].includes(fits), id);
     assert.ok(SOUND_IDS.includes(standIn) && !(standIn in RECORDED), id);
   }
   const used = new Set(EFFECTS.flatMap(e => [e.sound, e.strike]));
@@ -122,6 +122,15 @@ test('stretch: lasts as long as asked, at the same pitch and loudness, loudest i
     assert.ok(parts[1] > parts[0] && parts[1] > parts[2], `${seconds} s: ${parts}`);
   }
   assert.equal(stretch(sound, sound.length, RATE), sound);
+});
+
+test('cut: the loudest piece, as long as asked, without a click at either end', () => {
+  const piece = cut(swell, 0.2 * RATE, RATE);
+  assert.equal(piece.length, 0.2 * RATE);
+  assert.ok(loudness(piece) > loudness(swell.slice(0.3 * RATE, 0.5 * RATE)));
+  assert.ok(Math.abs(piece[0]) < 0.01);
+  assert.ok(Math.abs(piece.at(-1)) < 0.01);
+  assert.equal(cut(swell, 2 * RATE, RATE), swell);
 });
 
 test('defaultEffect: melee -> slash, long-range weapon -> arrow, else arcane orb', () => {

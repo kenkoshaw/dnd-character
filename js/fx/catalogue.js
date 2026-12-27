@@ -37,7 +37,7 @@ export const EFFECT_GROUPS = Object.freeze([
     ...ranged('javelin', { sound: 'ranged/heavy-throw', wall: 'metal', color: '#d8b98a' }, [[2, 'Skyspike'], [3, 'Tomahawk']]),
     ...ranged('stone', { sound: 'ranged/heavy-throw', wall: 'blunt', color: '#b8a78f' }, [[1, 'Slingstone'], [2, 'Giant’s Pitch'], [3, 'Skipping Shot']]),
     ...ranged('whip', { sound: 'ranged/whip', wall: 'blunt', color: '#c98a5a', still: 1.1 }, [[1, 'Cracklash']]),
-    ...ranged('gust', { sound: 'whoosh', color: '#cfe9ff' }, [[1, 'Palm Wind'], [2, 'Gale Wall'], [3, 'Rolling Vortex']]),
+    ...ranged('gust', { sound: 'ranged/wind', color: '#cfe9ff' }, [[1, 'Palm Wind'], [2, 'Gale Wall'], [3, 'Rolling Vortex']]),
   ] },
   { id: 'magic', label: 'Magic', cover: 'fire-1', effects: [
     ...spell('fire', { sound: 'magic/fireball', strike: 'magic/fire-hit', color: '#ff702e', cps: 12 }, [[1, 'Fire Orb'], [2, 'Flaming Comet', { sound: 'magic/fireball-rolling' }], [3, 'Fire Barrage']]),
