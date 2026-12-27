@@ -8,7 +8,8 @@ import { MELEE } from '../js/fx/melee.js';
 import { RANGED } from '../js/fx/ranged.js';
 import { isColor, shades } from '../js/fx/kit.js';
 import { heard, stretch } from '../js/fx/stretch.js';
-import { RECORDED, SOUND_IDS, HIT_SOUND_IDS, playSound, playHitSound, setMuted, isMuted } from '../js/fx/sounds.js';
+import { RECORDED, RECORDING_FILES, versionsOf } from '../js/fx/recordings.js';
+import { SOUND_IDS, playSound, playHitSound, setMuted, isMuted } from '../js/fx/sounds.js';
 
 // The first effects, which attacks may still be saved with.
 const GONE = ['arrow', 'bolt', 'dagger', 'firebolt', 'fireball', 'missile', 'lightning', 'ice', 'acid', 'eldritch', 'radiant', 'slash', 'punch', 'claws'];
@@ -26,7 +27,7 @@ test('EFFECTS: all of them and no others, unique ids and labels, valid kind, exi
   assert.equal(new Set(EFFECTS.map(e => e.label)).size, EFFECTS.length);
   for (const e of EFFECTS) {
     assert.ok(['ranged', 'melee', 'support'].includes(e.kind), e.id);
-    for (const sound of [e.sound, e.strike ?? []].flat()) assert.ok(SOUND_IDS.includes(sound), `${e.id} uses unknown sound ${sound}`);
+    for (const sound of [e.sound, ...(e.strike ? [e.strike] : [])]) assert.ok(SOUND_IDS.includes(sound), `${e.id} uses unknown sound ${sound}`);
     assert.ok(isColor(e.color), e.id);
   }
   assert.equal(new Set(EFFECTS.map(e => e.label.toLowerCase())).size, EFFECTS.length); // told apart when read out
@@ -68,16 +69,23 @@ test('the effects that are gone: an attack saved with one plays the closest ther
   }
 });
 
-test('every recording is there, and stands for a sound that exists', () => {
-  const files = readdirSync(new URL('../sounds/', import.meta.url)).sort();
-  assert.deepEqual(files, Object.keys(RECORDED).map(id => `${id}.mp3`).sort());
-  for (const [id, [volume, standIn, fits]] of Object.entries(RECORDED)) {
-    assert.ok(volume > 0, id);
-    assert.ok([undefined, 'flight', 'effect'].includes(fits), id);
+test('the files in sounds/ are the recordings, each in the folder of its group, and none is unused', () => {
+  const files = readdirSync(new URL('../sounds/', import.meta.url), { recursive: true }).map(f => f.replaceAll('\\', '/')).filter(f => f.includes('.')).sort();
+  assert.deepEqual(files, RECORDING_FILES.map(file => `${file}.mp3`).sort());
+  for (const [id, { standIn, volumes, fits }] of Object.entries(RECORDED)) {
+    assert.match(id, /^(melee|ranged|magic|buff|debuff|board)\/[a-z]+(-[a-z]+)*$/);
+    assert.ok(volumes.length && volumes.every(v => v > 0), id);
+    assert.ok([null, 'flight', 'effect'].includes(fits), id);
     assert.ok(SOUND_IDS.includes(standIn) && !(standIn in RECORDED), id);
   }
-  assert.equal(HIT_SOUND_IDS.length, 3);
-  for (const id of HIT_SOUND_IDS) assert.ok(id in RECORDED, id);
+  const used = new Set(EFFECTS.flatMap(e => [e.sound, e.strike]));
+  for (const id of Object.keys(RECORDED)) assert.ok(id.startsWith('board/') || used.has(id), `${id} is not used`);
+});
+
+test('versionsOf: numbered files when there are several', () => {
+  assert.deepEqual(versionsOf('melee/sword').map(v => v.file), ['melee/sword']);
+  assert.deepEqual(versionsOf('melee/punch').map(v => v.file), ['melee/punch-1', 'melee/punch-2']);
+  assert.equal(versionsOf('board/hit').length, 3);
 });
 
 test('what hits a wall sounds like metal or not; magic makes no sound of its own there', () => {
@@ -159,7 +167,7 @@ test('effectById: known id, unknown id falls back to the default', () => {
 });
 
 test('sounds never throw without audio, mute setting round-trips', () => {
-  assert.doesNotThrow(() => { playSound('twang'); playSound('nope'); playHitSound(); });
+  assert.doesNotThrow(() => { playSound('twang'); playSound('nope'); playSound('melee/punch'); playHitSound(); });
   setMuted(true);
   assert.equal(isMuted(), true);
   setMuted(false);

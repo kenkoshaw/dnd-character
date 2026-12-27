@@ -1,0 +1,45 @@
+// The sounds that are recordings. A sound's name is its file: 'melee/sword' is
+// sounds/melee/sword.mp3. The folders are the effect groups of catalogue.js, and
+// `board` for what is no effect. Pure: a list, nothing is loaded here.
+//
+// To add one: put the MP3 in its group's folder, add a line here, and name it in
+// catalogue.js. For another version of a sound, number the files (punch-1.mp3,
+// punch-2.mp3) and give each its volume; one of them plays at random each time.
+//
+// volumes: how loud each version plays. standIn: the sound made in sounds.js that
+// plays until the file has loaded, or if it can't. fits: what it is made to last as
+// long as, if anything: the 'flight' of a shot, or the whole 'effect', which goes on
+// after it lands.
+const sound = (standIn, volumes, fits = null) => ({ standIn, volumes, fits });
+
+export const RECORDED = Object.freeze({
+  'melee/sword': sound('swish', [1]),
+  'melee/heavy-swing': sound('swish', [1]),
+  'melee/stab': sound('swish', [0.6]),
+  'melee/punch': sound('punch', [0.5, 0.5]),
+  'melee/claw': sound('claw', [0.8, 1.8]),
+
+  'ranged/arrow': sound('twang', [1], 'flight'),
+  'ranged/crossbow': sound('thunk', [1], 'flight'),
+  'ranged/dagger': sound('whoosh', [1], 'flight'),
+  'ranged/heavy-throw': sound('whoosh', [1.3], 'flight'),
+
+  'magic/fireball': sound('fire', [1.2], 'effect'),
+  'magic/fireball-rolling': sound('fire', [1.1], 'effect'),
+  'magic/ice-shot': sound('ice', [0.5]),
+  'magic/ice-hit': sound('ice', [0.6]),
+  'magic/lightning': sound('thunder', [1, 1], 'effect'),
+  'magic/shadow': sound('magic', [1], 'effect'),
+
+  'buff/buff': sound('magic', [0.7]),
+
+  'board/hit': sound('thud', [0.6, 0.6, 0.6]),
+  'board/wall-metal': sound('thunk', [3]),
+  'board/wall-blunt': sound('thunk', [0.8]),
+  'board/death-small': sound('death', [1.2]),
+  'board/death-large': sound('death', [0.8]),
+});
+
+// A sound's versions, as [{ file, volume }]: file without the folder sounds/ and .mp3.
+export const versionsOf = id => RECORDED[id].volumes.map((volume, i, all) => ({ file: all.length > 1 ? `${id}-${i + 1}` : id, volume }));
+export const RECORDING_FILES = Object.freeze(Object.keys(RECORDED).flatMap(id => versionsOf(id).map(v => v.file)));
