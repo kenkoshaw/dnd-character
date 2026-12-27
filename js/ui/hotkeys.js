@@ -6,8 +6,9 @@ import { esc } from './esc.js';
 const PAN_STEP = 80; // screen px per arrow key press
 const ARROWS = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
 
-// Is this key press meant for a form field? (A slider takes no letters.)
-export const isTyping = e => Boolean(e.target.closest?.('input:not([type=range]), textarea, select, [contenteditable="true"]'));
+// Is this key press meant for a form field? (A slider takes no letters;
+// the open colour picker takes every key.)
+export const isTyping = e => Boolean(e.target.closest?.('input:not([type=range]), textarea, select, [contenteditable="true"], .skill-picking'));
 
 // keys: [{ key, label, run }], key as the person sees it ('F', '?')
 export function bindHotkeys(rail, viewport, keys) {

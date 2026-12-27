@@ -147,7 +147,8 @@ export async function joinCampaign(page, link, characterName) {
   await page.goto(link);
   const row = page.locator('.role-row.free', { hasText: characterName });
   await expect(row.or(page.locator('#rail'))).toBeVisible();
-  if (await row.isVisible()) await row.click();
+  // It may go on to the board by itself while the row is being clicked.
+  if (await row.isVisible()) await row.click({ timeout: 5000 }).catch(() => {});
   await expect(page.locator('#rail')).toBeVisible();
   await expect(page.locator('#characters .token')).toHaveCount(1);
 }

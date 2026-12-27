@@ -8,10 +8,12 @@ import { rangeText } from '../ddb.js';
 import { helps } from '../attack.js';
 import { EFFECT_GROUPS, effectById, effectColor, canRecolour } from '../fx/catalogue.js';
 import { effectIcon } from '../fx/icons.js';
-import { playOnHover } from '../fx/iconPreview.js';
+import { play, playOnHover } from '../fx/iconPreview.js';
+import { reducedMotion } from '../fx/effects.js';
 import { ATTACK_SOUNDS, playSound } from '../fx/sounds.js';
 import { askConfirm } from './ask.js';
 import { areaOptions } from './attackEffects.js';
+import { openColorPicker } from './colorPicker.js';
 import { esc } from './esc.js';
 
 const GAP = 10; // px between the window and the board
@@ -24,7 +26,7 @@ const PICK_MS = 120; // while choosing, a picture plays almost at once
 //   canEdit(skill), note (shown in the form), save(skill, typed) → promise, or null when the range is no good
 //   removeText(skill), remove(skill) → promise
 export function createSkillPopup(host) {
-  let open = null; // { key, mode: 'hover' | 'pinned' | 'edit', el, stopAim }
+  let open = null; // { key, mode: 'hover' | 'pinned' | 'edit', el, stopAim, and with the colour picker open: endPick, playView }
 
   function show(key, mode) {
     const skill = host.find(key);
@@ -40,8 +42,9 @@ export function createSkillPopup(host) {
   // Closing also ends the aim, unless keepAim (the board went, the aim goes on).
   function close(keepAim = false) {
     if (!open) return;
-    const { el, stopAim, key } = open;
+    const { el, stopAim, key, endPick } = open;
     open = null; // first: ending the aim calls back here
+    endPick?.();
     el.remove();
     host.card(key)?.classList.remove('on');
     if (!keepAim) stopAim?.();
@@ -72,11 +75,14 @@ export function createSkillPopup(host) {
     const top = beside >= 8 ? c.top : c.bottom + 6;
     el.classList.toggle('on-board', beside < 8); // covers cards, not the map: no clicks through it
     el.style.left = `${Math.max(8, left)}px`;
-    // The form's settings come and go: always leave room for them, so that it never jumps.
-    const settings = el.querySelector('.skill-settings'), away = settings?.hidden;
+    // The form's settings come and go, also for the colour picker: always leave
+    // room for them, so that it never jumps.
+    const settings = el.querySelector('.skill-settings'), away = settings?.hidden, picking = el.querySelector('.picking');
     if (away) settings.hidden = false;
+    picking?.classList.remove('picking');
     el.style.top = `${Math.max(8, Math.min(innerHeight - el.offsetHeight - 8, top))}px`;
     if (away) settings.hidden = true;
+    picking?.classList.add('picking');
   }
 
   // ---- hover and aim ----
@@ -124,7 +130,7 @@ export function createSkillPopup(host) {
       <fieldset><legend>Effect: <b data-s="effect">${esc(effectById(s.effect).label)}</b></legend><div class="skill-picker"><div class="skill-groups">${EFFECT_GROUPS.map(g =>
         `<button type="button" data-open="${g.id}"><img src="${effectIcon(g.cover)}" alt="">${esc(g.label)}</button>`).join('')}</div><div class="skill-back" hidden><button type="button">‹ All groups</button><b></b></div>${EFFECT_GROUPS.map(g => `<div class="skill-effects" data-group="${g.id}" hidden>${g.effects.map(e =>
         `<label title="${esc(e.label)}"><input type="radio" name="effect" value="${e.id}" aria-label="${esc(e.label)}"${e.id === s.effect ? ' checked' : ''}><img src="${effectIcon(e.id, s.color)}" alt=""></label>`).join('')}</div>`).join('')}</div></fieldset>
-      <div class="skill-settings"><div class="skill-colour"><label>Colour<input name="color" type="color"></label><button type="button" data-s="own-colour">Use the effect's own</button></div>
+      <div class="skill-settings"><div class="skill-colour"><button type="button" data-s="colour">Colour<i></i></button><button type="button" data-s="own-colour">Use the effect's own</button></div>
       <label>Sound<select name="sound"><option value="">Goes with the effect</option>${ATTACK_SOUNDS.map(([id, label]) =>
         `<option value="${id}"${id === s.sound ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></label>
       <div class="skill-pair"><label>Distance (ft)<input name="range" type="number" min="5" step="any" value="${esc(s.range)}"></label>
@@ -132,7 +138,7 @@ export function createSkillPopup(host) {
       <div class="skill-pair"><label>Hits<select name="area">${areaOptions(s.area?.shape)}</select></label>
         <label>Area size (ft)<input name="size" type="number" min="5" step="any" value="${esc(s.area?.size ?? '')}"></label></div>
       <label>Damage roll<input name="dice" maxlength="40" autocomplete="off" placeholder="e.g. 1d8 + 3" value="${esc(s.dice ?? '')}"></label>
-      </div>${host.note ? `<p>${esc(host.note)}</p>` : ''}
+      </div><div class="skill-picking"></div>${host.note ? `<p>${esc(host.note)}</p>` : ''}
       <div class="skill-buttons"><button class="primary">Save</button><button type="button" data-s="cancel">Cancel</button></div></form>`;
   }
 
@@ -150,6 +156,7 @@ export function createSkillPopup(host) {
     field('area').addEventListener('change', sized);
     sized();
     let color = skill.color || null; // null: the effect's own
+    const swatch = el.querySelector('[data-s=colour]'), picking = el.querySelector('.skill-picking');
     const tiles = [...form.querySelectorAll('.skill-effects label')];
     const idOf = tile => tile.querySelector('input').value;
     // Show the effect and colour as they are chosen now.
@@ -157,8 +164,10 @@ export function createSkillPopup(host) {
       const id = field('effect').value;
       el.querySelector('.skill-head img').src = effectIcon(id, color);
       el.querySelector('[data-s=effect]').textContent = effectById(id).label;
-      field('color').value = effectColor(effectById(id), color);
-      field('color').disabled = !canRecolour(id);
+      swatch.style.setProperty('--now', effectColor(effectById(id), color));
+      swatch.disabled = !canRecolour(id);
+      const view = picking.querySelector('img');
+      if (view) view.src = effectIcon(id, color);
       const own = el.querySelector('[data-s=own-colour]');
       own.disabled = !color || !canRecolour(id);
       own.textContent = canRecolour(id) ? "Use the effect's own" : 'Fixed colours';
@@ -167,9 +176,43 @@ export function createSkillPopup(host) {
     look();
     const stops = tiles.map(tile => playOnHover(tile, tile.querySelector('img'), () => idOf(tile), () => color, PICK_MS));
     const lists = [...form.querySelectorAll('.skill-effects')];
-    lists.forEach(list => list.addEventListener('change', () => { look(); showSettings(); listen(); }));
-    field('color').addEventListener('input', () => { color = field('color').value; look(); });
-    field('color').addEventListener('change', recolour);
+    // The chosen effect plays on for as long as it shows.
+    let stopChosen = null;
+    const playChosen = () => {
+      stopChosen?.();
+      const i = tiles.findIndex(tile => tile.querySelector('input').checked);
+      stops[i](); // the pointer may have started it
+      stopChosen = chosenList().hidden || reducedMotion() ? null : play(tiles[i].querySelector('img'), () => idOf(tiles[i]), () => color);
+    };
+    lists.forEach(list => list.addEventListener('change', () => {
+      if (!canRecolour(field('effect').value)) open.endPick?.();
+      look(); showSettings(); listen(); playChosen(); open.playView?.();
+    }));
+    // The colour picker takes the place of the settings and buttons until Done.
+    swatch.addEventListener('click', () => {
+      const mine = open;
+      const picker = openColorPicker(picking, {
+        color: effectColor(effectById(field('effect').value), color),
+        onInput(hex) { color = hex; look(); },
+        onDone() { mine.endPick(); swatch.focus(); },
+      });
+      form.classList.add('picking');
+      look();
+      let stopView = null;
+      mine.playView = () => {
+        stopView?.();
+        if (!reducedMotion()) stopView = play(picking.querySelector('img'), () => field('effect').value, () => color);
+      };
+      mine.playView();
+      mine.endPick = () => {
+        mine.endPick = mine.playView = null;
+        stopView?.();
+        picker.dispose();
+        form.classList.remove('picking');
+        recolour();
+      };
+      picking.querySelector('.picker-square').focus();
+    });
     form.querySelector('[data-s=own-colour]').addEventListener('click', () => { color = null; recolour(); });
     // First a picture for each group; a click on one shows its effects and nothing else.
     const groups = form.querySelector('.skill-groups'), back = form.querySelector('.skill-back');
@@ -180,12 +223,14 @@ export function createSkillPopup(host) {
     // The settings belong to the chosen effect: they show only where it does.
     const showSettings = () => { settings.hidden = chosenList().hidden; };
     const showGroup = id => { // null: the groups
+      open.endPick?.();
       stops.forEach(stop => stop());
       groups.hidden = Boolean(id);
       back.hidden = !id;
       back.querySelector('b').textContent = EFFECT_GROUPS.find(g => g.id === id)?.label ?? '';
       lists.forEach(list => { list.hidden = list.dataset.group !== id; });
       showSettings();
+      playChosen();
       const list = chosenList(), chosen = list.querySelector('input:checked').parentElement;
       if (list.dataset.group === id) list.scrollTop = chosen.offsetTop - list.offsetTop - list.clientHeight / 2 + chosen.offsetHeight / 2;
       // the group that holds the chosen effect is marked
@@ -201,7 +246,7 @@ export function createSkillPopup(host) {
     // The browser can't point at a wrong number in settings that don't show.
     form.querySelector('.primary').addEventListener('click', () => { if (!form.checkValidity()) showGroup(chosenList().dataset.group); });
     form.querySelector('[data-s=cancel]').addEventListener('click', () => close());
-    form.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
+    form.addEventListener('keydown', e => { if (e.key !== 'Escape') return; e.stopPropagation(); if (open?.endPick) { open.endPick(); swatch.focus(); } else close(); });
     form.addEventListener('submit', async e => {
       e.preventDefault();
       const now = host.find(skill.key);
