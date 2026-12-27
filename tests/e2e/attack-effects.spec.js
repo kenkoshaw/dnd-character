@@ -227,6 +227,81 @@ test('the chosen effect plays on and follows the colour as it moves; a saved col
   expect(errors).toEqual([]);
 });
 
+test('size and speed: tried out live, saved, and what every window plays; an NPC has them too', async ({ browser }) => {
+  const { dm, player, errors, cid, charId, events } = await table(browser, 'Size and speed');
+  await dbPut(`characters/${charId}/attackFx/u-1`, 'fire-2');
+  await player.keyboard.press('c');
+  await strike(player).click();
+  await player.getByRole('button', { name: 'Edit', exact: true }).click();
+  const pop = player.locator('.skill-pop'), size = pop.getByLabel('Effect size'), speed = pop.getByLabel('Effect speed');
+  await expect(size).toBeHidden(); // with the chosen effect only
+  await pop.getByRole('button', { name: 'Magic', exact: true }).click();
+  await player.mouse.move(5, 5);
+  await expect(size).toHaveValue('1');
+  for (const name of ['min', 'max']) for (const s of [size, speed]) await expect(s).toHaveAttribute(name, name === 'min' ? '0.5' : '2');
+  await expect(pop.getByRole('button', { name: 'Save', exact: true })).toBeInViewport({ ratio: 1 });
+
+  // the most of the picture that the effect covers in one run
+  const covers = () => pop.locator('.skill-effects label:has(:checked)').evaluate(async tile => {
+    let most = 0;
+    for (const end = performance.now() + 2500; performance.now() < end;) {
+      await new Promise(requestAnimationFrame);
+      const canvas = tile.querySelector('canvas');
+      if (!canvas?.width) continue;
+      const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+      let n = 0;
+      for (let i = 3; i < data.length; i += 4) if (data[i] > 20) n++;
+      most = Math.max(most, n);
+    }
+    return most;
+  });
+  const normal = await covers();
+  await size.fill('2');
+  await expect(size.locator('xpath=preceding-sibling::span')).toHaveText('200%');
+  expect(await covers()).toBeGreaterThan(normal * 2);
+  await speed.fill('0.5');
+  await pop.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect.poll(() => dbRead(`characters/${charId}/attackSize`)).toEqual({ 'u-1': 2 });
+  expect(await dbRead(`characters/${charId}/attackSpeed`)).toEqual({ 'u-1': 0.5 });
+
+  await dm.evaluate(() => {
+    window.shown = new Promise(done => new MutationObserver(([m]) => {
+      const canvas = m.addedNodes[0];
+      if (!canvas) return;
+      const began = performance.now(), height = parseFloat(canvas.style.height);
+      const wait = () => (canvas.isConnected ? requestAnimationFrame(wait) : done({ ms: performance.now() - began, height }));
+      wait();
+    }).observe(document.querySelector('#fx'), { childList: true }));
+  });
+  await strike(player).click();
+  await clickMap(player, ...centre(3, 6));
+  await expect.poll(async () => (await events())[0]).toMatchObject({ effect: 'fire-2', fxSize: 2, fxSpeed: 0.5 });
+  const shown = await dm.evaluate(() => window.shown);
+  expect(shown.height).toBeCloseTo(2 * 6 * MAP.cell, 0); // twice the room round it
+  expect(shown.ms).toBeGreaterThan(1300); // at normal speed it is over in 0.9 s
+
+  // back to normal: nothing stays behind
+  await strike(player).click();
+  await player.getByRole('button', { name: 'Edit', exact: true }).click();
+  await pop.getByRole('button', { name: 'Magic', exact: true }).click();
+  await expect(size).toHaveValue('2');
+  await expect(speed).toHaveValue('0.5');
+  await size.fill('1');
+  await speed.fill('1');
+  await pop.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect.poll(() => dbRead(`characters/${charId}/attackSize`)).toBeNull();
+  expect(await dbRead(`characters/${charId}/attackSpeed`)).toBeNull();
+
+  await clickMap(dm, ...centre(12, 6));
+  await dm.locator('.board .skill', { hasText: 'Shout' }).click();
+  await dm.getByRole('button', { name: 'Edit', exact: true }).click();
+  await dm.locator('.skill-pop').getByRole('button', { name: 'Ranged', exact: true }).click();
+  await dm.locator('.skill-pop').getByLabel('Effect speed').fill('1.5');
+  await dm.locator('.skill-pop').getByRole('button', { name: 'Save', exact: true }).click();
+  await expect.poll(() => dbRead(`campaigns/${cid}/monsterLibrary/gob/attacks/k1`)).toEqual({ name: 'Shout', range: 60, effect: 'gust-1', fxSpeed: 1.5 });
+  expect(errors).toEqual([]);
+});
+
 test('a buff goes to an ally or yourself, past the enemy, and nobody shakes; a debuff hits like any attack', async ({ browser }) => {
   const { dm, player, errors, cid, mapId, charId, ally, events, point, token } = await table(browser, 'Buffs');
   const lit = player.locator('#aim g circle');

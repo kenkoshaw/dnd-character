@@ -84,6 +84,11 @@ export const effectById = id => BY_ID.get(currentEffect(id) ?? FALLBACK);
 // The colour to draw it in: the chosen one if it is one, else its own.
 export const effectColor = (def, chosen) => (isColor(chosen) ? chosen : def.color);
 
+// How big it is drawn and how fast it plays: 1 is as it was made. Within
+// limits, so that it can be seen and is over in time.
+export const MIN_SCALE = 0.5, MAX_SCALE = 2;
+export const effectScale = v => (typeof v === 'number' && Number.isFinite(v) ? Math.round(clamp(v, MIN_SCALE, MAX_SCALE) * 100) / 100 : 1);
+
 // How long until the blow of a painted effect lands, in ms, over a distance in squares.
 export function impactTime(def, cells) {
   return def.cps ? Math.round(clamp(def.start + cells / def.cps * 1000, def.land, def.slowest)) : def.land;

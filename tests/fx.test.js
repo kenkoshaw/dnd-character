@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { playEffect, hitReaction, resumeHit } from '../js/fx/effects.js';
-import { EFFECTS, EFFECT_GROUPS, effectById, defaultEffect, currentEffect, effectColor, impactTime, isBuff } from '../js/fx/catalogue.js';
+import { EFFECTS, EFFECT_GROUPS, effectById, defaultEffect, currentEffect, effectColor, effectScale, MIN_SCALE, MAX_SCALE, impactTime, isBuff } from '../js/fx/catalogue.js';
 import { paintFrame } from '../js/fx/stage.js';
 import { MELEE } from '../js/fx/melee.js';
 import { RANGED } from '../js/fx/ranged.js';
@@ -218,11 +218,11 @@ test('at most 8 effects at once: the oldest is dropped and its promise resolves'
 test('melee and ranged effects: one builder each, landing in time, in the chosen colour', () => {
   const builders = { ...MELEE, ...RANGED }, defs = EFFECTS.filter(e => !e.paint);
   assert.deepEqual(defs.map(e => e.id).sort(), Object.keys(builders).sort());
-  const land = (def, cells, hit) => {
+  const land = (def, cells, hit, size = 1) => {
     const text = [], els = [], from = { x: 90, y: 40 }, ang = 30, dist = cells * 50;
     const note = v => { text.push(JSON.stringify(v ?? {}, (k, x) => (typeof x === 'number' && !Number.isFinite(x) ? 'NaN' : x))); };
     const c = {
-      u: 50, ang, dist, from, hit, color: '#12ab34',
+      u: size * 50, cell: 50, ang, dist, from, hit, color: '#12ab34',
       to: { x: from.x + dist * Math.cos(ang * Math.PI / 180), y: from.y + dist * Math.sin(ang * Math.PI / 180) },
       at: (p, s = 1, rot = 0) => { assert.ok([p.x, p.y, s, rot].every(Number.isFinite), def.id); return `${p.x} ${p.y} ${s} ${rot}`; },
       el(tag, attrs) { note(attrs); els.push(tag); return tag; },
@@ -246,6 +246,7 @@ test('melee and ranged effects: one builder each, landing in time, in the chosen
     for (const cells of [0, 1, 4, 24]) assert.ok(land(def, cells, true).shapes > land(def, cells, false).shapes, `${def.id} lands only on a hit`);
     const near = land(def, 1, true).ms, far = land(def, 6, true).ms;
     assert.ok(def.kind === 'melee' ? near === far : near < far, def.id);
+    for (const size of [MIN_SCALE, MAX_SCALE]) assert.equal(land(def, 6, true, size).ms, far, `${def.id} lands at the same moment when it is bigger or smaller`);
   }
 });
 
@@ -256,6 +257,28 @@ test('effectColor: a chosen colour, if it is a real one', () => {
   assert.equal(effectColor(fire, '#00ff00'), '#00ff00');
   for (const bad of [null, undefined, 'red', '#fff', '#00ff00"><b>', 7]) assert.equal(effectColor(fire, bad), fire.color);
   assert.deepEqual(shades('#808080'), { deep: '#2d2d2d', dark: '#575757', base: '#808080', light: '#c0c0c0', core: '#f2f2f2' });
+});
+
+test('effectScale: within limits, and 1 for anything that is no number', () => {
+  assert.deepEqual([0.5, 1.3, 2, 0.1, 99, 1.23456].map(effectScale), [0.5, 1.3, 2, 0.5, 2, 1.23]);
+  for (const bad of [undefined, null, '2', NaN, Infinity]) assert.equal(effectScale(bad), 1);
+});
+
+test('playEffect: a faster effect lands sooner, a bigger one is drawn bigger', async () => {
+  const doc = fakeDoc(), landing = async look => {
+    const layer = doc.layer(), began = performance.now();
+    await playEffect(layer, 'arrow-1', { x: 0, y: 0 }, { x: 400, y: 0 }, { cellPx: 50, look });
+    const took = performance.now() - began, drawn = JSON.stringify(layer.children[0].children.map(function shape(n) { return [n.attrs, n.children.map(shape)]; }));
+    doc.pending.splice(0).forEach(f => f());
+    await flush();
+    return { took, drawn };
+  };
+  const plain = await landing(null), fast = await landing({ fxSpeed: 2 }), big = await landing({ fxSize: 2 }), odd = await landing({ fxSize: 'x', fxSpeed: -Infinity });
+  assert.ok(fast.took < plain.took * 0.75, `${fast.took} < ${plain.took}`);
+  const plainShapes = plain.drawn.replace(/fxg\d+/g, '');
+  assert.equal(fast.drawn.replace(/fxg\d+/g, ''), plainShapes);
+  assert.equal(odd.drawn.replace(/fxg\d+/g, ''), plainShapes);
+  assert.notEqual(big.drawn.replace(/fxg\d+/g, ''), plainShapes);
 });
 
 test('impactTime: longer over a longer way, within bounds', () => {

@@ -132,8 +132,9 @@ with HP tracking, live token movement with distance rulers.
   group. An attack that meets a wall lands on
   the wall. Esc or right-click cancels. Everyone looking at that room sees the
   effect and hears it, and whoever is hit shakes red (not for healing and buffs). No attack changes HP. Pick
-  each attack's effect on its card or in the 🧝 panel, and its colour on the card
-  under **Edit**; 🔊/🔇 mutes sound for yourself.
+  each attack's effect on its card or in the 🧝 panel, and its colour,
+  size and speed (both 50% to 200%) on the card under **Edit**. The size is only how big it
+  looks: it hits the same tokens; 🔊/🔇 mutes sound for yourself.
 - Knockback: an attack marked "push 10 ft" moves its target straight away from
   the attacker (an area attack moves everyone it hits), until a wall, the map edge or another token stops it. Against
   a wall it goes as far as it fits, even part of a square. The

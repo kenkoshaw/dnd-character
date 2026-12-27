@@ -7,6 +7,7 @@ import { roomOf } from './rooms.js';
 import { recordMove } from './moves.js';
 import { pushedTo } from './knockback.js';
 import { FX_MAX_AGE_MS, eventPushes } from './attack.js';
+import { effectScale } from './fx/catalogue.js';
 
 const PUSH_DELAY_MS = 450; // about when the blow lands
 
@@ -17,7 +18,7 @@ export function applyPush(ev) {
   const cid = ctx.cid;
   setTimeout(async () => {
     try { for (const hit of pushes) if (ctx.cid === cid) await push(ev, hit); } catch (err) { toast(err.message); }
-  }, PUSH_DELAY_MS);
+  }, PUSH_DELAY_MS / effectScale(ev.fxSpeed));
 }
 
 // The room's grid, walls, size and monsters, also when it isn't the one on screen.

@@ -4,7 +4,7 @@ import { ctx, toast, fallbackRoom } from '../campaign.js';
 import { cellKey } from '../geometry.js';
 import { roomOf } from '../rooms.js';
 import {
-  aimProblem, computeAim, visibleMonsterTargets, characterTargets, inTheWay, computeAreaAim, computeHelpAim, helps, chosenEffect, fxEvent, FX_LIFETIME_MS,
+  aimProblem, computeAim, visibleMonsterTargets, characterTargets, inTheWay, computeAreaAim, computeHelpAim, helps, chosenEffect, chosenLook, characterLook, fxEvent, FX_LIFETIME_MS,
 } from '../attack.js';
 import { areaText, fromSelf } from '../area.js';
 
@@ -99,7 +99,7 @@ export function createAttackTool(rail) {
       from: me.pos, pointer: p, attack: aim.attack, extraCells: me.extra, grid: ctx.grid, walls: ctx.walls,
       isOpen: player ? (col, row) => ctx.revealed.has(cellKey(col, row)) : undefined, // the DM's monsters ignore fog
     };
-    const { effect, color } = look();
+    const { effect, look } = chosen();
     const { area } = aim.attack, help = helps(aim.attack, effect);
     const self = { ...aim.attacker, x: me.pos.x, y: me.pos.y, r: (0.45 + me.extra) * ctx.grid.cellPx };
     // A player can't push another player's character (pushOps.js).
@@ -108,25 +108,25 @@ export function createAttackTool(rail) {
       // One that helps reaches your own side only. Where you aim it, it can catch yourself.
       const reached = help ? (player ? chars : monsters) : [...monsters, ...chars];
       const result = computeAreaAim({ ...aimed, targets: help || !fromSelf(area) ? [...reached, self] : reached });
-      return { me, result, lit: result.caught, push: result.caught.some(pushes) ? aim.attack.push : 0, pushes, effect, color, help, lands: true };
+      return { me, result, lit: result.caught, push: result.caught.some(pushes) ? aim.attack.push : 0, pushes, effect, look, help, lands: true };
     }
     if (help) {
       const all = [...monsters, ...chars], result = computeHelpAim({ ...aimed, self, targets: all });
       const hit = [...all, self].find(t => t.kind === result.target?.kind && t.id === result.target?.id);
-      return { me, result, hit, lit: hit ? [hit] : [], push: 0, pushes, effect, color, help, lands: false };
+      return { me, result, hit, lit: hit ? [hit] : [], push: 0, pushes, effect, look, help, lands: false };
     }
     const targets = player ? inTheWay(monsters, chars, p) : inTheWay(chars, monsters, p);
     const result = computeAim({ ...aimed, targets });
     const hit = targets.find(t => t.kind === result.target?.kind && t.id === result.target?.id);
-    return { me, result, hit, lit: hit ? [hit] : [], push: hit && pushes(hit) ? aim.attack.push : 0, pushes, effect, color, lands: !hit && result.stoppedBy === 'wall' };
+    return { me, result, hit, lit: hit ? [hit] : [], push: hit && pushes(hit) ? aim.attack.push : 0, pushes, effect, look, lands: !hit && result.stoppedBy === 'wall' };
   }
 
-  // The effect and colour it will play with, as they are now.
-  function look() {
+  // The effect it will play and how that looks, as they are now.
+  function chosen() {
     const { attacker, attack } = aim;
-    if (attacker.kind !== 'char') return { effect: chosenEffect(attack.effect, attack), color: attack.color };
+    if (attacker.kind !== 'char') return { effect: chosenEffect(attack.effect, attack), look: chosenLook(attack) };
     const ch = ctx.characters[attacker.id];
-    return { effect: chosenEffect(ch?.attackFx?.[attack.key], attack), color: ch?.attackColor?.[attack.key] };
+    return { effect: chosenEffect(ch?.attackFx?.[attack.key], attack), look: characterLook(ch, attack.key) };
   }
 
   // Pointer moves are collected and drawn at most once per frame.
@@ -212,7 +212,7 @@ export function createAttackTool(rail) {
     const { attack, mapId } = aim;
     if (!c) { end(); return; }
     const ev = fxEvent({
-      sid: sessionId, mapId, from: c.me.pos, to: c.result.landing, effect: c.effect, color: c.color, sound: attack.sound,
+      sid: sessionId, mapId, from: c.me.pos, to: c.result.landing, effect: c.effect, ...c.look, sound: attack.sound,
       target: c.result.target, lands: c.lands, help: c.help, caught: attack.area ? c.lit.map(t => (c.pushes(t) ? t : { kind: t.kind, id: t.id })) : [], attackName: attack.name, uid: ctx.uid, at: store.serverNow(),
       push: c.push, targetAt: c.hit,
     });

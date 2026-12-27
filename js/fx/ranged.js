@@ -59,7 +59,7 @@ function kit(c) {
   // A flight always includes the wind-up inside the returned budget.
   function time(cps,wind=35,minFlight=140,extra=0,max=900) {
     return Math.round(clamp(
-      Math.max(minFlight,clamp(d/cps*1000,140,900))+wind+extra,
+      Math.max(minFlight,clamp(c.dist/c.cell/cps*1000,140,900))+wind+extra,
       wind+minFlight,max
     ));
   }

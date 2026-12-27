@@ -15,10 +15,11 @@ export function paintFrame(g, def, shot) {
   PAINTERS[def.paint](makeKit(g, { tail: def.tail, spell: def.spell, ...shot }), def.v);
 }
 
-// Plays effect `def` in `layer`: shot = { u, from, to, impact, hit, color, speed }.
+// Plays effect `def` in `layer`: shot = { u, widest, from, to, impact, hit, color,
+// speed }. u, color and speed are read anew for every frame; widest: the most u can be.
 // → the canvas. onEnd is called once it is over; the caller removes the canvas.
 export function runPainted(layer, def, shot, onEnd) {
-  const { u, from, to, speed } = shot, m = MARGIN * u;
+  const { widest, from, to } = shot, m = MARGIN * widest;
   const x = Math.min(from.x, to.x) - m, y = Math.min(from.y, to.y) - m;
   const w = Math.abs(to.x - from.x) + m * 2, h = Math.abs(to.y - from.y) + m * 2;
   const canvas = layer.ownerDocument.createElement('canvas');
@@ -30,10 +31,11 @@ export function runPainted(layer, def, shot, onEnd) {
   canvas.width = Math.ceil(w * scale);
   canvas.height = Math.ceil(h * scale);
   const g = canvas.getContext('2d');
-  const began = performance.now();
+  let last = performance.now(), ms = 0;
 
   function frame(now) {
-    const ms = Math.max(0, now - began) * speed;
+    ms += Math.max(0, now - last) * shot.speed;
+    last = Math.max(last, now);
     if (!canvas.isConnected || ms > shot.impact + def.tail) { onEnd(); return; }
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, canvas.width, canvas.height);
