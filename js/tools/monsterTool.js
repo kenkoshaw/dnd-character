@@ -4,9 +4,9 @@ import { cropCircle } from '../ui/cropper.js';
 import { holdToken } from './placeTool.js';
 import { killMonster } from '../monsterOps.js';
 import { esc } from '../ui/esc.js';
-import { isEffectId, effectById } from '../fx/catalogue.js';
+import { effectById } from '../fx/catalogue.js';
 import { areaOptions, effectOptions } from '../ui/attackEffects.js';
-import { cleanMonsterAttack, monsterAttackList, newAttackKey } from '../attack.js';
+import { cleanMonsterAttack, chosenEffect, monsterAttackList, newAttackKey } from '../attack.js';
 import { rangeText } from '../ddb.js';
 
 // The fields a monster kind has, for the edit and the new-monster views.
@@ -128,7 +128,7 @@ export function createMonsterTool(rail, getLib, stopAim) {
       const box = p.querySelector('#monAttacks');
       const drawAttacks = () => {
         box.innerHTML = `<ul class="card-attacks">${monsterAttackList(library()[libId]).map(a =>
-          `<li>${esc(a.name)} · ${rangeText(a)}${a.push ? ` · push ${a.push} ft` : ''} · ${esc(isEffectId(a.effect) ? effectById(a.effect).label : '')} <button data-rm="${esc(a.key)}" title="Remove">✕</button></li>`).join('')
+          `<li>${esc(a.name)} · ${rangeText(a)}${a.push ? ` · push ${a.push} ft` : ''} · ${esc(effectById(chosenEffect(a.effect, a)).label)} <button data-rm="${esc(a.key)}" title="Remove">✕</button></li>`).join('')
           || '<li class="help">No attacks yet.</li>'}</ul>
         <input id="atkName" placeholder="Attack name" maxlength="40">
         <input id="atkRange" type="number" min="5" step="5" placeholder="Normal range (ft)">

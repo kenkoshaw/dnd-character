@@ -6,7 +6,7 @@
 import { toast } from '../campaign.js';
 import { rangeText } from '../ddb.js';
 import { helps } from '../attack.js';
-import { EFFECT_GROUPS, effectById, effectColor, canRecolour } from '../fx/catalogue.js';
+import { EFFECT_GROUPS, effectById, effectColor } from '../fx/catalogue.js';
 import { effectIcon } from '../fx/icons.js';
 import { play, playOnHover } from '../fx/iconPreview.js';
 import { reducedMotion } from '../fx/effects.js';
@@ -165,12 +165,9 @@ export function createSkillPopup(host) {
       el.querySelector('.skill-head img').src = effectIcon(id, color);
       el.querySelector('[data-s=effect]').textContent = effectById(id).label;
       swatch.style.setProperty('--now', effectColor(effectById(id), color));
-      swatch.disabled = !canRecolour(id);
       const view = picking.querySelector('img');
       if (view) view.src = effectIcon(id, color);
-      const own = el.querySelector('[data-s=own-colour]');
-      own.disabled = !color || !canRecolour(id);
-      own.textContent = canRecolour(id) ? "Use the effect's own" : 'Fixed colours';
+      el.querySelector('[data-s=own-colour]').disabled = !color;
     };
     const recolour = () => { look(); tiles.forEach(tile => { tile.querySelector('img').src = effectIcon(idOf(tile), color); }); };
     look();
@@ -185,7 +182,6 @@ export function createSkillPopup(host) {
       stopChosen = chosenList().hidden || reducedMotion() ? null : play(tiles[i].querySelector('img'), () => idOf(tiles[i]), () => color);
     };
     lists.forEach(list => list.addEventListener('change', () => {
-      if (!canRecolour(field('effect').value)) open.endPick?.();
       look(); showSettings(); listen(); playChosen(); open.playView?.();
     }));
     // The colour picker takes the place of the settings and buttons until Done.

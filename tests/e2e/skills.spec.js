@@ -101,7 +101,7 @@ test('editing a skill: effect, sound, distance and roll; deleting asks first', a
   await clickMap(player, ...centre(3, 3));
   await expect(pop).toBeVisible();
   await pop.getByRole('button', { name: 'Magic', exact: true }).click();
-  await pop.getByRole('radio', { name: 'Fire bolt' }).check({ force: true });
+  await pop.getByRole('radio', { name: 'Fire Orb' }).check({ force: true });
   await pop.locator('[name=sound]').selectOption('thunder');
   await pop.locator('[name=range]').fill('2');
   await pop.locator('[name=dice]').fill('2d6 + <b>3');
@@ -123,7 +123,7 @@ test('editing a skill: effect, sound, distance and roll; deleting asks first', a
   await strike.click();
   await clickMap(player, ...centre(9, 6));
   await expect.poll(async () => Object.values(await dbRead(`campaigns/${cid}/fx`) || {})[0])
-    .toMatchObject({ effect: 'firebolt', sound: 'thunder', targetId: 'g1' });
+    .toMatchObject({ effect: 'fire-1', sound: 'thunder', targetId: 'g1' });
 
   // delete: cancelled, then agreed to, then brought back
   await strike.click();
@@ -155,7 +155,7 @@ test('NPC skills: the DM edits and deletes them; others only look', async ({ bro
   await pop.locator('[name=range]').fill('10');
   await button('Save').click();
   await expect(skill('Bite')).toHaveAttribute('aria-label', 'Bite · 1d6 + 2 · 10 ft');
-  expect(await dbRead(`campaigns/${cid}/monsterLibrary/gob/attacks/k1`)).toEqual({ name: 'Bite', range: 10, effect: 'claws', dice: '1d6 + 2' });
+  expect(await dbRead(`campaigns/${cid}/monsterLibrary/gob/attacks/k1`)).toEqual({ name: 'Bite', range: 10, effect: 'claws-1', dice: '1d6 + 2' }); // saved with an effect that is gone: now with the one in its place
   await skill('Bite').click();
   await button('Delete').click();
   await answer('Delete').click();

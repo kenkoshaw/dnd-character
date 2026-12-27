@@ -6,7 +6,7 @@ import { cellOf, cellKey } from './geometry.js';
 import { castRay } from './walls.js';
 import { placeArea, caughtInArea, cleanArea, direction, fromSelf, sameArea } from './area.js';
 import { roomOf } from './rooms.js';
-import { isEffectId, defaultEffect, canRecolour, isBuff } from './fx/catalogue.js';
+import { currentEffect, defaultEffect, isBuff } from './fx/catalogue.js';
 import { isColor } from './fx/kit.js';
 import { cleanPush } from './knockback.js';
 import { isAttackSound } from './fx/sounds.js';
@@ -167,10 +167,10 @@ export function computeHelpAim({ self, targets, ...aim }) {
 // ---- what to play ----
 
 // The effect to fire: the player's saved choice, else the default for the attack.
-export const chosenEffect = (saved, attack) => (isEffectId(saved) ? saved : defaultEffect(attack));
+export const chosenEffect = (saved, attack) => currentEffect(saved) ?? defaultEffect(attack);
 
 // The colour chosen for it, or null for the effect's own.
-export const chosenColor = (color, effect) => (canRecolour(effect) && isColor(color) ? color : null);
+export const chosenColor = color => (isColor(color) ? color : null);
 
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
 const isPoint = p => isNum(p?.x) && isNum(p?.y);
@@ -192,7 +192,7 @@ export function fxEvent({ sid, mapId, from, to, effect, sound = null, color = nu
   };
   if (uid) ev.by = uid;
   if (isAttackSound(sound)) ev.sound = sound;
-  if (chosenColor(color, effect)) ev.color = color;
+  if (chosenColor(color)) ev.color = color;
   if (help) ev.help = true;
   if (lands) ev.lands = true;
   if (caught.length) ev.caught = caught.map(({ kind, id, x, y }) => ({ kind, id, ...(push && x !== undefined ? { x, y } : {}) }));
@@ -260,10 +260,9 @@ export function cleanMonsterAttack({ name, range, long, effect, color, push, dic
   const n = String(name ?? '').trim().slice(0, 40), covers = cleanArea(area);
   const r = cleanRange(range || (fromSelf(covers) ? covers.size : 0), long);
   if (!n || !r) return null;
-  const fx = isEffectId(effect) ? effect : defaultEffect({ name: n, ...r });
   return {
-    name: n, ...r, effect: fx,
-    ...(chosenColor(color, fx) ? { color } : {}),
+    name: n, ...r, effect: chosenEffect(effect, { name: n, ...r }),
+    ...(chosenColor(color) ? { color } : {}),
     ...(cleanPush(push) ? { push: cleanPush(push) } : {}),
     ...(cleanDice(dice) ? { dice: cleanDice(dice) } : {}),
     ...(isAttackSound(sound) ? { sound } : {}),

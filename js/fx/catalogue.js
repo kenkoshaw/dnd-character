@@ -6,9 +6,9 @@ import { clamp, isColor } from './kit.js';
 // paint: the painter (paintMagic.js, paintSupport.js). cps: squares per second.
 const family = (type, common, variants) => variants.map(([v, label, extra]) =>
   ({ id: `${type}-${v}`, label, paint: type, v, kind: 'ranged', tail: 590, ...common, ...extra }));
-// svg: drawn by melee.js or ranged.js, not painted; they know when the blow lands.
+// Drawn by melee.js or ranged.js, not painted; they know when the blow lands.
 // still: how far on its picture is, 1 as it lands.
-const drawn = kind => (type, common, variants) => variants.map(([v, label]) => ({ id: `${type}-${v}`, label, kind, svg: true, ...common }));
+const drawn = kind => (type, common, variants) => variants.map(([v, label]) => ({ id: `${type}-${v}`, label, kind, ...common }));
 const melee = drawn('melee'), ranged = drawn('ranged');
 const spell = (type, common, variants) => family(type, { spell: true, start: 95, land: 240, slowest: 1200, ...common }, variants);
 
@@ -16,8 +16,6 @@ const spell = (type, common, variants) => family(type, { spell: true, start: 95,
 const support = (type, common, variants) => family(type, { kind: 'support', land: 400, ...common },
   variants.map(([v, label, color, ms, extra]) => [v, label, { color, tail: ms - (extra?.land ?? 400), ...extra }]));
 
-// The first effects (effects.js) stand last in each group. Their colours are
-// fixed; color is only for the reduced-motion version. Attacks saved with one keep it.
 // cover: the effect whose picture stands for the group.
 export const EFFECT_GROUPS = Object.freeze([
   { id: 'melee', label: 'Melee', cover: 'slash-2', effects: [
@@ -28,9 +26,6 @@ export const EFFECT_GROUPS = Object.freeze([
     ...melee('punch', { sound: 'punch', color: '#ffd23f' }, [[1, 'Straight Jab'], [3, 'Knuckle Stamp']]),
     ...melee('claws', { sound: 'claw', color: '#ff3b3b' }, [[1, 'Red Rake'], [2, 'Predator’s Wake']]),
     ...melee('bite', { sound: 'claw', color: '#ff5a4d' }, [[2, 'Direwolf Clamp']]),
-    { id: 'slash',     label: 'Sword slash',    kind: 'melee',  sound: 'swish',   color: '#f4f8ff' },
-    { id: 'punch',     label: 'Punch',          kind: 'melee',  sound: 'punch',   color: '#ffd23f' },
-    { id: 'claws',     label: 'Claws',          kind: 'melee',  sound: 'claw',    color: '#ff3b3b' },
   ] },
   { id: 'ranged', label: 'Ranged', cover: 'arrow-1', effects: [
     ...ranged('arrow', { sound: 'twang', color: '#c9a36b' }, [[1, 'Trueflight'], [2, 'Hawk’s Descent'], [3, 'Serpent Fletch']]),
@@ -40,9 +35,6 @@ export const EFFECT_GROUPS = Object.freeze([
     ...ranged('stone', { sound: 'thunk', color: '#b8a78f' }, [[1, 'Slingstone'], [2, 'Giant’s Pitch'], [3, 'Skipping Shot']]),
     ...ranged('whip', { sound: 'swish', color: '#c98a5a', still: 1.1 }, [[1, 'Cracklash']]),
     ...ranged('gust', { sound: 'whoosh', color: '#cfe9ff' }, [[1, 'Palm Wind'], [2, 'Gale Wall'], [3, 'Rolling Vortex']]),
-    { id: 'arrow',     label: 'Arrow',          kind: 'ranged', sound: 'twang',   color: '#c9a36b' },
-    { id: 'bolt',      label: 'Crossbow bolt',  kind: 'ranged', sound: 'thunk',   color: '#9aa0aa' },
-    { id: 'dagger',    label: 'Thrown dagger',  kind: 'ranged', sound: 'whoosh',  color: '#e8edf5' },
   ] },
   { id: 'magic', label: 'Magic', cover: 'fire-1', effects: [
     ...spell('fire', { sound: 'fire', color: '#ff702e', cps: 12 }, [[1, 'Fire Orb'], [2, 'Flaming Comet'], [3, 'Fire Barrage']]),
@@ -53,14 +45,6 @@ export const EFFECT_GROUPS = Object.freeze([
     ...spell('poison', { sound: 'splash', color: '#8bdd47', cps: 12 }, [[1, 'Venom Dart'], [3, 'Poison Cloud', { tail: 980 }]]),
     ...spell('arcane', { sound: 'magic', color: '#d78aff', cps: 15 }, [[1, 'Arcane Orb'], [2, 'Arcane Beam'], [3, 'Orbital Missiles']]),
     ...spell('shadow', { sound: 'magic', color: '#9562e7', cps: 10 }, [[1, 'Shadow Orb'], [3, 'Void Collapse', { tail: 820 }]]),
-    { id: 'firebolt',  label: 'Fire bolt',      kind: 'ranged', sound: 'fire',    color: '#ff8a1e' },
-    { id: 'fireball',  label: 'Fireball',       kind: 'ranged', sound: 'fire',    color: '#ff5a00' },
-    { id: 'missile',   label: 'Magic missile',  kind: 'ranged', sound: 'magic',   color: '#6fc3ff' },
-    { id: 'lightning', label: 'Lightning',      kind: 'ranged', sound: 'thunder', color: '#a9c4ff' },
-    { id: 'ice',       label: 'Ice shard',      kind: 'ranged', sound: 'ice',     color: '#aee8ff' },
-    { id: 'acid',      label: 'Acid splash',    kind: 'ranged', sound: 'splash',  color: '#7bd32a' },
-    { id: 'eldritch',  label: 'Eldritch blast', kind: 'ranged', sound: 'zap',     color: '#b45cff' },
-    { id: 'radiant',   label: 'Radiant beam',   kind: 'ranged', sound: 'magic',   color: '#ffe9a0' },
   ] },
   // Healing too. These don't hurt: see helps in attack.js.
   { id: 'buff', label: 'Buff', cover: 'healing-2', effects: [
@@ -81,18 +65,24 @@ export const EFFECTS = Object.freeze(EFFECT_GROUPS.flatMap(g => g.effects));
 const FALLBACK = 'arcane-1';
 const BY_ID = new Map(EFFECTS.map(e => [e.id, e]));
 
+// Effects that are gone → what plays in their place, for the attacks still saved
+// with one. The saved id stays as it is until somebody changes that attack.
+const RETIRED = new Map(Object.entries({
+  slash: 'slash-1', punch: 'punch-1', claws: 'claws-1', arrow: 'arrow-1', bolt: 'bolt-2', dagger: 'dagger-2',
+  firebolt: 'fire-1', fireball: 'fire-2', missile: 'arcane-3', lightning: 'lightning-2', ice: 'ice-1',
+  acid: 'poison-1', eldritch: 'arcane-2', radiant: 'lightning-3',
+}));
+
 const BUFFS = new Set(EFFECT_GROUPS.find(g => g.id === 'buff').effects);
 
-export const isEffectId = id => BY_ID.has(id);
+// The effect a saved id stands for now, or null.
+export const currentEffect = id => (BY_ID.has(id) ? id : RETIRED.get(id) ?? null);
 export const isBuff = id => BUFFS.has(BY_ID.get(id));
 // Unknown or missing ids fall back to the default effect.
-export const effectById = id => BY_ID.get(id) || BY_ID.get(FALLBACK);
+export const effectById = id => BY_ID.get(currentEffect(id) ?? FALLBACK);
 
-// Can its colour be changed? The first effects are not drawn from one colour.
-const fromOneColour = def => Boolean(def.paint || def.svg);
-export const canRecolour = id => fromOneColour(effectById(id));
-// The colour to draw it in: the chosen one if it is one and may be used.
-export const effectColor = (def, chosen) => (fromOneColour(def) && isColor(chosen) ? chosen : def.color);
+// The colour to draw it in: the chosen one if it is one, else its own.
+export const effectColor = (def, chosen) => (isColor(chosen) ? chosen : def.color);
 
 // How long until the blow of a painted effect lands, in ms, over a distance in squares.
 export function impactTime(def, cells) {
@@ -132,7 +122,7 @@ const BY_NAME = [
   [/lightning|shock|thunder/i, 'lightning-2'],
   [/\bice\b|frost|cold/i, 'ice-1'],
   [/acid|poison|venom/i, 'poison-1'],
-  [/radiant|sacred|guiding|holy|\bsun/i, 'radiant'],
+  [/radiant|sacred|guiding|holy|\bsun/i, 'lightning-3'],
   [/necrotic|shadow|chill touch|\bdark/i, 'shadow-1'],
   [/\bwind|gust/i, 'gust-1'],
   [/boulder|\brock\b/i, 'stone-2'],
