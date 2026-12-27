@@ -34,7 +34,6 @@ import { bindHotkeys, shortcutsHtml } from './ui/hotkeys.js';
 import { toggleBoard } from './ui/tokenBoard.js';
 import { applyPush } from './pushOps.js';
 import { applyDamage } from './damageOps.js';
-import { eventPushes } from './attack.js';
 import { createMemberWatcher } from './accounts.js';
 import { claimCampaign } from './accountOps.js';
 import { setLegacyCheck } from './paths.js';
@@ -108,22 +107,25 @@ export function enterCampaign(root, cid, meta) {
   ctx.unsubs.push(store.subAdded(`campaigns/${cid}/fx`, (id, ev) => {
     if (ev?.kind === 'ping') { ctx.layers.pings.show(ev); return; }
     if (ev?.kind === 'death') { ctx.layers.fx.die(ev); return; }
-    if (ev?.mapId === ctx.viewMapId) eventPushes(ev).forEach(t => ctx.layers.tokens.expectSlide(t.kind, t.id));
     ctx.layers.fx.play(ev);
     applyDamage(id, ev, applyPush(ev)); // the owner's browser moves the target and changes its health
   }));
 
   // Drag rulers: my own in-flight drag (via the tokenLayer hook) merged with
-  // other sessions' streamed drags.
+  // other sessions' streamed drags. Players get only the ruler tool's: the
+  // Dungeon Master alone sees tokens being dragged and their distance lines.
   let remoteDrags = {};
   let myDrag = null;
   // Players don't see a ruler that starts or ends under fog (the DM measuring
   // there, or moving an NPC): it would show that there is map.
   const open = (x, y) => { const c = cellOf(x, y, ctx.grid); return ctx.revealed.has(cellKey(c.col, c.row)); };
   const redrawRulers = () => {
-    const rulers = Object.entries(remoteDrags)
+    const isDm = ctx.role?.kind === 'dm';
+    const others = Object.entries(remoteDrags)
       .filter(([sid, d]) => sid !== sessionId && (!d.mapId || d.mapId === ctx.viewMapId))
-      .filter(([, d]) => ctx.role?.kind === 'dm' || (ctx.grid && open(d.startX, d.startY) && open(d.x, d.y)))
+      .filter(([, d]) => isDm || (d.measure && ctx.grid && open(d.startX, d.startY) && open(d.x, d.y)));
+    ctx.layers.tokens.setCarried(new Map(others.filter(([, d]) => d.charId).map(([, d]) => [d.charId, { x: d.x, y: d.y }])));
+    const rulers = others
       .map(([, d]) => ({
         startX: d.startX, startY: d.startY, x: d.x, y: d.y,
         speed: d.charId ? ctx.characters?.[d.charId]?.speed ?? null : null,
@@ -210,6 +212,7 @@ export function enterCampaign(root, cid, meta) {
     ctx.walls = new Set();
     ctx.layers.walls.render();
     refreshArea(); // no open room: show nothing
+    ctx.layers.tokens.forgetPlaces();
     redrawRulers(); // rulers belong to one room
     ctx.layers.pings.clear();
     ctx.tabBar?.render();

@@ -51,6 +51,7 @@ python3 -m http.server 8080                            # serve the site; there i
 - The campaign owner's browser takes typed damage off (`js/damageOps.js`), because players may not write monsters or each other's characters. It claims the event first (`store.claim`), so that two open windows don't do it twice.
 - Walls block movement and attacks. Only the DM sees them.
 - A player must not be able to tell hidden map from no map: fog is the page's background colour, and their view reaches only as far as the revealed squares and a border of a set size on screen (`VIEW_BORDER` in `js/geometry.js`, `refreshArea` in `js/campaign.js`).
+- A drag in progress is shown to the DM only (`setCarried` in `js/render/tokenLayer.js`): it streams to `drags`, and the token's position is written on release. A token whose position changes drifts there in a straight line (`js/drift.js`).
 - Fog is painted in a session (`ctx.fogSession`). Players get it all at once when the DM presses **Finished**.
 - The campaign owner's browser carries out knockback too, because only the campaign's owner may move monsters in the database.
 - Read `docs/ddb-calculations.md` before changing `js/ddb.js`. When a sheet's numbers differ from the board's, add the rule there too.

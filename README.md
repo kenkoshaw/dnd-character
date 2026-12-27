@@ -61,6 +61,9 @@ with HP tracking, live token movement with distance rulers.
   even into another room. Ctrl/⌘+Z undoes your own last move.
 - Players: drag your token (only within revealed squares — the label shows
   distance in feet, 5 ft per square including diagonals, and turns red past your walk speed).
+- While a token is being dragged, only the Dungeon Master sees it move, with its distance line.
+  The other players see nothing until it is let go; then it drifts to its new place in a
+  straight line. **Move here**, undo and pushes drift the same way, in every window.
 - Battle: outside a fight everyone moves freely. The DM presses **Start battle** (top right) to start
   a battle in the room on screen: each player types the initiative they
   rolled, the DM types one number per kind of monster, then **Begin battle**.
@@ -164,8 +167,7 @@ with HP tracking, live token movement with distance rulers.
   chime (on a touch screen, hold a finger on the map). Everyone looking at that room sees
   it, in your health ring's colour with your character's name (yellow for the
   DM). Each player has one pin at a time: a new ping replaces the last.
-- Rulers that start or end under fog (the DM measuring or moving an NPC there)
-  are not shown to players.
+- The DM's rulers that start or end under fog are not shown to players.
 - Measure: press 📏 (**R**), then press and drag on the map. A blue ruler shows the
   straight-line distance to the nearest foot, from any point to any point; everyone
   sees it, and it goes when you let go. Esc puts the ruler away.
@@ -192,8 +194,8 @@ with HP tracking, live token movement with distance rulers.
   plays, no health changes, and whoever typed the damage is told.
 - **`***` hides a monster's numbers on screen only.** They are still in the
   database, which anyone signed in can read (see Security).
-- **Cancelled drags** (alt-tab mid-drag) snap the token to its last streamed
-  position, not the drag origin.
+- **Cancelled drags** (alt-tab mid-drag) change nothing: the token drifts back
+  to where the drag began.
 - Safari stores token images as PNG instead of WebP (slightly larger, fine).
 
 ## Development

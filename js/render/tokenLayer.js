@@ -11,12 +11,11 @@ import { esc } from '../ui/esc.js';
 import { ringSvg, enemyRingSvg } from '../hpRing.js';
 import { effective, tokenImage, hpText } from '../ddb.js';
 import { resumeHit } from '../fx/effects.js';
+import { drift, driftAt, driftDone, DRIFT_EASING } from '../drift.js';
 
 const THROTTLE_MS = 100;
 const CLICK_SLOP_PX = 5;     // a press that moves further than this is a drag
 const HOLD_MS = 500;         // on a touch screen a longer press is a ping (pingTool.js)
-const SLIDE_MS = 320;        // a pushed token gliding to its new square
-const SLIDE_WAIT_MS = 4000;  // how long after the hit its move may arrive
 
 export function createTokenLayer(worldEl) {
   const monstersEl = document.createElement('div');
@@ -68,29 +67,61 @@ export function createTokenLayer(worldEl) {
     if (who) elementOf(who)?.classList.add('selected');
   }
 
-  // A pushed token glides to its new square: expectSlide when the hit lands,
-  // then the next change of its position starts the slide, which carries on
-  // when a redraw replaces the element.
-  const lastAt = new Map(); // key → {mapId, x, y}
-  const slides = new Map(); // key → {until} waiting, or {dx, dy, from} running
-  const expectSlide = (kind, id) => slides.set(`${kind}:${id}`, { until: performance.now() + SLIDE_WAIT_MS });
-  function placed(el, key, x, y) {
+  // A token whose place changes drifts there in a straight line, whoever moved
+  // it and however. The drift carries on when a redraw replaces the element.
+  let lastAt = new Map();    // 'char:<id>' | 'monster:<id>' → {x, y}, as last drawn
+  const drifts = new Map();  // same keys → the drift under way (drift.js)
+  // Note where a token belongs now → its drift, or null when it stands still.
+  function placeAt(key, x, y) {
     const before = lastAt.get(key), now = performance.now();
-    lastAt.set(key, { mapId: ctx.viewMapId, x, y });
-    let s = slides.get(key);
-    if (!s) return;
-    if (s.until && before?.mapId === ctx.viewMapId && (before.x !== x || before.y !== y)) {
-      if (now < s.until) slides.set(key, s = { dx: before.x - x, dy: before.y - y, from: now });
+    lastAt.set(key, { x, y });
+    let d = drifts.get(key);
+    if (before && (before.x !== x || before.y !== y))
+      drifts.set(key, d = drift(d ? driftAt(d, now) : before, { x, y }, ctx.grid.cellPx, now));
+    if (d && driftDone(d, now)) { drifts.delete(key); d = null; }
+    return d || null;
+  }
+  function playDrift(el, d) {
+    const a = el.animate([{ translate: `${d.from.x - d.to.x}px ${d.from.y - d.to.y}px` }, { translate: '0px 0px' }],
+      { duration: d.ms, easing: DRIFT_EASING, id: 'drift' });
+    a.currentTime = performance.now() - d.start;
+    return a;
+  }
+  // Put a token somewhere without a drift: it is being carried by hand.
+  function jumpTo(el, key, x, y) {
+    drifts.delete(key);
+    lastAt.set(key, { x, y });
+    el.getAnimations().forEach(a => { if (a.id === 'drift') a.cancel(); });
+    el.style.left = `${x - parseFloat(el.style.width) / 2}px`;
+    el.style.top = `${y - parseFloat(el.style.height) / 2}px`;
+  }
+  // Tokens that were not drawn this time (gone, or in another room) start
+  // afresh when they come back, instead of drifting from an old place.
+  function forgetOthers(kind, seen) {
+    for (const key of [...lastAt.keys()])
+      if (key.startsWith(`${kind}:`) && !seen.has(key)) { lastAt.delete(key); drifts.delete(key); }
+  }
+  // Another room is opening: nothing drifts from where it was in this one.
+  function forgetPlaces() { lastAt = new Map(); drifts.clear(); }
+
+  // Tokens other people are dragging right now, for the Dungeon Master only:
+  // drawn in their hand. What is saved changes when they let go.
+  let carried = new Map(); // id → {x, y}
+  function setCarried(next) {
+    const ended = [...carried.keys()].filter(id => !next.has(id));
+    carried = next;
+    for (const [id, p] of carried) {
+      const el = worldEl.querySelector(`[data-char-id="${CSS.escape(id)}"], [data-monster-id="${CSS.escape(id)}"]`);
+      if (el && id !== draggingId) jumpTo(el, `${el.dataset.charId ? 'char' : 'monster'}:${id}`, p.x, p.y);
     }
-    if (s.until ? now > s.until : now - s.from > SLIDE_MS) { slides.delete(key); return; }
-    if (s.until) return;
-    el.animate([{ translate: `${s.dx}px ${s.dy}px` }, { translate: '0px 0px' }], { duration: SLIDE_MS, easing: 'ease-out' })
-      .currentTime = now - s.from;
+    if (!ended.length) return;
+    renderCharacters(ctx.characters);
+    renderMonsters(ctx.monsterData);
   }
 
-  // While I drag a token, my own throttled writes echo back through the
-  // characters subscription; a naive full re-render would destroy the element
-  // holding pointer capture and kill the drag. draggingId guards against that.
+  // While I drag a token, anyone else's change redraws the tokens; a naive full
+  // re-render would destroy the element holding pointer capture and kill the
+  // drag. draggingId guards against that.
   let draggingId = null;
 
   // Looks being tried out in an open panel (ring colour, picture, size): drawn
@@ -120,18 +151,21 @@ export function createTokenLayer(worldEl) {
   // ---- characters ----
   function renderCharacters(chars) {
     // The dragged element must stay ATTACHED — even a detach+reappend drops
-    // its pointer capture, which cancels the drag after the first write echo.
+    // its pointer capture, which cancels the drag at the next redraw.
     const keep = draggingId ? charsEl.querySelector(`[data-char-id="${draggingId}"]`) : null;
     for (const child of [...charsEl.children]) if (child !== keep) child.remove();
     if (!ctx.grid) return;
     // One Small/Medium creature per 5 ft square (5e SRD), with a small gap.
     const size = ctx.grid.cellPx * CHARACTER_SIZE;
-    for (const [id, saved] of Object.entries(chars || {})) {
-      const ch = withPreview(`char:${id}`, saved);
+    const seen = new Set(draggingId ? [`char:${draggingId}`] : []);
+    for (const [id, record] of Object.entries(chars || {})) {
+      const ch = withPreview(`char:${id}`, record);
       if (ch.hidden || id === draggingId) continue;
       if (roomOf(ch, fallbackRoom()) !== ctx.viewMapId) continue; // in another room
-      const pos = ch.positions?.[ctx.viewMapId];
-      if (!pos) { maybeSpawn(id, ch); continue; }
+      const saved = ch.positions?.[ctx.viewMapId];
+      if (!saved) { maybeSpawn(id, ch); continue; }
+      const pos = carried.get(id) || saved;
+      seen.add(`char:${id}`);
       const el = document.createElement('div');
       // Linked to D&D Beyond: round health bar + HP in the tooltip (spec §5–6).
       const linked = Boolean(ch.ddb?.hp);
@@ -147,8 +181,10 @@ export function createTokenLayer(worldEl) {
       el.addEventListener('mouseleave', hideTipSoon);
       resumeHit(el, `char:${id}`); // a rebuild must not cut a running hit shake short
       charsEl.appendChild(el);
-      placed(el, `char:${id}`, pos.x, pos.y);
+      const d = placeAt(`char:${id}`, pos.x, pos.y);
+      if (d) playDrift(el, d);
     }
+    forgetOthers('char', seen);
     refreshTip();
   }
 
@@ -171,20 +207,24 @@ export function createTokenLayer(worldEl) {
   function renderMonsters(monsters, library) {
     if (library) libCache = library;
     // same dragging guard as renderCharacters: the dragged element must stay
-    // ATTACHED or its pointer capture (and the drag) dies on the write echo
+    // ATTACHED or its pointer capture (and the drag) dies at the next redraw
     const keep = draggingId ? monstersEl.querySelector(`[data-monster-id="${draggingId}"]`) : null;
     for (const child of [...monstersEl.children]) if (child !== keep) child.remove();
     if (!ctx.grid || !(ctx.grid.cellPx > 0)) return;
     const isDm = ctx.role?.kind === 'dm';
+    const isOpen = p => { const c = cellOf(p.x, p.y, ctx.grid); return ctx.revealed.has(cellKey(c.col, c.row)); };
+    const seen = new Set(draggingId ? [`monster:${draggingId}`] : []);
     for (const [id, saved] of Object.entries(monsters || {})) {
       if (id === draggingId) continue;
-      const m = withPreview(`monster:${id}`, saved);
+      const m = { ...withPreview(`monster:${id}`, saved), ...carried.get(id) };
       const lib = libCache[m.libRef];
       if (!lib) continue;
-      if (!isDm) { // players: culled when center cell is fogged
-        const c = cellOf(m.x, m.y, ctx.grid);
-        if (!ctx.revealed.has(cellKey(c.col, c.row))) continue;
-      }
+      seen.add(`monster:${id}`);
+      const d = placeAt(`monster:${id}`, m.x, m.y);
+      // Players: culled when its centre cell is fogged, once it has drifted
+      // there from open ground (the fog covers it on the way).
+      const leaving = !isDm && !isOpen(m);
+      if (leaving && !(d && isOpen(d.from))) continue;
       const side = ctx.grid.cellPx * m.size; // size: 0.5 | 1 | 2 (cells)
       const el = document.createElement('div');
       el.className = 'token monster';
@@ -202,8 +242,10 @@ export function createTokenLayer(worldEl) {
       el.addEventListener('mouseleave', hideTipSoon);
       resumeHit(el, `monster:${id}`);
       monstersEl.appendChild(el);
-      placed(el, `monster:${id}`, m.x, m.y);
+      const drifting = d && playDrift(el, d);
+      if (leaving) { el.style.pointerEvents = 'none'; drifting.onfinish = () => el.remove(); }
     }
+    forgetOthers('monster', seen);
     refreshTip();
   }
 
@@ -252,11 +294,12 @@ export function createTokenLayer(worldEl) {
     const posPath = charId
       ? `campaigns/${ctx.cid}/characters/${charId}/positions/${ctx.viewMapId}`
       : `campaigns/${ctx.cid}/maps/${ctx.viewMapId}/monsters/${monsterId}`;
+    const key = charId ? `char:${charId}` : `monster:${monsterId}`;
     const start = { x: parseFloat(el.style.left) + el.offsetWidth / 2, y: parseFloat(el.style.top) + el.offsetHeight / 2 };
     let last = { ...start };
-    let lastWrite = 0;
     let moving = false; // still only a press
     draggingId = charId || monsterId;
+    const stream = createStream(start);
     try { el.setPointerCapture(e.pointerId); } catch {} // inactive pointer: listeners still drive the drag
     const speed = feetLeft ?? walkSpeed(charId ? ctx.characters?.[charId] : ctx.monsterLib?.[ctx.monsterData?.[monsterId]?.libRef]);
 
@@ -267,6 +310,7 @@ export function createTokenLayer(worldEl) {
       moving = true;
       // Presence cleanup: a killed tab mid-drag must not leave a ghost ruler.
       store.dropOnDisconnect(`campaigns/${ctx.cid}/drags/${sessionId}`);
+      jumpTo(el, key, start.x, start.y); // it may still be drifting from its last move
       el.classList.add('dragging');
       return true;
     }
@@ -297,14 +341,10 @@ export function createTokenLayer(worldEl) {
       el.style.left = `${w.x - el.offsetWidth / 2}px`;
       el.style.top = `${w.y - el.offsetHeight / 2}px`;
       ctx.onDragUpdate?.({ start, current: w, speed, active: true });
-      const now = performance.now();
-      if (now - lastWrite > THROTTLE_MS) {
-        lastWrite = now;
-        streamPosition(posPath, start, last);
-      }
+      stream.send(last);
     };
-    // cancelled = pointer lost (alt-tab, touch cancel): no final write; the next
-    // render snaps the token back to its authoritative stored position.
+    // cancelled = pointer lost (alt-tab, touch cancel): nothing is saved, and the
+    // token drifts back to where it was.
     const finish = cancelled => {
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerup', onUp);
@@ -316,6 +356,8 @@ export function createTokenLayer(worldEl) {
       // A drop off the map picture (the DM can drag there) is pulled back inside it.
       if (moved && ctx.grid && ctx.mapSize.w > 0) last = clampIntoMap(last.x, last.y, ctx.grid, ctx.mapSize.w, ctx.mapSize.h);
       draggingId = null;
+      if (moving) lastAt.set(key, { x: last.x, y: last.y }); // where I let go: no drift there
+      stream.stop();
       if (moved) store.patch(posPath, { x: last.x, y: last.y });
       // A battle move costs its distance, and undoing it gives that back.
       const cost = moved && feetLeft !== null ? distanceFt(start, last, ctx.grid) : 0;
@@ -342,15 +384,31 @@ export function createTokenLayer(worldEl) {
     return true;
   }
 
-  function streamPosition(posPath, start, w) {
-    store.patch(posPath, { x: w.x, y: w.y });
-    store.write(`campaigns/${ctx.cid}/drags/${sessionId}`, {
-      by: ctx.uid, // the rules only accept your own uid here
-      startX: start.x, startY: start.y, x: w.x, y: w.y,
-      charId: draggingId,
-      mapId: ctx.viewMapId, // rulers only show in their own room
-    });
+  // Sends where the token I drag is, for the Dungeon Master's window. The saved
+  // position is written on release only, so players see nothing until then.
+  function createStream(start) {
+    const mapId = ctx.viewMapId, tokenId = draggingId;
+    let lastWrite = 0;
+    let pending = null; // timer for the newest place not yet sent
+    return {
+      send(w) {
+        const write = () => {
+          lastWrite = performance.now();
+          store.write(`campaigns/${ctx.cid}/drags/${sessionId}`, {
+            by: ctx.uid, // the rules only accept your own uid here
+            startX: start.x, startY: start.y, x: w.x, y: w.y,
+            charId: tokenId, // a character's or an NPC's
+            mapId, // rulers only show in their own room
+          });
+        };
+        clearTimeout(pending);
+        const wait = THROTTLE_MS - (performance.now() - lastWrite);
+        if (wait <= 0) write();
+        else pending = setTimeout(write, wait);
+      },
+      stop() { clearTimeout(pending); },
+    };
   }
 
-  return { renderCharacters, renderMonsters, dragHandler, monstersEl, charsEl, showTip, hideTip, select, expectSlide, preview };
+  return { renderCharacters, renderMonsters, dragHandler, monstersEl, charsEl, showTip, hideTip, select, setCarried, forgetPlaces, preview };
 }
