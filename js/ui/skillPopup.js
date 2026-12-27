@@ -15,6 +15,7 @@ import { areaOptions } from './attackEffects.js';
 import { esc } from './esc.js';
 
 const GAP = 10; // px between the window and the board
+const PICK_MS = 120; // while choosing, a picture plays almost at once
 
 // host (tokenBoard.js):
 //   find(key)          the skill now, or null when it is gone
@@ -116,9 +117,9 @@ export function createSkillPopup(host) {
 
   function formHtml(s) {
     return `<form><div class="skill-head"><img src="${effectIcon(s.effect, s.color)}" alt=""><h4>${esc(s.name)}</h4></div>
-      <fieldset><legend>Effect: <b data-s="effect">${esc(effectById(s.effect).label)}</b></legend><div class="skill-tabs">${EFFECT_GROUPS.map(g =>
-        `<button type="button" data-tab="${g.id}">${esc(g.label)}</button>`).join('')}</div>${EFFECT_GROUPS.map(g => `<div class="skill-effects" data-group="${g.id}">${g.effects.map(e =>
-        `<label title="${esc(e.label)}"><input type="radio" name="effect" value="${e.id}" aria-label="${esc(e.label)}"${e.id === s.effect ? ' checked' : ''}><img src="${effectIcon(e.id, s.color)}" alt=""></label>`).join('')}</div>`).join('')}</fieldset>
+      <fieldset><legend>Effect: <b data-s="effect">${esc(effectById(s.effect).label)}</b></legend><div class="skill-picker"><div class="skill-groups">${EFFECT_GROUPS.map(g =>
+        `<button type="button" data-open="${g.id}"><img src="${effectIcon(g.cover)}" alt="">${esc(g.label)}</button>`).join('')}</div><div class="skill-back" hidden><button type="button">‹ All groups</button><b></b></div>${EFFECT_GROUPS.map(g => `<div class="skill-effects" data-group="${g.id}" hidden>${g.effects.map(e =>
+        `<label title="${esc(e.label)}"><input type="radio" name="effect" value="${e.id}" aria-label="${esc(e.label)}"${e.id === s.effect ? ' checked' : ''}><img src="${effectIcon(e.id, s.color)}" alt=""></label>`).join('')}</div>`).join('')}</div></fieldset>
       <div class="skill-colour"><label>Colour<input name="color" type="color"></label><button type="button" data-s="own-colour">Use the effect's own</button></div>
       <label>Sound<select name="sound"><option value="">Goes with the effect</option>${ATTACK_SOUNDS.map(([id, label]) =>
         `<option value="${id}"${id === s.sound ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></label>
@@ -160,22 +161,34 @@ export function createSkillPopup(host) {
     };
     const recolour = () => { look(); tiles.forEach(tile => { tile.querySelector('img').src = effectIcon(idOf(tile), color); }); };
     look();
-    tiles.forEach(tile => playOnHover(tile, tile.querySelector('img'), () => idOf(tile), () => color));
+    const stops = tiles.map(tile => playOnHover(tile, tile.querySelector('img'), () => idOf(tile), () => color, PICK_MS));
     const lists = [...form.querySelectorAll('.skill-effects')];
     lists.forEach(list => list.addEventListener('change', () => { look(); listen(); }));
     field('color').addEventListener('input', () => { color = field('color').value; look(); });
     field('color').addEventListener('change', recolour);
     form.querySelector('[data-s=own-colour]').addEventListener('click', () => { color = null; recolour(); });
-    // One group at a time, opening at the chosen effect.
-    const tabs = [...form.querySelectorAll('[data-tab]')];
-    const showGroup = id => {
+    // First a picture for each group; a click on one shows its effects and nothing else.
+    const groups = form.querySelector('.skill-groups'), back = form.querySelector('.skill-back');
+    const openers = [...groups.children];
+    openers.forEach((opener, i) => stops.push(playOnHover(opener, opener.querySelector('img'), () => EFFECT_GROUPS[i].cover, undefined, PICK_MS)));
+    const showGroup = id => { // null: the groups
+      stops.forEach(stop => stop());
+      groups.hidden = Boolean(id);
+      back.hidden = !id;
+      back.querySelector('b').textContent = EFFECT_GROUPS.find(g => g.id === id)?.label ?? '';
       lists.forEach(list => { list.hidden = list.dataset.group !== id; });
-      tabs.forEach(tab => tab.setAttribute('aria-pressed', String(tab.dataset.tab === id)));
+      const chosen = form.querySelector('.skill-effects input:checked').parentElement, list = chosen.parentElement;
+      if (list.dataset.group === id) list.scrollTop = chosen.offsetTop - list.offsetTop - list.clientHeight / 2 + chosen.offsetHeight / 2;
+      // the group that holds the chosen effect is marked
+      openers.forEach(opener => opener.setAttribute('aria-current', String(opener.dataset.open === list.dataset.group)));
     };
-    tabs.forEach(tab => tab.addEventListener('click', () => showGroup(tab.dataset.tab)));
-    const at = form.querySelector('.skill-effects input:checked').parentElement, list = at.parentElement;
-    showGroup(list.dataset.group);
-    list.scrollTop = at.offsetTop - list.offsetTop - list.clientHeight / 2 + at.offsetHeight / 2;
+    openers.forEach(opener => opener.addEventListener('click', () => { showGroup(opener.dataset.open); back.querySelector('button').focus(); }));
+    back.querySelector('button').addEventListener('click', () => {
+      const from = lists.find(list => !list.hidden).dataset.group;
+      showGroup(null);
+      openers.find(opener => opener.dataset.open === from).focus();
+    });
+    showGroup(null);
     form.querySelector('[data-s=cancel]').addEventListener('click', () => close());
     form.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
     form.addEventListener('submit', async e => {

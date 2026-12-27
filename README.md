@@ -96,8 +96,9 @@ with HP tracking, live token movement with distance rulers.
   with the picture of its effect; hover it for its distance and damage roll,
   and rest the mouse on it for a second to see the effect play in the picture.
   Click it, aim with the mouse and click to fire. The window beside the card
-  stays open while you aim: **Edit** there changes the effect (in five groups: Melee,
-  Ranged, Magic, Buff, Debuff), its colour, the sound, distance,
+  stays open while you aim: **Edit** there changes the effect (click
+  Melee, Ranged, Magic, Buff or Debuff to see its effects; a picture plays while
+  the mouse is on it, or when you tap an effect on a phone), its colour, the sound, distance,
   area and damage roll (the roll is only shown, the board never rolls), and
   **Delete** removes the skill. A character's deleted skills come back under
   *Edit my character*; an NPC's do not. Each attack synced from

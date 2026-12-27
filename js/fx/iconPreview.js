@@ -4,14 +4,16 @@ import { effectById } from './catalogue.js';
 import { playEffect } from './effects.js';
 import { supportShot } from './stage.js';
 
-const HOLD_MS = 1000; // how long the pointer rests on it before it plays
+const HOLD_MS = 1000; // how long the pointer rests on it before it plays, unless told otherwise
 const PAUSE_MS = 400; // between two runs
 const SPEED = 0.35;   // a shot across so small a box is over in a blink
 
 // trigger: what the pointer rests on. img: the picture, whose parent must be
 // positioned. effectOf() → the effect's id; colorOf() → the colour chosen for it,
-// if any. It repeats until the pointer leaves.
-export function playOnHover(trigger, img, effectOf, colorOf = () => null) {
+// if any. It repeats until the pointer leaves. A tap counts as the pointer coming
+// to rest, so it plays on a touch screen too. → a function that stops it, for when
+// the picture is hidden from under the pointer.
+export function playOnHover(trigger, img, effectOf, colorOf = () => null, holdMs = HOLD_MS) {
   let timer = null, stage = null;
   const stop = () => {
     clearTimeout(timer);
@@ -27,9 +29,10 @@ export function playOnHover(trigger, img, effectOf, colorOf = () => null) {
       stage.style.cssText = `left:${img.offsetLeft}px;top:${img.offsetTop}px;width:${img.offsetWidth}px;height:${img.offsetHeight}px`;
       img.parentElement.appendChild(stage);
       repeat(stage, effectOf, colorOf);
-    }, HOLD_MS);
+    }, holdMs);
   });
   trigger.addEventListener('mouseleave', stop);
+  return stop;
 }
 
 async function repeat(stage, effectOf, colorOf) {

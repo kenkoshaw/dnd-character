@@ -16,8 +16,9 @@ const support = (type, common, variants) => family(type, { kind: 'support', land
 
 // The first effects (effects.js) stand last in each group. Their colours are
 // fixed; color is only for the reduced-motion version. Attacks saved with one keep it.
+// cover: the effect whose picture stands for the group.
 export const EFFECT_GROUPS = Object.freeze([
-  { id: 'melee', label: 'Melee', effects: [
+  { id: 'melee', label: 'Melee', cover: 'slash-2', effects: [
     ...melee('slash', { sound: 'swish', color: '#b2daff' }, [[1, 'Swift Slash', 117], [2, 'Cross Slash', 142]]),
     ...melee('cleave', { sound: 'swish', color: '#f3b45d' }, [[2, 'Heavy Cleave', 183], [3, 'Cyclone Cleave', 211]]),
     ...melee('pierce', { sound: 'swish', color: '#8ed8ff' }, [[1, 'Quick Thrust', 103], [2, 'Driving Pierce', 142], [3, 'Triple Thrust', 192]]),
@@ -29,7 +30,7 @@ export const EFFECT_GROUPS = Object.freeze([
     { id: 'punch',     label: 'Punch',          kind: 'melee',  sound: 'punch',   color: '#ffd23f' },
     { id: 'claws',     label: 'Claws',          kind: 'melee',  sound: 'claw',    color: '#ff3b3b' },
   ] },
-  { id: 'ranged', label: 'Ranged', effects: [
+  { id: 'ranged', label: 'Ranged', cover: 'arrow-1', effects: [
     ...shot('arrow', { sound: 'twang', color: '#d8b17b', cps: 18 }, [[1, 'Swift Arrow'], [2, 'Power Arrow', { cps: 16.38 }], [3, 'Volley Arrow']]),
     ...shot('bolt', { sound: 'thunk', color: '#91cffb', cps: 23 }, [[2, 'Heavy Bolt', { cps: 20.93 }], [3, 'Charged Bolt']]),
     ...shot('dagger', { sound: 'whoosh', color: '#c2ddf2', cps: 14 }, [[2, 'Spinning Dagger', { cps: 12.74 }], [3, 'Twin Daggers']]),
@@ -41,7 +42,7 @@ export const EFFECT_GROUPS = Object.freeze([
     { id: 'bolt',      label: 'Crossbow bolt',  kind: 'ranged', sound: 'thunk',   color: '#9aa0aa' },
     { id: 'dagger',    label: 'Thrown dagger',  kind: 'ranged', sound: 'whoosh',  color: '#e8edf5' },
   ] },
-  { id: 'magic', label: 'Magic', effects: [
+  { id: 'magic', label: 'Magic', cover: 'fire-1', effects: [
     ...spell('fire', { sound: 'fire', color: '#ff702e', cps: 12 }, [[1, 'Fire Orb'], [2, 'Flaming Comet'], [3, 'Fire Barrage']]),
     ...spell('ice', { sound: 'ice', color: '#74d9ff', cps: 15 }, [[1, 'Frost Shard'], [2, 'Frozen Lance'], [3, 'Glacial Burst']]),
     ...spell('lightning', { sound: 'thunder', color: '#ffe36c', cps: 32, land: 135 }, [[2, 'Chain Lightning'], [3, 'Thunder Strike', { fromSky: true }]]),
@@ -60,14 +61,14 @@ export const EFFECT_GROUPS = Object.freeze([
     { id: 'radiant',   label: 'Radiant beam',   kind: 'ranged', sound: 'magic',   color: '#ffe9a0' },
   ] },
   // Healing too. These don't hurt: see helps in attack.js.
-  { id: 'buff', label: 'Buff', effects: [
+  { id: 'buff', label: 'Buff', cover: 'healing-2', effects: [
     ...support('healing', { sound: 'magic' }, [[1, 'Healing Pulse', '#b1c4ba', 2200], [2, 'Rising Crosses', '#55ef87', 2400], [3, 'Restoration Spiral', '#19f5b0', 2700]]),
     ...support('holy', { sound: 'magic' }, [[1, 'Divine Light', '#ffe177', 2500], [2, 'Sacred Radiance', '#ffca42', 2100], [3, 'Celestial Blessing', '#ffdf85', 2800]]),
     ...support('shield', { sound: 'magic' }, [[2, 'Hexagonal Barrier', '#46deff', 2800], [3, 'Shield Conjuration', '#729aff', 2500]]),
     ...support('attack', { sound: 'fire' }, [[1, 'Power Surge', '#ff493d', 1800], [2, 'Rising Swords', '#ff7547', 2500, { sound: 'swish' }]]),
     ...support('speed', { sound: 'whoosh' }, [[1, 'Quickening', '#36efff', 2000], [3, 'Wind Rush', '#cc1e1e', 2600]]),
   ] },
-  { id: 'debuff', label: 'Debuff', effects: [
+  { id: 'debuff', label: 'Debuff', cover: 'curse-2', effects: [
     ...support('curse', { sound: 'magic' }, [[1, 'Cursed Sigil', '#bc65ff', 2900], [2, 'Spectral Skull', '#b475ff', 2800], [3, 'Dark Chains', '#a474ed', 2600]]),
     ...support('stun', { sound: 'zap' }, [[1, 'Orbiting Stars', '#ffdb47', 2700], [2, 'Electric Daze', '#0011ff', 2000], [3, 'Impact Stun', '#ffbe39', 1900, { sound: 'punch', land: 120 }]]),
     ...support('drain', { sound: 'magic', flows: true }, [[1, 'Blood Siphon', '#b8e4ff', 2400], [2, 'Soul Extraction', '#f5f5f5', 2900], [3, 'Vampiric Stream', '#e92e65', 2700]]),

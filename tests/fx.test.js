@@ -32,6 +32,7 @@ test('EFFECTS: the originals and the painted ones, unique ids and labels, valid 
 
 test('five groups; only the buffs are buffs', () => {
   assert.deepEqual(EFFECT_GROUPS.map(g => g.id), ['melee', 'ranged', 'magic', 'buff', 'debuff']);
+  for (const g of EFFECT_GROUPS) assert.ok(g.effects.some(e => e.id === g.cover), `${g.id} has one of its own as its picture`);
   for (const g of EFFECT_GROUPS) for (const e of g.effects) {
     assert.equal(isBuff(e.id), g.id === 'buff', e.id);
     if (g.id === 'melee' || g.id === 'ranged') assert.equal(e.kind, g.id, e.id);

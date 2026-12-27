@@ -103,7 +103,16 @@ test('a wall takes the hit, and a chosen colour is what everyone sees', async ({
   await strike(player).click();
   await player.getByRole('button', { name: 'Edit', exact: true }).click();
   const pop = player.locator('.skill-pop');
-  await expect(pop.getByRole('radio', { name: 'Quick Jab' })).toBeVisible(); // it opens at the effect it has
+  // a picture for each group; only the opened one shows its effects
+  await expect(pop.getByRole('radio')).toHaveCount(0);
+  await expect(pop.locator('.skill-groups [aria-current=true]')).toHaveText('Melee'); // where its effect is
+  const height = (await pop.boundingBox()).height;
+  await pop.getByRole('button', { name: 'Melee', exact: true }).click();
+  expect((await pop.boundingBox()).height).toBe(height); // Save stays put
+  await expect(pop.getByRole('radio', { name: 'Quick Jab' })).toBeChecked();
+  await expect(pop.getByRole('radio', { name: 'Fireball' })).toHaveCount(0);
+  await expect(pop.getByRole('button', { name: 'Magic', exact: true })).toBeHidden();
+  await pop.getByRole('button', { name: 'All groups' }).click();
   await pop.getByRole('button', { name: 'Magic', exact: true }).click();
   await expect(pop.getByRole('radio', { name: 'Quick Jab' })).toBeHidden();
   await pop.getByRole('radio', { name: 'Fireball' }).check({ force: true });
