@@ -1,17 +1,21 @@
 // Plays attack effects in a world-space layer, so they pan and zoom with the
 // map. Which effects there are: catalogue.js. The painted ones are drawn frame
-// by frame on a canvas (paintWeapons.js, paintMagic.js); the first ones, below,
-// are a few SVG elements animated with the Web Animations API.
+// by frame on a canvas (stage.js); the melee and ranged ones (melee.js, ranged.js)
+// and the first ones, below, are SVG elements animated with the Web Animations API.
 // Nothing here runs at import time, so the pure parts work in Node.
 import { playSound, playHitSound, isAttackSound } from './sounds.js';
 import { effectById, effectColor, impactTime } from './catalogue.js';
 import { runPainted } from './stage.js';
+import { MELEE } from './melee.js';
+import { RANGED } from './ranged.js';
+import { pts } from './svgKit.js';
 
 // ---------------------------------------------------------------- drawing
 
 const NS = 'http://www.w3.org/2000/svg';
 const MAX_ACTIVE = 8;
 const active = []; // running effects, oldest first
+let gradients = 0; // their ids are shared by the whole page
 
 const reducedMotion = () => {
   try { return Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch { return false; }
@@ -19,13 +23,10 @@ const reducedMotion = () => {
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const num = (v, d) => (Number.isFinite(v) ? v : d);
 
-// "x,y x,y ..." from cell-unit pairs scaled by u.
-const pts = (u, ...n) => n.reduce((s, v, i) => s + (i % 2 ? `${v * u} ` : `${v * u},`), '').trim();
-
 // Everything an effect builder needs. Shapes are drawn around (0,0) and moved
 // with CSS transforms; every node starts at opacity 0 and is revealed by its
 // own animation, so delayed parts never show early.
-function makeCtx(doc, root, from, to, u, hit) {
+function makeCtx(doc, root, from, to, u, hit, color) {
   const dx = to.x - from.x, dy = to.y - from.y;
   const dist = Math.hypot(dx, dy);
   const ang = Math.atan2(dy, dx) * 180 / Math.PI;
@@ -33,7 +34,15 @@ function makeCtx(doc, root, from, to, u, hit) {
   const at = (p, s = 1, rot = 0) => `translate(${p.x}px,${p.y}px) rotate(${rot}deg) scale(${s})`;
 
   const c = {
-    u, from, to, dist, ang, hit, anims, at,
+    u, from, to, dist, ang, hit, color, anims, at,
+    // A gradient to fill a shape with. stops: [offset, colour, opacity]; line:
+    // { x1, y1, x2, y2 } from 0 to 1 for a straight one, else it is round.
+    grad(stops, line = null) {
+      const id = `fxg${++gradients}`;
+      const g = c.el(line ? 'linearGradient' : 'radialGradient', { id, ...line }, root);
+      for (const [offset, stop, opacity] of stops) c.el('stop', { offset, 'stop-color': stop, 'stop-opacity': opacity }, g);
+      return `url(#${id})`;
+    },
     el(tag, attrs = {}, parent = null) {
       const n = doc.createElementNS(NS, tag);
       if (!parent && attrs.opacity === undefined) n.setAttribute('opacity', '0');
@@ -99,7 +108,7 @@ function makeCtx(doc, root, from, to, u, hit) {
 // Flight time for a projectile at `cps` cells per second.
 const flightMs = (c, cps) => clamp(c.dist / c.u / cps * 1000, 140, 900);
 
-const B = {}; // effect builders: (c) => ms until impact
+const B = { ...MELEE, ...RANGED }; // effect builders: (c) => ms until impact
 
 B.arrow = c => {
   const u = c.u, g = c.el('g');
@@ -425,7 +434,7 @@ function dispose(e) {
 // Draw effect `id` inside world-space layer `layerEl`, from -> to in world
 // pixels ({x, y}). cellPx sizes everything; hit (default true) = it lands on
 // something, so it ends with an impact (the original fireball always bursts).
-// color: '#rrggbb' instead of the effect's own, for the painted ones.
+// color: '#rrggbb' instead of the effect's own, where that may change.
 // The effect's sound plays at launch, unless silent. speed: 1 is normal.
 // Resolves at the impact moment, then the effect removes its own elements and
 // calls onEnd. Never rejects.
@@ -447,7 +456,7 @@ export function playEffect(layerEl, id, from, to, { cellPx = 50, hit = true, col
       const root = entry.root = doc.createElementNS(NS, 'svg');
       root.setAttribute('style', 'position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none');
       layerEl.appendChild(root);
-      const c = makeCtx(doc, root, p0, p1, u, hit !== false);
+      const c = makeCtx(doc, root, p0, p1, u, hit !== false, tint);
       impactMs = reducedMotion() ? simple(c, { ...def, color: tint }) : B[def.id](c);
       entry.anims = c.anims;
       if (speed !== 1) c.anims.forEach(a => { a.playbackRate = speed; });
@@ -463,6 +472,31 @@ export function playEffect(layerEl, id, from, to, { cellPx = 50, hit = true, col
     onEnd?.();
     return Promise.resolve();
   }
+}
+
+// A still of a melee or ranged effect, as an <img src>: a blow just after it
+// lands, a shot on its way across.
+export function svgStill(def, color, side = 128) {
+  const root = document.createElementNS(NS, 'svg'), mid = side / 2;
+  for (const [k, v] of Object.entries({ xmlns: NS, width: side, height: side, viewBox: `0 0 ${side} ${side}` })) root.setAttribute(k, v);
+  root.style.cssText = 'position:fixed;left:-999px;top:0';
+  document.body.appendChild(root); // only there does the browser work the poses out
+  const c = def.kind === 'melee'
+    ? makeCtx(document, root, { x: mid - side, y: mid }, { x: mid + side * 0.06, y: mid }, side * 0.42, true, color)
+    : makeCtx(document, root, { x: -side * 0.15, y: side * 1.25 }, { x: side * 0.92, y: side * 0.24 }, side * 0.52, true, color);
+  c.el('rect', { width: side, height: side, opacity: 1, fill: c.grad([[0, '#4a4560', 1], [1, '#0d0b14', 1]]) });
+  const lands = B[def.id](c), at = def.kind === 'melee' ? lands + 24 : lands * (def.still ?? 0.88);
+  for (const a of c.anims) { a.pause(); a.currentTime = at; }
+  const poses = c.anims.map(a => { const { transform, opacity, strokeDashoffset } = getComputedStyle(a.effect.target); return { node: a.effect.target, transform, opacity, strokeDashoffset }; });
+  c.anims.forEach(a => a.cancel());
+  for (const { node, transform, opacity, strokeDashoffset } of poses) {
+    node.setAttribute('opacity', opacity);
+    if (node.hasAttribute('stroke-dashoffset')) node.setAttribute('stroke-dashoffset', parseFloat(strokeDashoffset));
+    if (transform !== 'none') node.setAttribute('transform', transform);
+  }
+  root.remove();
+  root.removeAttribute('style');
+  return `data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(root))}`;
 }
 
 // ---------------------------------------------------------------- hit reaction

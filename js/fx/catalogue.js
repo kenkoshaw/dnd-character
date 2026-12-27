@@ -3,11 +3,13 @@
 import { clamp, isColor } from './kit.js';
 
 // One kind of attack → its effects. variants: [number, label, extra?].
-// paint: the painter (paintWeapons.js, paintMagic.js, paintSupport.js). cps: squares per second.
+// paint: the painter (paintMagic.js, paintSupport.js). cps: squares per second.
 const family = (type, common, variants) => variants.map(([v, label, extra]) =>
   ({ id: `${type}-${v}`, label, paint: type, v, kind: 'ranged', tail: 590, ...common, ...extra }));
-const melee = (type, common, variants) => family(type, { kind: 'melee', tail: 485, ...common }, variants.map(([v, label, land, extra]) => [v, label, { land, ...extra }]));
-const shot = (type, common, variants) => family(type, { tail: 535, start: 45, land: 183, slowest: 950, ...common }, variants);
+// svg: drawn by melee.js or ranged.js, not painted; they know when the blow lands.
+// still: how far on its picture is, 1 as it lands.
+const drawn = kind => (type, common, variants) => variants.map(([v, label]) => ({ id: `${type}-${v}`, label, kind, svg: true, ...common }));
+const melee = drawn('melee'), ranged = drawn('ranged');
 const spell = (type, common, variants) => family(type, { spell: true, start: 95, land: 240, slowest: 1200, ...common }, variants);
 
 // Plays on the target for `ms`, from the start; flows: between it and the caster.
@@ -19,25 +21,25 @@ const support = (type, common, variants) => family(type, { kind: 'support', land
 // cover: the effect whose picture stands for the group.
 export const EFFECT_GROUPS = Object.freeze([
   { id: 'melee', label: 'Melee', cover: 'slash-2', effects: [
-    ...melee('slash', { sound: 'swish', color: '#b2daff' }, [[1, 'Swift Slash', 117], [2, 'Cross Slash', 142]]),
-    ...melee('cleave', { sound: 'swish', color: '#f3b45d' }, [[2, 'Heavy Cleave', 183], [3, 'Cyclone Cleave', 211]]),
-    ...melee('pierce', { sound: 'swish', color: '#8ed8ff' }, [[1, 'Quick Thrust', 103], [2, 'Driving Pierce', 142], [3, 'Triple Thrust', 192]]),
-    ...melee('smash', { sound: 'punch', color: '#e9a25c', tail: 610 }, [[1, 'Crushing Blow', 152], [2, 'Groundbreaker', 201], [3, 'Meteor Smash', 237]]),
-    ...melee('punch', { sound: 'punch', color: '#ffd18b' }, [[1, 'Quick Jab', 95], [3, 'Power Punch', 154]]),
-    ...melee('claws', { sound: 'claw', color: '#f58989' }, [[1, 'Raking Claws', 126], [2, 'Savage Rend', 151]]),
-    ...melee('bite', { sound: 'claw', color: '#e97863' }, [[2, 'Predator Bite', 175]]),
+    ...melee('slash', { sound: 'swish', color: '#f4f8ff' }, [[1, 'Silver Flick'], [2, 'Moonblade']]),
+    ...melee('cleave', { sound: 'swish', color: '#ffb27a' }, [[2, 'Executioner'], [3, 'Reaper’s Hook']]),
+    ...melee('pierce', { sound: 'swish', color: '#dfe8f5' }, [[1, 'Needlepoint'], [2, 'Lancebreaker'], [3, 'Thread the Eye']]),
+    ...melee('smash', { sound: 'punch', color: '#ffc46b' }, [[1, 'Hammerfall'], [2, 'Faultline'], [3, 'Bellringer']]),
+    ...melee('punch', { sound: 'punch', color: '#ffd23f' }, [[1, 'Straight Jab'], [3, 'Knuckle Stamp']]),
+    ...melee('claws', { sound: 'claw', color: '#ff3b3b' }, [[1, 'Red Rake'], [2, 'Predator’s Wake']]),
+    ...melee('bite', { sound: 'claw', color: '#ff5a4d' }, [[2, 'Direwolf Clamp']]),
     { id: 'slash',     label: 'Sword slash',    kind: 'melee',  sound: 'swish',   color: '#f4f8ff' },
     { id: 'punch',     label: 'Punch',          kind: 'melee',  sound: 'punch',   color: '#ffd23f' },
     { id: 'claws',     label: 'Claws',          kind: 'melee',  sound: 'claw',    color: '#ff3b3b' },
   ] },
   { id: 'ranged', label: 'Ranged', cover: 'arrow-1', effects: [
-    ...shot('arrow', { sound: 'twang', color: '#d8b17b', cps: 18 }, [[1, 'Swift Arrow'], [2, 'Power Arrow', { cps: 16.38 }], [3, 'Volley Arrow']]),
-    ...shot('bolt', { sound: 'thunk', color: '#91cffb', cps: 23 }, [[2, 'Heavy Bolt', { cps: 20.93 }], [3, 'Charged Bolt']]),
-    ...shot('dagger', { sound: 'whoosh', color: '#c2ddf2', cps: 14 }, [[2, 'Spinning Dagger', { cps: 12.74 }], [3, 'Twin Daggers']]),
-    ...shot('javelin', { sound: 'whoosh', color: '#e4be83', cps: 14 }, [[2, 'Heavy Javelin', { cps: 12.74 }], [3, 'Spiral Javelin']]),
-    ...shot('stone', { sound: 'thunk', color: '#bf9878', cps: 11 }, [[1, 'Sling Stone'], [2, 'Heavy Boulder', { cps: 10.01 }], [3, 'Fragmenting Stone']]),
-    ...shot('whip', { sound: 'swish', color: '#e8a76f', cps: 22, land: 157 }, [[1, 'Lashing Whip']]),
-    ...shot('gust', { sound: 'whoosh', color: '#93e1dd', cps: 13 }, [[1, 'Wind Blade'], [2, 'Twin Gust', { cps: 11.83 }], [3, 'Cyclone Gust']]),
+    ...ranged('arrow', { sound: 'twang', color: '#c9a36b' }, [[1, 'Trueflight'], [2, 'Hawk’s Descent'], [3, 'Serpent Fletch']]),
+    ...ranged('bolt', { sound: 'thunk', color: '#9aa0aa' }, [[2, 'Siegebreaker'], [3, 'Barbed Lock']]),
+    ...ranged('dagger', { sound: 'whoosh', color: '#e8edf5' }, [[2, 'Blade Carousel'], [3, 'Last-Turn Trick']]),
+    ...ranged('javelin', { sound: 'whoosh', color: '#d8b98a' }, [[2, 'Skyspike'], [3, 'Tomahawk']]),
+    ...ranged('stone', { sound: 'thunk', color: '#b8a78f' }, [[1, 'Slingstone'], [2, 'Giant’s Pitch'], [3, 'Skipping Shot']]),
+    ...ranged('whip', { sound: 'swish', color: '#c98a5a', still: 1.1 }, [[1, 'Cracklash']]),
+    ...ranged('gust', { sound: 'whoosh', color: '#cfe9ff' }, [[1, 'Palm Wind'], [2, 'Gale Wall'], [3, 'Rolling Vortex']]),
     { id: 'arrow',     label: 'Arrow',          kind: 'ranged', sound: 'twang',   color: '#c9a36b' },
     { id: 'bolt',      label: 'Crossbow bolt',  kind: 'ranged', sound: 'thunk',   color: '#9aa0aa' },
     { id: 'dagger',    label: 'Thrown dagger',  kind: 'ranged', sound: 'whoosh',  color: '#e8edf5' },
@@ -86,12 +88,13 @@ export const isBuff = id => BUFFS.has(BY_ID.get(id));
 // Unknown or missing ids fall back to the default effect.
 export const effectById = id => BY_ID.get(id) || BY_ID.get(FALLBACK);
 
-// Can its colour be changed? Only the painted ones are drawn from one colour.
-export const canRecolour = id => Boolean(effectById(id).paint);
+// Can its colour be changed? The first effects are not drawn from one colour.
+const fromOneColour = def => Boolean(def.paint || def.svg);
+export const canRecolour = id => fromOneColour(effectById(id));
 // The colour to draw it in: the chosen one if it is one and may be used.
-export const effectColor = (def, chosen) => (def.paint && isColor(chosen) ? chosen : def.color);
+export const effectColor = (def, chosen) => (fromOneColour(def) && isColor(chosen) ? chosen : def.color);
 
-// How long until the blow lands, in ms, over a distance in squares.
+// How long until the blow of a painted effect lands, in ms, over a distance in squares.
 export function impactTime(def, cells) {
   return def.cps ? Math.round(clamp(def.start + cells / def.cps * 1000, def.land, def.slowest)) : def.land;
 }
@@ -116,7 +119,8 @@ const BY_NAME = [
   [/vampir|drain|siphon/i, 'drain-1'],
   [/crossbow/i, 'bolt-2'],
   [/dagger|knife|dart/i, 'dagger-2'],
-  [/javelin|handaxe|throw/i, 'javelin-2'],
+  [/handaxe/i, 'javelin-3'],
+  [/javelin|throw/i, 'javelin-2'],
   [/bite|fang/i, 'bite-2'],
   [/claw|talon|rend/i, 'claws-1'],
   [/whip|tentacle|tail\b/i, 'whip-1'],
@@ -131,13 +135,17 @@ const BY_NAME = [
   [/radiant|sacred|guiding|holy|\bsun/i, 'radiant'],
   [/necrotic|shadow|chill touch|\bdark/i, 'shadow-1'],
   [/\bwind|gust/i, 'gust-1'],
-  [/sling\b|boulder|\brock\b|\bstone\b/i, 'stone-1'],
+  [/boulder|\brock\b/i, 'stone-2'],
+  [/sling\b|\bstone\b/i, 'stone-1'],
 ];
-// Only within reach: thrown or shot, they follow their range.
+// Only within reach: thrown or shot, they follow their range. The effect shows the weapon.
 const BY_NAME_MELEE = [
-  [/axe|greatsword|glaive|halberd/i, 'cleave-2'],
-  [/spear|rapier|pike|lance|trident|shortsword/i, 'pierce-1'],
-  [/mace|hammer|club|maul|flail|staff|morningstar/i, 'smash-1'],
+  [/greatsword/i, 'cleave-2'],
+  [/axe|glaive|halberd/i, 'cleave-3'],
+  [/rapier|shortsword/i, 'pierce-1'],
+  [/spear|pike|lance|trident/i, 'pierce-2'],
+  [/hammer|club|maul|staff/i, 'smash-1'],
+  [/mace|flail|morningstar/i, 'smash-3'],
 ];
 
 export function defaultEffect(attack) {

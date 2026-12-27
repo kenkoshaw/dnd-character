@@ -1,5 +1,5 @@
-// The brushes the painted attack effects are drawn with (paintWeapons.js,
-// paintMagic.js). Pure apart from the canvas context it is given.
+// The brushes the painted attack effects are drawn with (paintMagic.js,
+// paintSupport.js). Pure apart from the canvas context it is given.
 
 export const TAU = Math.PI * 2;
 export const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
@@ -9,13 +9,15 @@ export const isColor = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 // The same "random" number for the same n, so that a shape holds still from frame to frame.
 export const steady = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
-// One colour, '#rrggbb' → the five an effect is painted in, darkest first.
-// Spells have deeper shadows than weapons.
-export function shades(hex, spell = false) {
+// One colour, '#rrggbb' → the five an effect is painted in, darkest first. Each
+// number says how far to go, 0 to 1: towards black for deep and dark, towards white for the rest.
+export function tones(hex, deep, dark, light, core) {
   const rgb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
   const to = (end, t) => `#${rgb.map(v => Math.round(mix(v, end, t)).toString(16).padStart(2, '0')).join('')}`;
-  return { deep: to(0, spell ? 0.82 : 0.65), dark: to(0, spell ? 0.55 : 0.32), base: hex, light: to(255, 0.5), core: to(255, 0.9) };
+  return { deep: to(0, deep), dark: to(0, dark), base: hex, light: to(255, light), core: to(255, core) };
 }
+// Spells have deeper shadows than weapons.
+export const shades = (hex, spell = false) => tones(hex, spell ? 0.82 : 0.65, spell ? 0.55 : 0.32, 0.5, 0.9);
 
 const shapes = new Map(); // SVG path text → Path2D
 function shape(d) {
@@ -44,9 +46,6 @@ export function makeKit(g, shot) {
       x: mix(from.x, to.x, t) - si * side * u,
       y: mix(from.y, to.y, t) + co * side * u - lob * u,
     }),
-    // p moved along (x) and across (y) the shot, in squares.
-    offset: (p, x, y) => ({ x: p.x + (x * co - y * si) * u, y: p.y + (x * si + y * co) * u }),
-
     // Paint fn's shapes around p.
     at(p, turn, scale, alpha, fn) {
       if (alpha <= 0 || scale === 0) return;
@@ -68,7 +67,6 @@ export function makeKit(g, shot) {
       if (stroke) { g.strokeStyle = stroke; g.lineWidth = width; g.stroke(shape(d)); }
       g.restore();
     },
-    line: (d, stroke, width, alpha = 1) => k.path(d, null, stroke, width, alpha),
     // points: [[x, y], ...]
     trace(points, stroke, width, alpha = 1) {
       if (points.length < 2) return;
@@ -95,13 +93,6 @@ export function makeKit(g, shot) {
       g.arc(x, y, r, 0, TAU);
       if (fill) { g.fillStyle = fill; g.fill(); }
       if (stroke) { g.strokeStyle = stroke; g.lineWidth = width; g.stroke(); }
-    },
-    oval(rx, ry, stroke, width) {
-      g.beginPath();
-      g.ellipse(0, 0, rx, ry, 0, 0, TAU);
-      g.strokeStyle = stroke;
-      g.lineWidth = width;
-      g.stroke();
     },
     arc(r, start, end, stroke, width, x = 0, y = 0) {
       if (r <= 0) return;

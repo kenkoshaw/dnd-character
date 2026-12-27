@@ -2,11 +2,10 @@
 // it, removed when it is over. Also paints their still pictures.
 import { impactTime } from './catalogue.js';
 import { makeKit } from './kit.js';
-import { WEAPONS } from './paintWeapons.js';
 import { MAGIC } from './paintMagic.js';
 import { SUPPORT } from './paintSupport.js';
 
-const PAINTERS = { ...WEAPONS, ...MAGIC, ...SUPPORT };
+const PAINTERS = { ...MAGIC, ...SUPPORT };
 const MARGIN = 3;          // squares round the shot: nothing is drawn further out
 const MAX_SIDE = 4096;     // canvas pixels
 const MAX_AREA = 6_000_000;
@@ -67,12 +66,10 @@ export function paintStill(def, color, side = 128) {
     paintFrame(g, def, { ...supportShot(def, side), impact: def.land, hit: true, color, ms: (def.land + def.tail) * 0.45 });
     return canvas.toDataURL();
   }
-  const close = def.kind === 'melee';
-  const from = close ? { x: -side * 0.1, y: side * 0.65 } : { x: -side * 0.15, y: side * 1.25 };
-  const to = close ? { x: side / 2, y: side / 2 } : { x: side * 0.92, y: side * 0.24 };
-  const u = side * (close ? 0.46 : 0.52);
+  const from = { x: -side * 0.15, y: side * 1.25 }, to = { x: side * 0.92, y: side * 0.24 };
+  const u = side * 0.52;
   if (def.fromSky) Object.assign(to, { x: side / 2, y: side * 0.7 });
   const impact = impactTime(def, Math.hypot(to.x - from.x, to.y - from.y) / u);
-  paintFrame(g, def, { u, from, to, impact, hit: true, color, ms: close || def.fromSky ? impact + 45 : impact * 0.72 });
+  paintFrame(g, def, { u, from, to, impact, hit: true, color, ms: def.fromSky ? impact + 45 : impact * 0.72 });
   return canvas.toDataURL();
 }

@@ -35,7 +35,7 @@ test('a skill card: hover tells, a click aims with the window open, firing close
   const { player, errors, on } = await table(browser, 'Skill cards');
   const { skill, pop, aim, button } = on(player);
   await player.keyboard.press('c');
-  await expect(skill('Unarmed Strike').locator('img')).toHaveAttribute('src', /^data:image\/png/); // painted by the browser
+  await expect(skill('Unarmed Strike').locator('img')).toHaveAttribute('src', /^data:image\/svg\+xml/); // drawn by the browser
 
   await skill('Unarmed Strike').hover();
   await expect(pop.locator('dd')).toHaveText(['5 ft', '–']);

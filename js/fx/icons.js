@@ -1,8 +1,8 @@
 // The picture of each attack effect, for the skill cards, used as an <img>
-// address. The painted effects make their own, in the chosen colour; the first
-// ones have a small painting here, built as SVG text (pure, works in Node).
+// address. Most effects make their own, in the chosen colour; the first ones have a small painting here, built as SVG text (pure, works in Node).
 import { effectById, effectColor } from './catalogue.js';
 import { paintStill } from './stage.js';
+import { svgStill } from './effects.js';
 
 // bg: the glow behind it, from its bright middle to its dark edge.
 // glow: shapes drawn blurred under the art. art: the picture (64×64).
@@ -146,7 +146,7 @@ export function effectIcon(id, color = null) {
   const def = effectById(id), tint = effectColor(def, color), key = `${def.id} ${tint}`;
   if (!made.has(key)) {
     if (made.size > 300) made.clear(); // dragging through a colour picker
-    made.set(key, def.paint ? paintStill(def, tint) : `data:image/svg+xml,${encodeURIComponent(svg(ICONS[def.id]).replace(/\s+/g, ' '))}`);
+    made.set(key, def.svg ? svgStill(def, tint) : def.paint ? paintStill(def, tint) : `data:image/svg+xml,${encodeURIComponent(svg(ICONS[def.id]).replace(/\s+/g, ' '))}`);
   }
   return made.get(key);
 }
