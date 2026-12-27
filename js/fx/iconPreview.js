@@ -51,7 +51,7 @@ async function repeat(stage, effectOf, colorOf) {
     }
     await new Promise(onEnd => playEffect(stage, effect.id, { x: w * 0.1, y: h * (melee ? 0.5 : 0.85) },
       melee ? { x: w / 2, y: h / 2 } : { x: w * 0.72, y: h * 0.32 },
-      { cellPx: w * (melee ? 0.42 : effect.paint || effect.svg ? 0.36 : 0.5), color: colorOf, silent: true, speed: SPEED, onEnd }));
+      { cellPx: w * (melee ? 0.42 : 0.36), color: colorOf, silent: true, speed: SPEED, onEnd }));
     await new Promise(r => setTimeout(r, PAUSE_MS));
   }
 }

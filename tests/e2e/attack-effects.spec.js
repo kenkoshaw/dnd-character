@@ -111,17 +111,15 @@ test('a wall takes the hit, and a chosen colour is what everyone sees', async ({
   await expect(pop.locator('.skill-groups [aria-current=true]')).toHaveText('Melee'); // where its effect is
   await pop.getByRole('button', { name: 'Melee', exact: true }).click();
   await expect(pop.getByRole('radio', { name: 'Straight Jab' })).toBeChecked();
-  await expect(pop.getByRole('radio', { name: 'Fireball' })).toHaveCount(0);
+  await expect(pop.getByRole('radio', { name: 'Fire Orb' })).toHaveCount(0);
   await expect(pop.getByRole('button', { name: 'Magic', exact: true })).toBeHidden();
   await pop.getByRole('button', { name: 'All groups' }).click();
   await pop.getByRole('button', { name: 'Magic', exact: true }).click();
   await expect(pop.getByRole('radio', { name: 'Straight Jab' })).toBeHidden();
   for (const sel of ['[data-s=colour]', '[name=range]']) await expect(pop.locator(sel)).toBeHidden(); // none chosen here yet
-  await pop.getByRole('radio', { name: 'Fireball' }).check({ force: true });
+  await pop.getByRole('radio', { name: 'Flaming Comet' }).check({ force: true });
   await expect(pop.locator('[name=range]')).toBeVisible();
   await expect(pop.getByRole('button', { name: 'Save' })).toBeInViewport({ ratio: 1 });
-  await expect(colour).toBeDisabled(); // an original keeps its colours
-  await pop.getByRole('radio', { name: 'Flaming Comet' }).check({ force: true });
   await colour.click();
   await expect(code).toHaveValue('#ff702e');
   await expect(pop.getByRole('button', { name: 'Save', exact: true })).toBeHidden(); // Done first

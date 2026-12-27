@@ -1,33 +1,31 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { playEffect, hitReaction, resumeHit } from '../js/fx/effects.js';
-import { EFFECTS, EFFECT_GROUPS, effectById, defaultEffect, isEffectId, canRecolour, effectColor, impactTime, isBuff } from '../js/fx/catalogue.js';
+import { EFFECTS, EFFECT_GROUPS, effectById, defaultEffect, currentEffect, effectColor, impactTime, isBuff } from '../js/fx/catalogue.js';
 import { paintFrame } from '../js/fx/stage.js';
 import { MELEE } from '../js/fx/melee.js';
 import { RANGED } from '../js/fx/ranged.js';
 import { isColor, shades } from '../js/fx/kit.js';
-import { effectIcon, ICON_IDS } from '../js/fx/icons.js';
 import { ATTACK_SOUNDS, SOUND_IDS, HIT_SOUND_IDS, playSound, playHitSound, setMuted, isMuted } from '../js/fx/sounds.js';
 
-// The first effects, which saved attacks may still use, and the painted ones Ben picked.
-const ORIGINALS = ['arrow', 'bolt', 'dagger', 'firebolt', 'fireball', 'missile', 'lightning', 'ice', 'acid', 'eldritch', 'radiant', 'slash', 'punch', 'claws'];
+// The first effects, which attacks may still be saved with.
+const GONE = ['arrow', 'bolt', 'dagger', 'firebolt', 'fireball', 'missile', 'lightning', 'ice', 'acid', 'eldritch', 'radiant', 'slash', 'punch', 'claws'];
 
-const PAINTED = `slash-1 slash-2 cleave-2 cleave-3 pierce-1 pierce-2 pierce-3 smash-1 smash-2 smash-3 punch-1 punch-3 claws-1 claws-2 bite-2
+const ALL = `slash-1 slash-2 cleave-2 cleave-3 pierce-1 pierce-2 pierce-3 smash-1 smash-2 smash-3 punch-1 punch-3 claws-1 claws-2 bite-2
   arrow-1 arrow-2 arrow-3 bolt-2 bolt-3 dagger-2 dagger-3 javelin-2 javelin-3 stone-1 stone-2 stone-3 whip-1 gust-1 gust-2 gust-3
   fire-1 fire-2 fire-3 ice-1 ice-2 ice-3 lightning-2 lightning-3 water-1 water-3 earth-1 earth-2 earth-3 poison-1 poison-3
   arcane-1 arcane-2 arcane-3 shadow-1 shadow-3
   healing-1 healing-2 healing-3 holy-1 holy-2 holy-3 shield-2 shield-3 attack-1 attack-2 speed-1 speed-3
   curse-1 curse-2 curse-3 stun-1 stun-2 stun-3 drain-1 drain-2 drain-3`.split(/\s+/);
 
-test('EFFECTS: the originals and the painted ones, unique ids and labels, valid kind, existing sound', () => {
-  assert.deepEqual(EFFECTS.map(e => e.id).sort(), [...ORIGINALS, ...PAINTED].sort());
+test('EFFECTS: all of them and no others, unique ids and labels, valid kind, existing sound', () => {
+  assert.deepEqual(EFFECTS.map(e => e.id).sort(), [...ALL].sort());
   assert.equal(EFFECT_GROUPS.flatMap(g => g.effects).length, EFFECTS.length);
   assert.equal(new Set(EFFECTS.map(e => e.label)).size, EFFECTS.length);
   for (const e of EFFECTS) {
     assert.ok(['ranged', 'melee', 'support'].includes(e.kind), e.id);
     assert.ok(SOUND_IDS.includes(e.sound), `${e.id} uses unknown sound ${e.sound}`);
     assert.ok(isColor(e.color), e.id);
-    assert.equal(canRecolour(e.id), PAINTED.includes(e.id), e.id);
   }
   assert.equal(new Set(EFFECTS.map(e => e.label.toLowerCase())).size, EFFECTS.length); // told apart when read out
 });
@@ -56,10 +54,16 @@ test('defaultEffect: spells that help, and saving throws against no damage', () 
   for (const name of ['Shield Bash', 'Unarmed Strike', 'Shove']) assert.equal(isBuff(defaultEffect({ name, range: 5, save: true })), false, name);
 });
 
-test('every original effect has a picture of its own', () => {
-  assert.deepEqual([...ICON_IDS].sort(), [...ORIGINALS].sort());
-  assert.equal(new Set(ORIGINALS.map(effectIcon)).size, ORIGINALS.length);
-  for (const id of ORIGINALS) assert.match(effectIcon(id), /^data:image\/svg\+xml,[^"<>\s]*$/); // safe inside src="…"
+test('the effects that are gone: an attack saved with one plays the closest there is', () => {
+  const now = Object.fromEntries(GONE.map(id => [id, currentEffect(id)]));
+  assert.deepEqual(now, {
+    arrow: 'arrow-1', bolt: 'bolt-2', dagger: 'dagger-2', firebolt: 'fire-1', fireball: 'fire-2', missile: 'arcane-3', lightning: 'lightning-2',
+    ice: 'ice-1', acid: 'poison-1', eldritch: 'arcane-2', radiant: 'lightning-3', slash: 'slash-1', punch: 'punch-1', claws: 'claws-1',
+  });
+  for (const id of GONE) {
+    assert.equal(effectById(id).id, now[id]);
+    assert.ok(EFFECTS.includes(effectById(id)) && !isBuff(id), id);
+  }
 });
 
 test('SOUND_IDS: attack sounds and three hit sounds exist', () => {
@@ -106,11 +110,11 @@ test('defaultEffect: the attack name picks a closer match first', () => {
 });
 
 test('effectById: known id, unknown id falls back to the default', () => {
-  assert.equal(effectById('ice').id, 'ice');
+  assert.equal(effectById('ice-1').id, 'ice-1');
   assert.equal(effectById('no-such-effect').id, 'arcane-1');
   assert.equal(effectById(undefined).id, 'arcane-1');
-  assert.ok(isEffectId('claws'));
-  assert.ok(!isEffectId('no-such-effect'));
+  assert.equal(currentEffect('claws-1'), 'claws-1');
+  for (const bad of ['no-such-effect', 'constructor', undefined, null]) assert.equal(currentEffect(bad), null);
 });
 
 test('sounds never throw without audio, mute setting round-trips', () => {
@@ -122,7 +126,7 @@ test('sounds never throw without audio, mute setting round-trips', () => {
 });
 
 test('Node: effects without a DOM resolve at once, hitReaction ignores bad input', async () => {
-  await playEffect(null, 'arrow', { x: 0, y: 0 }, { x: 100, y: 0 }, { cellPx: 50 });
+  await playEffect(null, 'arrow-1', { x: 0, y: 0 }, { x: 100, y: 0 }, { cellPx: 50 });
   assert.doesNotThrow(() => hitReaction(null));
 });
 
@@ -203,7 +207,7 @@ test('at most 8 effects at once: the oldest is dropped and its promise resolves'
   const doc = fakeDoc();
   const layer = doc.layer();
   const ps = [];
-  for (let i = 0; i < 10; i++) ps.push(playEffect(layer, 'fireball', { x: 0, y: 0 }, { x: 300, y: 0 }, { cellPx: 50 }));
+  for (let i = 0; i < 10; i++) ps.push(playEffect(layer, 'arrow-1', { x: 0, y: 0 }, { x: 300, y: 0 }, { cellPx: 50 }));
   assert.equal(layer.children.length, 8);
   await Promise.all(ps.slice(0, 2)); // dropped ones resolve straight away
   doc.pending.splice(0).forEach(f => f());
@@ -212,7 +216,7 @@ test('at most 8 effects at once: the oldest is dropped and its promise resolves'
 });
 
 test('melee and ranged effects: one builder each, landing in time, in the chosen colour', () => {
-  const builders = { ...MELEE, ...RANGED }, defs = EFFECTS.filter(e => e.svg);
+  const builders = { ...MELEE, ...RANGED }, defs = EFFECTS.filter(e => !e.paint);
   assert.deepEqual(defs.map(e => e.id).sort(), Object.keys(builders).sort());
   const land = (def, cells, hit) => {
     const text = [], els = [], from = { x: 90, y: 40 }, ang = 30, dist = cells * 50;
@@ -247,11 +251,10 @@ test('melee and ranged effects: one builder each, landing in time, in the chosen
 
 // ---- the painted effects, drawn on a canvas that only takes notes
 
-test('effectColor: a chosen colour only where it may change, and only a real one', () => {
-  const fire = effectById('fire-1'), old = effectById('firebolt');
+test('effectColor: a chosen colour, if it is a real one', () => {
+  const fire = effectById('fire-1');
   assert.equal(effectColor(fire, '#00ff00'), '#00ff00');
   for (const bad of [null, undefined, 'red', '#fff', '#00ff00"><b>', 7]) assert.equal(effectColor(fire, bad), fire.color);
-  assert.equal(effectColor(old, '#00ff00'), old.color);
   assert.deepEqual(shades('#808080'), { deep: '#2d2d2d', dark: '#575757', base: '#808080', light: '#c0c0c0', core: '#f2f2f2' });
 });
 

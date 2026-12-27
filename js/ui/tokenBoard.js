@@ -186,7 +186,7 @@ function skillHost(el, who) {
       const sheet = boardActions({ ...find(who), attackEdits: null }).find(a => a.key === skill.key);
       const edit = skillEdit(sheet, typed);
       return edit && store.patch(charDataPath(ctx.cid, who.id), { [`attackEdits/${skill.key}`]: edit, [`attackFx/${skill.key}`]: typed.effect,
-        [`attackColor/${skill.key}`]: chosenColor(typed.color, typed.effect) });
+        [`attackColor/${skill.key}`]: chosenColor(typed.color) });
     },
     removeText: skill => `Are you sure you want to delete ${skill.name}? ${char ? 'You can bring it back under "Edit my character".'
       : `Every ${lib()?.label} loses it, and it can't be brought back.`}`,

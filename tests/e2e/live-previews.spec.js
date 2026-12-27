@@ -154,17 +154,17 @@ test('effects play in their picture under the mouse, for you only', async ({ bro
   await magic.click();
   await player.mouse.move(300, 500);
   await expect(stage).toHaveCount(0); // it doesn't play on, hidden
-  await plays(player.locator('.skill-effects label[title="Fire bolt"] img'), false);
-  await player.locator('.skill-effects label[title="Fire bolt"]').hover();
+  await plays(player.locator('.skill-effects label[title="Fire Orb"] img'), false);
+  await player.locator('.skill-effects label[title="Fire Orb"]').hover();
   await expect(stage).toHaveCount(1);
   await player.mouse.down(); await player.mouse.up(); // it can still be chosen while it plays
-  await expect(player.locator('[data-s=effect]')).toHaveText('Fire bolt');
+  await expect(player.locator('[data-s=effect]')).toHaveText('Fire Orb');
   await player.locator('[data-s=cancel]').click();
 
   // under "Edit my character" the picture follows the list
   await player.getByRole('button', { name: 'Edit my character' }).click();
   const row = player.locator('.fx-row').first(), before = await row.locator('img').getAttribute('src');
-  await row.locator('select').selectOption('ice');
+  await row.locator('select').selectOption('ice-1');
   await expect.poll(() => row.locator('img').getAttribute('src')).not.toBe(before);
   await plays(row.locator('img'));
   await expect(dm.locator('.fx-stage, #fx svg, #fx canvas')).toHaveCount(0);
