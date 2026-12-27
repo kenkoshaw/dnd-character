@@ -17,7 +17,7 @@ const MAX_ACTIVE = 8;
 const active = []; // running effects, oldest first
 let gradients = 0; // their ids are shared by the whole page
 
-const reducedMotion = () => {
+export const reducedMotion = () => {
   try { return Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch { return false; }
 };
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -434,7 +434,8 @@ function dispose(e) {
 // Draw effect `id` inside world-space layer `layerEl`, from -> to in world
 // pixels ({x, y}). cellPx sizes everything; hit (default true) = it lands on
 // something, so it ends with an impact (the original fireball always bursts).
-// color: '#rrggbb' instead of the effect's own, where that may change.
+// color: '#rrggbb' instead of the effect's own, where that may change; or a
+// function that gives it, and then the effect changes colour as it plays.
 // The effect's sound plays at launch, unless silent. speed: 1 is normal.
 // Resolves at the impact moment, then the effect removes its own elements and
 // calls onEnd. Never rejects.
@@ -447,24 +448,44 @@ export function playEffect(layerEl, id, from, to, { cellPx = 50, hit = true, col
   try {
     const u = cellPx > 0 ? cellPx : 50;
     const p0 = { x: num(from.x, 0), y: num(from.y, 0) }, p1 = { x: num(to.x, 0), y: num(to.y, 0) };
-    const tint = effectColor(def, color);
-    let impactMs;
+    const tintNow = () => effectColor(def, typeof color === 'function' ? color() : color);
+    let impactMs, follow = null;
     if (def.paint && !reducedMotion()) {
       impactMs = impactTime(def, Math.hypot(p1.x - p0.x, p1.y - p0.y) / u);
-      entry.root = runPainted(layerEl, def, { u, from: p0, to: p1, impact: impactMs, hit: hit !== false, color: tint, speed }, () => dispose(entry));
+      entry.root = runPainted(layerEl, def, { u, from: p0, to: p1, impact: impactMs, hit: hit !== false, get color() { return tintNow(); }, speed }, () => dispose(entry));
     } else {
-      const root = entry.root = doc.createElementNS(NS, 'svg');
-      root.setAttribute('style', 'position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none');
-      layerEl.appendChild(root);
-      const c = makeCtx(doc, root, p0, p1, u, hit !== false, tint);
-      impactMs = reducedMotion() ? simple(c, { ...def, color: tint }) : B[def.id](c);
-      entry.anims = c.anims;
-      if (speed !== 1) c.anims.forEach(a => { a.playbackRate = speed; });
-      Promise.allSettled(c.anims.map(a => a.finished)).then(() => dispose(entry));
+      let tint = tintNow();
+      const draw = () => {
+        const root = entry.root = doc.createElementNS(NS, 'svg');
+        root.setAttribute('style', 'position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none');
+        layerEl.appendChild(root);
+        const c = makeCtx(doc, root, p0, p1, u, hit !== false, tint);
+        const ms = reducedMotion() ? simple(c, { ...def, color: tint }) : B[def.id](c);
+        entry.anims = c.anims;
+        if (speed !== 1) c.anims.forEach(a => { a.playbackRate = speed; });
+        Promise.allSettled(c.anims.map(a => a.finished)).then(() => { if (entry.anims === c.anims) dispose(entry); });
+        return ms;
+      };
+      impactMs = draw();
+      // Another colour: draw it anew and go on from the same moment.
+      if (typeof color === 'function') follow = () => {
+        if (!active.includes(entry)) return;
+        if (!entry.root.isConnected) { dispose(entry); return; }
+        if (tintNow() !== tint) {
+          const { root, anims } = entry, at = Math.max(0, ...anims.map(a => Number(a.currentTime) || 0));
+          tint = tintNow();
+          draw();
+          entry.anims.forEach(a => { a.currentTime = at; });
+          anims.forEach(a => a.cancel());
+          root.remove();
+        }
+        requestAnimationFrame(follow);
+      };
     }
     const done = new Promise(r => { entry.resolve = r; });
     entry.timer = setTimeout(entry.resolve, impactMs / speed);
     active.push(entry);
+    follow?.();
     while (active.length > MAX_ACTIVE) dispose(active[0]); // oldest dropped
     return done;
   } catch {

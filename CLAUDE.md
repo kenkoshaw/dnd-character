@@ -62,7 +62,7 @@ python3 -m http.server 8080                            # serve the site; there i
 | The board and its shared state (`ctx`) | `js/campaign.js`, `js/world.js` (pan, zoom, pointer events) |
 | Drawing, one file per layer | `js/render/` |
 | DM and player tools | `js/tools/` |
-| Panels and dialogs | `js/ui/` (`rail.js` buttons, `tokenBoard.js` token board, `skillPopup.js` skill window) |
+| Panels and dialogs | `js/ui/` (`rail.js` buttons, `tokenBoard.js` token board, `skillPopup.js` skill window, `colorPicker.js`) |
 | Movement and undo | `js/moves.js`, `js/ui/moveHere.js`, `js/walls.js`, `js/geometry.js` |
 | Attack effects: the list and defaults, the drawings, playing them | `js/fx/catalogue.js`, `js/fx/melee.js` and `js/fx/ranged.js` (brushes in `svgKit.js`), `js/fx/paintMagic.js` (brushes in `kit.js`), `js/fx/paintSupport.js` (buffs and debuffs), `js/fx/stage.js`, `js/fx/effects.js` |
 | Attacks, effects, sounds | `js/attack.js`, `js/area.js`, `js/tools/attackTool.js`, `js/knockback.js`, `js/pushOps.js`, `js/fx/` |
@@ -71,7 +71,7 @@ python3 -m http.server 8080                            # serve the site; there i
 ## Database
 
 ```
-users/<uid>                     profile, and the list of campaigns they run
+users/<uid>                     profile, the list of campaigns they run, and saved effect colours
 characters/<charId>             name, picture, sheet data, owner, campaign
 campaigns/<cid>/
   meta                          name, owner (the DM), ownerName

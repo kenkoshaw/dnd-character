@@ -99,8 +99,11 @@ with HP tracking, live token movement with distance rulers.
   stays open while you aim: **Edit** there changes the effect (click
   Melee, Ranged, Magic, Buff or Debuff to see its effects; a picture plays while
   the mouse is on it, or when you tap an effect on a phone). Once an effect in the open
-  group is selected, its colour, the sound, distance, area and damage roll show
-  below it (the roll is only shown, the board never rolls).
+  group is selected it keeps playing, and its colour, the sound, distance, area and
+  damage roll show below it (the roll is only shown, the board never rolls).
+  **Colour** opens a picker: the effect changes colour as you move, **Done** goes
+  back, and **Save this colour** keeps up to 16 colours with your account, for all
+  your skills, characters and NPCs.
   **Delete** removes the skill. A character's deleted skills come back under
   *Edit my character*; an NPC's do not. Each attack synced from
   D&D Beyond shows its damage dice (such as 1d8) so you can compare them;

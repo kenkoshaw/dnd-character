@@ -289,9 +289,31 @@ body:has(#toolopts) .toast { bottom: 76px; }
 .skill-back { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
 .skill-back button { padding: 6px 9px; border: 0; border-radius: 7px; background: #45404b; color: #f2ecdf; font-size: 12px; }
 .skill-groups[hidden], .skill-back[hidden], .skill-effects[hidden], .skill-settings[hidden] { display: none; }
-.skill-colour { display: flex; align-items: end; gap: 8px; margin-top: 8px; }
-.skill-colour label { flex: 1; }
-.skill-pop .skill-colour input { width: 100%; height: 30px; padding: 2px; }
+.skill-colour { display: flex; align-items: stretch; gap: 8px; margin-top: 8px; }
+.skill-colour [data-s=colour] { flex: 1; display: flex; align-items: center; gap: 8px; }
+.skill-colour i { flex: 1; height: 18px; border-radius: 5px; background: var(--now); box-shadow: 0 0 0 1px #0a090c; }
+/* the colour picker (colorPicker.js), in the place of the settings and buttons */
+.picking > :is(.skill-settings, .skill-buttons, p), form:not(.picking) > .skill-picking { display: none; }
+.picker-top { display: grid; grid-template-columns: 104px 1fr; gap: 8px; margin-top: 8px; }
+.picker-view { position: relative; height: 104px; }
+.picker-view img { display: block; width: 104px; height: 104px; border-radius: 6px; }
+.picker-square { position: relative; border-radius: 6px; cursor: crosshair; touch-action: none; background: linear-gradient(transparent, #000), linear-gradient(90deg, #fff, var(--hue)); }
+.picker-square i { position: absolute; width: 14px; height: 14px; margin: -7px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #000; pointer-events: none; }
+.skill-pop .picker-hue[type=range] { appearance: none; height: 14px; margin: 10px 0 0; padding: 0; border: 0; border-radius: 7px; background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+.picker-hue::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; border: 2px solid #fff; border-radius: 50%; background: transparent; box-shadow: 0 0 0 1px #000; }
+.picker-hue::-moz-range-thumb { width: 14px; height: 14px; border: 2px solid #fff; border-radius: 50%; background: transparent; box-shadow: 0 0 0 1px #000; }
+.picker-row { display: flex; gap: 8px; margin-top: 10px; }
+.skill-pop .picker-row .picker-hex { flex: 0 0 88px; margin: 0; }
+.skill-picking button { border: 0; border-radius: 7px; background: #45404b; color: #f2ecdf; font-size: 12px; }
+.picker-row button { flex: 1; }
+.skill-picking button:hover { filter: brightness(1.15); }
+.skill-picking button:disabled { opacity: .4; }
+.picker-saved { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-top: 10px; min-height: 26px; align-items: center; }
+.picker-saved button { height: 26px; box-shadow: 0 0 0 1px #0a090c; }
+.picker-saved [aria-pressed=true] { box-shadow: 0 0 0 2px #ffd36b; }
+.picker-saved span { grid-column: 1 / -1; font-size: 12px; color: #b3a890; }
+.skill-picking .picker-done { width: 100%; margin-top: 12px; padding: 9px; background: #4a72b0; font-size: 13px; }
+.skill-pop :is(.picker-square, .picker-hue, .skill-picking button):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .skill-colour button { padding: 7px 9px; border: 0; border-radius: 7px; background: #45404b; color: #f2ecdf; font-size: 12px; }
 .skill-colour :disabled { opacity: .4; }
 .skill-effects label { position: relative; cursor: pointer; }

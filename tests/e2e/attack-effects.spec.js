@@ -105,6 +105,7 @@ test('a wall takes the hit, and a chosen colour is what everyone sees', async ({
   await strike(player).click();
   await player.getByRole('button', { name: 'Edit', exact: true }).click();
   const pop = player.locator('.skill-pop');
+  const colour = pop.locator('[data-s=colour]'), code = pop.locator('.picker-hex');
   // a picture for each group; only the opened one shows its effects
   await expect(pop.getByRole('radio')).toHaveCount(0);
   await expect(pop.locator('.skill-groups [aria-current=true]')).toHaveText('Melee'); // where its effect is
@@ -115,15 +116,19 @@ test('a wall takes the hit, and a chosen colour is what everyone sees', async ({
   await pop.getByRole('button', { name: 'All groups' }).click();
   await pop.getByRole('button', { name: 'Magic', exact: true }).click();
   await expect(pop.getByRole('radio', { name: 'Straight Jab' })).toBeHidden();
-  await expect(pop.locator('[name=color], [name=range]')).toHaveCount(2);
-  for (const name of ['color', 'range']) await expect(pop.locator(`[name=${name}]`)).toBeHidden(); // none chosen here yet
+  for (const sel of ['[data-s=colour]', '[name=range]']) await expect(pop.locator(sel)).toBeHidden(); // none chosen here yet
   await pop.getByRole('radio', { name: 'Fireball' }).check({ force: true });
   await expect(pop.locator('[name=range]')).toBeVisible();
   await expect(pop.getByRole('button', { name: 'Save' })).toBeInViewport({ ratio: 1 });
-  await expect(pop.locator('[name=color]')).toBeDisabled(); // an original keeps its colours
+  await expect(colour).toBeDisabled(); // an original keeps its colours
   await pop.getByRole('radio', { name: 'Flaming Comet' }).check({ force: true });
-  await expect(pop.locator('[name=color]')).toHaveValue('#ff702e');
-  await pop.locator('[name=color]').fill('#20ff60');
+  await colour.click();
+  await expect(code).toHaveValue('#ff702e');
+  await expect(pop.getByRole('button', { name: 'Save', exact: true })).toBeHidden(); // Done first
+  await expect(pop.getByRole('button', { name: 'Done' })).toBeInViewport({ ratio: 1 });
+  await code.fill('#20ff60');
+  await code.press('Enter'); // as Done
+  await expect(code).toHaveCount(0);
   const picture = await pop.locator('.skill-head img').getAttribute('src');
   await pop.getByRole('button', { name: 'Save' }).click();
   await expect(strike(player).locator('img')).toHaveAttribute('src', picture);
@@ -159,9 +164,68 @@ test('a wall takes the hit, and a chosen colour is what everyone sees', async ({
   await player.getByRole('button', { name: 'Edit', exact: true }).click();
   await pop.getByRole('button', { name: 'Magic', exact: true }).click(); // its settings are with it
   await pop.getByRole('button', { name: "Use the effect's own" }).click();
-  await expect(pop.locator('[name=color]')).toHaveValue('#ff702e');
   await pop.getByRole('button', { name: 'Save' }).click();
   await expect.poll(() => dbRead(`characters/${charId}/attackColor`)).toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test('the chosen effect plays on and follows the colour as it moves; a saved colour is there for another skill', async ({ browser }) => {
+  const { player, errors, charId } = await table(browser, 'Colour picker');
+  await dbPut(`characters/${charId}/attackFx/u-1`, 'slash-2');
+  await player.keyboard.press('c');
+  const pop = player.locator('.skill-pop'), code = pop.locator('.picker-hex');
+  const edit = async name => {
+    await player.locator('.board .skill', { hasText: name }).click();
+    await player.getByRole('button', { name: 'Edit', exact: true }).click();
+  };
+  await edit('Unarmed Strike');
+  await pop.getByRole('button', { name: 'Melee', exact: true }).click();
+  await player.mouse.move(5, 5);
+  const tile = pop.locator('.skill-effects label:has(:checked)');
+  await expect(tile.locator('.fx-stage')).toHaveCount(1); // no pointer on it
+  await pop.locator('[data-s=colour]').click();
+  const view = pop.locator('.picker-view');
+  await expect(view.locator('svg')).toHaveCount(1);
+
+  // drag through the square: the drawing changes colour and goes on, it doesn't start again
+  const moved = await view.evaluate(async el => {
+    const square = document.querySelector('.picker-square'), r = square.getBoundingClientRect();
+    square.setPointerCapture = () => {};
+    square.hasPointerCapture = () => true;
+    const at = () => Math.max(0, ...el.getAnimations({ subtree: true }).map(a => Number(a.currentTime)));
+    const frame = () => new Promise(requestAnimationFrame);
+    while (!(at() > 60 && at() < 200)) await frame();
+    const out = [];
+    for (const x of [0.3, 0.6, 0.9]) {
+      const before = at();
+      square.dispatchEvent(new PointerEvent('pointermove', { clientX: r.left + r.width * x, clientY: r.top + 20 }));
+      await frame(); await frame();
+      out.push({ on: at() >= before, shown: el.innerHTML.includes(document.querySelector('.picker-hex').value) });
+    }
+    return out;
+  });
+  expect(moved).toEqual(Array(3).fill({ on: true, shown: true }));
+
+  await code.fill('3060ff');
+  await pop.getByRole('button', { name: 'Save this colour' }).click();
+  await expect(pop.getByRole('button', { name: '#3060ff' })).toHaveAttribute('aria-pressed', 'true');
+  await pop.getByRole('button', { name: 'Done' }).click();
+  await pop.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect.poll(() => dbRead(`characters/${charId}/attackColor`)).toEqual({ 'u-1': '#3060ff' });
+
+  await edit('Shove'); // another skill
+  await pop.getByRole('button', { name: 'Melee', exact: true }).click();
+  await pop.locator('[data-s=colour]').click();
+  await pop.getByRole('button', { name: '#3060ff' }).click();
+  await expect(code).toHaveValue('#3060ff');
+  await pop.getByRole('button', { name: 'Remove from saved' }).click();
+  await expect(pop.getByRole('button', { name: '#3060ff' })).toHaveCount(0);
+  await player.keyboard.press('Escape'); // the picker first, then the window
+  await expect(code).toHaveCount(0);
+  await expect(pop).toBeVisible();
+  await player.keyboard.press('Escape');
+  await expect(pop).toHaveCount(0);
+  await expect(player.locator('.fx-stage')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
