@@ -89,12 +89,13 @@ test('a skill card: hover tells, a click aims with the window open, firing close
   expect(errors).toEqual([]);
 });
 
-test('editing a skill: effect, sound, distance and roll; deleting asks first', async ({ browser }) => {
+test('editing a skill: effect, distance and roll; deleting asks first', async ({ browser }) => {
   const { player, errors, cid, charId, on } = await table(browser, 'Skill edits');
   const { skill, pop, aim, button, answer } = on(player);
   const strike = skill('Unarmed Strike');
   await player.keyboard.press('c');
   const before = await strike.locator('img').getAttribute('src');
+  await dbPut(`characters/${charId}/attackEdits/u-1`, { sound: 'thunder' }); // from when a skill had its own sound
   await strike.click();
   await button('Edit').click();
   await expect(aim).toHaveCount(0); // a click on the map no longer fires
@@ -102,7 +103,7 @@ test('editing a skill: effect, sound, distance and roll; deleting asks first', a
   await expect(pop).toBeVisible();
   await pop.getByRole('button', { name: 'Magic', exact: true }).click();
   await pop.getByRole('radio', { name: 'Fire Orb' }).check({ force: true });
-  await pop.locator('[name=sound]').selectOption('thunder');
+  await expect(pop.locator('[name=sound]')).toHaveCount(0);
   await pop.locator('[name=range]').fill('2');
   await pop.locator('[name=dice]').fill('2d6 + <b>3');
   await button('Save').click();
@@ -119,11 +120,12 @@ test('editing a skill: effect, sound, distance and roll; deleting asks first', a
   expect(await strike.locator('img').getAttribute('src')).not.toBe(before);
   expect(await dbRead(`characters/${charId}/attackEdits/u-1`)).toEqual({ range: 30, long: 60, dice: '2d6 + <b>3', sound: 'thunder' });
 
-  // everyone gets the new effect and sound, and it reaches 30 ft now
+  // the sound is kept, but not used; everyone gets the new effect, and it reaches 30 ft now
   await strike.click();
   await clickMap(player, ...centre(9, 6));
   await expect.poll(async () => Object.values(await dbRead(`campaigns/${cid}/fx`) || {})[0])
-    .toMatchObject({ effect: 'fire-1', sound: 'thunder', targetId: 'g1' });
+    .toMatchObject({ effect: 'fire-1', targetId: 'g1' });
+  expect(Object.values(await dbRead(`campaigns/${cid}/fx`))[0]).not.toHaveProperty('sound');
 
   // delete: cancelled, then agreed to, then brought back
   await strike.click();

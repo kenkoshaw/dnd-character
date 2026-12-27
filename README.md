@@ -119,7 +119,7 @@ with HP tracking, live token movement with distance rulers.
   stays open while you aim: **Edit** there changes the effect (click
   Melee, Ranged, Magic, Buff or Debuff to see its effects; a picture plays while
   the mouse is on it, or when you tap an effect on a phone). Once an effect in the open
-  group is selected it keeps playing, and its colour, the sound, distance, area and
+  group is selected it keeps playing, and its colour, distance, area and
   damage roll show below it (the roll is only shown, the board never rolls).
   **Colour** opens a picker: the effect changes colour as you move, **Done** goes
   back, and **Save this colour** keeps up to 16 colours with your account, for all
@@ -156,9 +156,11 @@ with HP tracking, live token movement with distance rulers.
   each attack's effect on its card or in the 🧝 panel, and its colour,
   size and speed (both 50% to 200%) on the card under **Edit**. The size is only how big it
   looks: it hits the same tokens; 🔊/🔇 mutes sound for yourself.
-  Arrows, thrown daggers and hits are recordings (`sounds/`). The sound of an
-  arrow or a thrown dagger lasts as long as its flight, at the same pitch: further
-  is longer, up to about 65 ft, and a slower effect sounds longer too.
+  Every effect has its own fixed sound. Swords, heavy blades, stabs, arrows, thrown
+  daggers, buffs, hits, weapons striking a wall, and small and large NPCs dying
+  (large: 2×2 squares) are recordings (`sounds/`); the rest are made by the app. The
+  sound of an arrow or a thrown dagger lasts as long as its flight, at the same pitch:
+  further is longer, up to about 65 ft, and a slower effect sounds longer too.
 - Knockback: an attack marked "push 10 ft" moves its target straight away from
   the attacker (an area attack moves everyone it hits), until a wall, the map edge or another token stops it. Against
   a wall it goes as far as it fits, even part of a square. The

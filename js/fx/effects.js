@@ -3,7 +3,7 @@
 // by frame on a canvas (stage.js); the melee and ranged ones (melee.js, ranged.js)
 // are SVG elements animated with the Web Animations API.
 // Nothing here runs at import time, so the pure parts work in Node.
-import { playSound, playHitSound, isAttackSound } from './sounds.js';
+import { playSound, playHitSound, playDeathSound } from './sounds.js';
 import { effectById, effectColor, effectScale, impactTime, MAX_SCALE } from './catalogue.js';
 import { runPainted } from './stage.js';
 import { MELEE } from './melee.js';
@@ -111,9 +111,9 @@ function dispose(e) {
 // The effect's sound plays at launch, unless silent; that of a shot lasts until it lands.
 // Resolves at the impact moment, then the effect removes its own elements and
 // calls onEnd. Never rejects.
-export function playEffect(layerEl, id, from, to, { cellPx = 50, hit = true, look = null, sound = null, silent = false, pace = 1, onEnd = null } = {}) {
+export function playEffect(layerEl, id, from, to, { cellPx = 50, hit = true, look = null, silent = false, pace = 1, onEnd = null } = {}) {
   const def = effectById(id);
-  const sounds = flight => { if (!silent) playSound(isAttackSound(sound) ? sound : def.sound, flight); };
+  const sounds = flight => { if (!silent) playSound(def.sound, flight); };
   const doc = layerEl?.ownerDocument;
   if (!doc || !from || !to) { sounds(); onEnd?.(); return Promise.resolve(); }
   const entry = { root: null, anims: [], resolve: () => {}, timer: 0, onEnd };
@@ -242,9 +242,9 @@ export const DEATH_LIFETIME_MS = 5000; // the killer deletes its event after thi
 const DEATH_MS = 1300;
 
 // A monster dying where it stood: it flashes, topples, shrinks and fades
-// while a skull rises. The token itself is already gone.
-export function playDeath(layer, { x, y, side, image }) {
-  playSound('death');
+// while a skull rises. size: its side in squares; side: in world pixels. The token itself is already gone.
+export function playDeath(layer, { x, y, side, size, image }) {
+  playDeathSound(size);
   const el = document.createElement('div');
   el.className = 'dying';
   el.style.cssText = `left:${x - side / 2}px;top:${y - side / 2}px;width:${side}px;height:${side}px;font-size:${side * 0.8}px`;

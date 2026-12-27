@@ -1,6 +1,8 @@
 import { ctx } from '../campaign.js';
 import * as store from '../store.js';
 import { playEffect, playDeath, hitReaction } from '../fx/effects.js';
+import { effectById } from '../fx/catalogue.js';
+import { playWallSound } from '../fx/sounds.js';
 import { playableEvent, eventHits, FX_MAX_AGE_MS } from '../attack.js';
 import { cellOf, cellKey } from '../geometry.js';
 
@@ -21,6 +23,7 @@ export function createFxLayer(worldEl) {
     const hurt = ev.help ? [] : hits;
     const react = () => {
       if (ctx.viewMapId !== mapId) return; // looking at another room by now
+      if (ev.wall === true && !hits.length) playWallSound(effectById(ev.effect).wall);
       hurt.forEach(({ kind, id }, i) => {
         const attr = kind === 'monster' ? 'data-monster-id' : 'data-char-id';
         hitReaction(ctx.world.el.querySelector(`[${attr}="${CSS.escape(id)}"]`), `${kind}:${id}`, i > 0); // null when not drawn (fogged)
@@ -33,7 +36,7 @@ export function createFxLayer(worldEl) {
       if (hurt.length) setTimeout(react, HIDDEN_SHOT_DELAY_MS);
       return;
     }
-    playEffect(el, ev.effect, ev.from, ev.to, { cellPx: ctx.grid.cellPx, hit: hits.length > 0 || ev.lands === true, look: ev, sound: ev.sound }).then(react);
+    playEffect(el, ev.effect, ev.from, ev.to, { cellPx: ctx.grid.cellPx, hit: hits.length > 0 || ev.lands === true, look: ev }).then(react);
   }
 
   // A monster was killed (monsterOps.js). Players see it only on a square they
@@ -44,7 +47,7 @@ export function createFxLayer(worldEl) {
     if (![ev.x, ev.y, ev.size].every(Number.isFinite)) return;
     const c = cellOf(ev.x, ev.y, ctx.grid);
     if (ctx.role?.kind !== 'dm' && !ctx.revealed.has(cellKey(c.col, c.row))) return;
-    playDeath(el, { x: ev.x, y: ev.y, side: ctx.grid.cellPx * ev.size, image });
+    playDeath(el, { x: ev.x, y: ev.y, side: ctx.grid.cellPx * ev.size, size: ev.size, image });
   }
 
   return { el, play, die };
