@@ -91,8 +91,10 @@ export async function openTwo(browser) {
   return { dm, player, errors };
 }
 
-// New account, ending in the lobby.
-export async function signUp(page, name) {
+// New account, ending in the lobby. tour: let the tutorial start by itself, as it does for a newcomer.
+export async function signUp(page, name, { tour = false } = {}) {
+  // (A blank page or a sandboxed frame has no storage, and says so with an error.)
+  if (!tour) await page.addInitScript(() => { if (self.origin !== 'null') for (const kind of ['dm', 'char']) localStorage.setItem(`vtt_tour_${kind}`, 'done'); });
   const email = `${name.toLowerCase().replace(/\W+/g, '-')}-${randomUUID().slice(0, 13)}@example.test`;
   await page.goto('/?emu');
   await page.getByRole('link', { name: 'Create an account' }).click();

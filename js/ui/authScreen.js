@@ -27,8 +27,7 @@ export function showAuthScreen(root) {
       ${info ? `<p class="help">${esc(info)}</p>` : ''}
       <p class="auth-links">${mode === 'in'
         ? '<a href="" data-mode="up">Create an account</a> · <a href="" data-mode="reset">Forgot password?</a>'
-        : '<a href="" data-mode="in">Back to sign in</a>'}</p>
-      <p class="auth-links">New here? <a href="tutorial/" target="_blank">See how it works</a></p>`;
+        : '<a href="" data-mode="in">Back to sign in</a>'}</p>`;
     wrap.querySelectorAll('[data-mode]').forEach(a => a.addEventListener('click', e => {
       e.preventDefault();
       email = wrap.querySelector('#auEmail').value.trim();

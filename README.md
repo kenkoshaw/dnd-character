@@ -4,9 +4,8 @@ Free shared battle map for remote D&D: accounts that keep your characters,
 one link per campaign, 5 ft grid with calibration, fog of war, walls, monsters
 with HP tracking, live token movement with distance rulers.
 
-New to it? The [step-by-step tutorial](https://kenkoshaw.github.io/dnd-character/tutorial/)
-shows a first game with pictures, for players and for the Dungeon Master. It is linked from
-the sign-in screen, the lobby and the **?** list on the board.
+New to it? The first time you set up a campaign or join one, pop-ups on the board show you what
+to click, step by step.
 
 ## Setup (once)
 
@@ -40,6 +39,12 @@ the sign-in screen, the lobby and the **?** list on the board.
   (⌘ on Mac) to reveal, press **Finished**, and toggle the grid as you like. Walls (also for closed doors), monsters, and HP tracking live in the left rail.
   A wall stops a token at its edge: it can overlap a twentieth of the token's width,
   and a dragged token slides along it. A 2×2 monster needs a gap two squares wide.
+- Tutorial: it starts by itself when a Dungeon Master sets up a map, and when a player joins a
+  campaign, until it has been finished or skipped once in that browser. Each pop-up points at what to click and goes on
+  by itself once that is done; **Skip tutorial** is always there, **Skip step** wherever the setup can do without the step, and
+  a reload carries on where you were. The Dungeon Master's goes from the picture to the grid, fog, the invite link,
+  a first NPC and its attack effect, and then the extras; the players' is shorter. No picture at
+  hand? It offers an example map and an example goblin. Start it again from the **?** list.
 - The screen: tools on the left, battle and settings at the top right, panels on
   the right. Hover a button to see what it does and its key; press **?** for
   every shortcut. One tool is on at a time, and tokens can only be moved with

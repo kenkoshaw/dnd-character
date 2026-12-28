@@ -84,7 +84,7 @@ python3 -m http.server 8080                            # serve the site; there i
 | A room's light, weather, ambience and music | `js/atmosphere.js` (the choices and strengths), `js/light.js` (where walls stop torchlight), `js/render/atmosphereLayer.js` (light and weather), `js/tools/torchTool.js` (placing torches), `js/fx/ambience.js` (loops), `js/ui/atmospherePanel.js` |
 | Tinted squares | `js/tints.js` (the colours and shades), `js/tools/tintTool.js` (painting; shares `js/tools/brush.js` with fog), `js/render/tintLayer.js` |
 | Handouts | `js/handouts.js`, `js/handoutOps.js`, `js/ui/handoutPanel.js` (the DM's list and form), `js/ui/handoutView.js` (on screen) |
-| The beginner's tutorial | `tutorial/index.html` (no scripts), `tutorial/pictures/` |
+| The tutorial's pop-ups | `js/tour.js` (the steps, and which comes next), `js/ui/tour.js` (showing and pointing), `examples/` (the pictures it offers) |
 | "New version, click to reload" | `js/version.js` (which release runs, what to fetch), `js/ui/updateNotice.js` |
 | Keys of actions | `js/actionKeys.js` (which action has which), `holdAction` in `js/ui/tokenBoard.js`, `hold` in `js/tools/attackTool.js` |
 | D&D Beyond | `js/ddb.js` (maths), `js/ddbSync.js` (network), `workers/ddb-proxy/` |
@@ -118,4 +118,4 @@ campaigns/<cid>/
 
 - Branch `feat/…`, `fix/…` or `chore/…` from `main`. Title: `feat: <what the user gets>`.
 - Body: what changed, what stayed the same, whether the database rules changed, what was tested.
-- Update `README.md` when behaviour changes, `tutorial/` when a step or button it shows changes, and `docs/manual-test-checklist.md` when there is something new to check by hand.
+- Update `README.md` when behaviour changes, `js/tour.js` when something a step points at or describes changes, and `docs/manual-test-checklist.md` when there is something new to check by hand.
