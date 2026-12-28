@@ -277,6 +277,9 @@ describe('database.rules.json', { skip }, () => {
     await denied(alice.set('campaigns/c1/handoutImages/h1', 'data:image/jpeg;base64,x'));
     await denied(alice.set('campaigns/c1/reveals/m1/r1', { name: 'Fake', cells: { '0_0': true } }));
     await denied(alice.set('campaigns/c1/shownHandout', { id: 'h1', at: 1 }));
+    await denied(alice.set('campaigns/c1/pins/m1/p1', { kind: 'trap', title: 'Fake', x: 1, y: 1 }));
+    await allowed(dm.set('campaigns/c1/pins/m1/p1', { kind: 'trap', title: 'Pit', text: '', x: 1, y: 1, at: 1 }));
+    await denied(bob.patch('campaigns/c1/pins/m1/p1', { x: 2 }), 'only the DM moves a pin');
     await allowed(dm.set('campaigns/c1/reveals/m1/r1', { name: 'Crypt', cells: { '0_0': true } }));
     await allowed(dm.patch('campaigns/c1', { 'reveals/m1/r1': null, 'maps/m1/fog/0_0': true, 'maps/m1/monsters/n1': { libRef: 'gob', size: 1, x: 1, y: 1 } }));
     await allowed(dm.multi({ 'campaigns/c1/handouts/h1': { kind: 'letter', title: 'Note' }, 'campaigns/c1/handoutImages/h1': 'data:image/jpeg;base64,x' }));

@@ -303,7 +303,8 @@ export function createTokenLayer(worldEl) {
     tooltip.innerHTML = el.tipHtml();
     tooltip.style.display = 'block';
     const r = el.getBoundingClientRect();
-    tooltip.style.left = `${r.right + 4}px`;
+    const w = tooltip.offsetWidth;
+    tooltip.style.left = `${r.right + 4 + w > innerWidth ? Math.max(4, r.left - 4 - w) : r.right + 4}px`;
     tooltip.style.top = `${r.top + r.height / 2 - tooltip.offsetHeight / 2}px`;
   }
   function hideTipSoon() { clearTimeout(hideTimer); hideTimer = setTimeout(hideTip, 80); }

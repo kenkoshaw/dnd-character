@@ -54,6 +54,7 @@ export function createPingTool(rail, viewport) {
     if (hold) { endHold(); return; } // a second finger: a pinch, not a hold
     if (rail !== ctx.rail || !ctx.role || rail.getTool() || rail.hasExclusive()) return;
     if (e.pointerType !== 'touch' || e.button !== 0 || e.ctrlKey || e.metaKey || viewport.classList.contains('aiming')) return;
+    if (e.target.closest('.pin')) return; // a ping there would show players where a private pin is
     const token = e.target.closest('.token');
     if (token && mine(token)) return;
     const at = ctx.world.toWorld(e);

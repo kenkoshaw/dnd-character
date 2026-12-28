@@ -57,6 +57,12 @@ with HP tracking, live token movement with distance rulers.
   already see. The panel also lists the other rooms that have something ready. In a locked room, players see it
   once you unlock the tab. NPCs that arrive in the middle of a battle are not in the turn order,
   unless their kind already is; they move freely.
+- Private pins (📌 or **N**, DM only): your own notes on the map, for a trap, loot, what an NPC knows or anything else.
+  Pick a kind, click the map, then type a title and a note; it saves as you type. Hover a pin to read it, click it
+  to open or change it, drag it to move it. Dropped on an NPC, a pin sticks to them and goes where they go; if the
+  NPC dies, it is back where you last put it down. **Delete** can be taken back with Ctrl/⌘+Z. The panel lists the room's pins
+  and says which other rooms have some. Turn off **Show pins on my map** before you share your screen. Players' browsers
+  are never sent the pins.
 - What players see of a map: hidden squares look like the empty page, so they
   can't tell hidden map from no map. They can pan and zoom out only as far as
   the revealed squares reach (a box round all of them) plus an empty border, and
