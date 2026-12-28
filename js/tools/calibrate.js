@@ -2,7 +2,7 @@ import { calibrate, cellOf, cellRect } from '../geometry.js';
 import * as store from '../store.js';
 import { ctx, toast } from '../campaign.js';
 import { saveGrid } from '../regridOps.js';
-import { clickPoint } from './clickPoint.js';
+import { clickPoint, CLICK_PX } from './clickPoint.js';
 
 // Shows a room and lines up its grid: for a new one, and again whenever the
 // Dungeon Master wants (the ▦ tool, a tab's menu).
@@ -25,6 +25,7 @@ export function openCalibration(rail, mapId, map, onDone) {
   rail.setTool(null); // a tool that stays on would take the clicks; closes an open calibration too
   document.querySelector('.ctx-menu')?.remove();
   let clicks = [];
+  let turn = 0; // which of the two points the next click sets
   const old = { cellPx: 50, offX: 0, offY: 0, ...(map.grid || {}) };
   let grid = { cellPx: 50, offX: 0, offY: 0, color: '#000000', opacity: 0.5, visible: false, ...(map.grid || {}) };
   // As a point: it stays at the same place on the picture whatever the squares become.
@@ -49,29 +50,65 @@ export function openCalibration(rail, mapId, map, onDone) {
 
   // ---- point markers ----
   const markers = [];
+  const offZoom = ctx.world.onZoom(z => ctx.world.el.style.setProperty('--cal-scale', 1 / z)); // as large at every zoom
   function renderMarkers() {
     markers.forEach(m => m.remove());
     markers.length = 0;
-    for (const c of clicks) {
+    for (const [i, c] of clicks.entries()) {
       const m = document.createElement('div');
       m.className = 'cal-marker';
+      m.dataset.point = i;
+      m.textContent = i + 1;
       m.style.left = `${c.x}px`;
       m.style.top = `${c.y}px`;
       ctx.world.el.appendChild(m);
       markers.push(m);
     }
   }
-  function clearMarkers() { clicks = []; renderMarkers(); }
+  function clearMarkers() { clicks = []; turn = 0; renderMarkers(); }
+  // The points take turns, wherever the click is: the third one moves the first.
   function placeMarker(p) {
-    if (clicks.length < 2) clicks.push(p);
-    else { // a third click adjusts the nearest existing point
-      const d0 = Math.hypot(p.x - clicks[0].x, p.y - clicks[0].y);
-      const d1 = Math.hypot(p.x - clicks[1].x, p.y - clicks[1].y);
-      clicks[d0 <= d1 ? 0 : 1] = p;
-    }
+    clicks[turn] = p;
+    turn = 1 - turn;
     renderMarkers();
     render();
   }
+  // A press on a point: dragging moves that one, and takes no turn. Let go
+  // without dragging, it is a click like any other.
+  function dragMarker(e, i) {
+    const m = markers[i], from = clicks[i], began = ctx.world.toWorld(e);
+    let moved = false;
+    try { viewport.setPointerCapture(e.pointerId); } catch {}
+    const put = p => { clicks[i] = p; m.style.left = `${p.x}px`; m.style.top = `${p.y}px`; };
+    const move = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      moved = moved || Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > CLICK_PX;
+      if (!moved) return;
+      const w = ctx.world.toWorld(ev);
+      put({ x: from.x + w.x - began.x, y: from.y + w.y - began.y });
+    };
+    const stop = () => {
+      endDrag = null;
+      m.classList.remove('dragging');
+      viewport.removeEventListener('pointermove', move);
+      viewport.removeEventListener('pointerup', up);
+      viewport.removeEventListener('pointercancel', undo);
+      viewport.removeEventListener('lostpointercapture', undo);
+    };
+    const up = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      stop();
+      if (!moved) placeMarker(ctx.world.toWorld(ev));
+    };
+    const undo = ev => { if (ev.pointerId === e.pointerId) { stop(); put(from); } };
+    m.classList.add('dragging');
+    endDrag = stop;
+    viewport.addEventListener('pointermove', move);
+    viewport.addEventListener('pointerup', up);
+    viewport.addEventListener('pointercancel', undo);
+    viewport.addEventListener('lostpointercapture', undo);
+  }
+  let endDrag = null;
 
   // ---- start tile highlight (start-tile step only) ----
   const tileMark = document.createElement('div');
@@ -89,6 +126,9 @@ export function openCalibration(rail, mapId, map, onDone) {
     if (!active) return false;
     if (rail.covers(e)) return true; // a press on a dimmed button is not for the map behind it
     if (e.button !== 0 || (mode !== 'clicks' && mode !== 'startTile')) return 'pan';
+    if (endDrag) return true; // a second finger does nothing
+    const mark = mode === 'clicks' && e.target.closest?.('.cal-marker');
+    if (mark) { dragMarker(e, Number(mark.dataset.point)); return true; }
     return clickPoint(e, p => {
       if (!active) return;
       if (mode === 'clicks') placeMarker(p);
@@ -100,9 +140,27 @@ export function openCalibration(rail, mapId, map, onDone) {
   const viewport = document.querySelector('#viewport');
   const onMenu = e => { e.preventDefault(); e.stopImmediatePropagation(); };
   viewport.addEventListener('contextmenu', onMenu, true);
+  // W A S D while fine-tuning: the grid moves one pixel of the picture, and goes on
+  // while the key is held. (Tools and attacks have no keys meanwhile: hotkeys.js.)
+  const NUDGE = { w: ['offY', -1], a: ['offX', -1], s: ['offY', 1], d: ['offX', 1] };
+  const onKey = e => {
+    const nudge = mode === 'tune' && !e.ctrlKey && !e.metaKey && !e.altKey && NUDGE[e.key.toLowerCase()];
+    if (!nudge) return;
+    e.preventDefault();
+    const [key, by] = nudge, size = grid.cellPx;
+    grid[key] = (((grid[key] + by) % size) + size) % size; // a whole square on is the same grid
+    const slider = document.querySelector(key === 'offX' ? '#tOffX' : '#tOffY');
+    slider.max = size;
+    slider.value = grid[key];
+    redraw();
+  };
+  addEventListener('keydown', onKey);
   const cancel = () => {
     if (!active) return;
+    removeEventListener('keydown', onKey);
     active = false;
+    endDrag?.();
+    offZoom();
     unregister();
     viewport.removeEventListener('contextmenu', onMenu, true);
     if (ctx.calibration === session) ctx.calibration = null;
@@ -141,8 +199,8 @@ export function openCalibration(rail, mapId, map, onDone) {
       p.innerHTML = `<h3>Calibrate grid</h3>
         <p class="help">Click two corners where grid lines cross — far apart is more
         accurate, diagonal is fine. Drag to pan and pinch/scroll to zoom as usual;
-        a third click moves the nearest marker.</p>
-        <p class="help"><b>Points placed: ${clicks.length} / 2</b></p>
+        drag a point to move it.</p>
+        <p class="help"><b>Points placed: ${clicks.length} / 2</b>${clicks.length === 2 ? `<br>Another click moves point ${turn + 1}.` : ''}</p>
         <button class="primary" id="calOk" ${clicks.length === 2 ? '' : 'disabled'}>OK</button>
         <button id="calSkip">Skip (keep current)</button>`;
       p.querySelector('#calOk').onclick = () => { mode = 'squares'; render(); };
@@ -190,6 +248,7 @@ export function openCalibration(rail, mapId, map, onDone) {
       <label>Cell size (px)</label><input id="tCell" type="number" step="0.1" min="1" value="${grid.cellPx.toFixed(1)}">
       <label>Offset X</label><input id="tOffX" type="range" min="0" max="${grid.cellPx}" step="0.5" value="${grid.offX}">
       <label>Offset Y</label><input id="tOffY" type="range" min="0" max="${grid.cellPx}" step="0.5" value="${grid.offY}">
+      <p class="help"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> move the grid one pixel at a time. Hold to keep going.</p>
       <label>Line color</label><input id="tColor" type="color" value="${grid.color}">
       <label>Opacity</label><input id="tOp" type="range" min="0" max="1" step="0.05" value="${grid.opacity}">
       <label><input id="tVis" type="checkbox" ${grid.visible ? 'checked' : ''} style="width:auto"> grid visible to everyone</label>

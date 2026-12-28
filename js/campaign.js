@@ -131,7 +131,7 @@ export function enterCampaign(root, cid, meta) {
     ctx.board = board;
     ctx.chooseView?.(); // follow my character into another room
     ctx.layers.tokens.renderCharacters(ctx.characters);
-    refreshSpells(); // players' own are kept with their characters
+    refreshSpells(); // some are kept with characters (spells.js)
     ctx.refreshRolePopup?.();
     ctx.battlePanel?.render();
     ctx.healthReminder?.refresh();
@@ -566,13 +566,13 @@ function startUi(root, role) {
   const measureTool = createMeasureTool(rail, viewport);
   tool('measure', '📏', null, 'Ruler', 'Press and drag on the map to measure a distance in feet. Everyone sees it while you drag.',
     measureTool.pointerHandler);
-  if (isDm) rail.gap(); // on to what goes on the map
-  const spells = createSpellPanel(rail);
-  ctx.spellPanel = spells;
-  toolCleanups.push(() => { if (ctx.spellPanel === spells) ctx.spellPanel = null; });
-  rail.button('🕸', { name: 'Lingering spells', text: 'Put a web, a wall of fire or a cloud on the map. It stays until it ends, and everyone sees it.', keys: key('L', 'Lingering spells', spells.toggle) }, spells.toggle);
   let openMonsters = () => {};
   if (isDm) {
+    rail.gap(); // on to what goes on the map
+    const spells = createSpellPanel(rail);
+    ctx.spellPanel = spells;
+    toolCleanups.push(() => { if (ctx.spellPanel === spells) ctx.spellPanel = null; });
+    rail.button('🕸', { name: 'Lingering spells', text: 'Put a web, a wall of fire or a cloud on the map. It stays until it ends, and everyone sees it.', keys: key('L', 'Lingering spells', spells.toggle) }, spells.toggle);
     const monsterTool = createMonsterTool(rail, () => ctx.monsterLib, attackTool.cancel);
     openMonsters = monsterTool.showPopover;
     toolCleanups.push(monsterTool.bindTokenMenus(viewport));

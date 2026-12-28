@@ -23,7 +23,7 @@ test('hud: hints on hover, hotkeys, one tool at a time, panels on the right', as
     expect(await dm.locator('#rail').evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
   }
   await dm.setViewportSize({ width: 1280, height: 720 });
-  await expect(player.locator('#rail button')).toHaveCount(3); // move, ruler, lingering spells
+  await expect(player.locator('#rail button')).toHaveCount(2); // move, ruler
   await expect(player.getByRole('button', { name: /battle/i })).toHaveCount(0);
 
   // a hint on hover, gone on click and on leaving

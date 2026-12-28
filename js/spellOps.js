@@ -1,5 +1,5 @@
-// Reads and writes lingering spells (spells.js). The DM may change any of them,
-// a player their own character's; the database rules say the same.
+// Reads and writes lingering spells (spells.js). For the DM only: players
+// see them on the map. Some were placed by players, who could do so at first.
 import * as store from './store.js';
 import { ctx } from './campaign.js';
 import { newId } from './accounts.js';
@@ -7,17 +7,14 @@ import { clockNow, newCondition } from './conditions.js';
 import { spellsIn, onOpenGround, goneUpdates, clockUpdates } from './spells.js';
 
 const isDm = () => ctx.role?.kind === 'dm';
-const myChar = () => (ctx.role?.kind === 'char' ? ctx.role.charId : null);
 const listPath = charId => (charId ? `characters/${charId}/spells` : `maps/${ctx.viewMapId}/spells`);
 const pathOf = s => `campaigns/${ctx.cid}/${listPath(s.charId)}/${s.id}`;
 
-export const mayChangeSpell = s => isDm() || (s.charId !== null && s.charId === myChar());
-
 const spellsAt = battle => (ctx.viewMapId ? spellsIn(ctx.viewMapId, { stored: ctx.mapSpells, characters: ctx.characters, battle }) : []);
-// Those in the room on screen that this person may know of. A player doesn't
-// hear of one that is wholly under fog, unless it is their own.
+// Those in the room on screen that this person may know of: a player's window
+// leaves out one that is wholly under fog.
 export const roomSpells = () => (ctx.grid ? spellsAt(ctx.battle)
-  .filter(s => isDm() || mayChangeSpell(s) || onOpenGround(s, ctx.revealed, ctx.grid)) : []);
+  .filter(s => isDm() || onOpenGround(s, ctx.revealed, ctx.grid)) : []);
 
 // {rounds, clock} as stored; null takes one away.
 function lasting(rounds) {
@@ -27,10 +24,9 @@ function lasting(rounds) {
 
 // spell: {name, look, shape, size, x, y, …}; rounds: how long, null for "until ended".
 export function addSpell(spell, rounds) {
-  const charId = myChar(), stored = charId ? ctx.characters[charId]?.spells : ctx.mapSpells;
-  return store.patch(`campaigns/${ctx.cid}/${listPath(charId)}`, {
-    ...goneUpdates(stored, ctx.battle, charId && ctx.rooms.map(r => r.id)),
-    [newId()]: { ...spell, ...lasting(rounds), at: store.serverNow(), ...(charId ? { room: ctx.viewMapId } : {}) },
+  return store.patch(`campaigns/${ctx.cid}/${listPath(null)}`, {
+    ...goneUpdates(ctx.mapSpells, ctx.battle),
+    [newId()]: { ...spell, ...lasting(rounds), at: store.serverNow() },
   });
 }
 
@@ -47,8 +43,9 @@ export function startSpellCountdowns(battle) {
   return Object.fromEntries(lists.flatMap(([path, updates]) => Object.entries(updates).map(([k, v]) => [`${path}/${k}`, v])));
 }
 
-// "Web has ended.", as the battle moved on: the DM hears it, and whoever cast it.
+// "Web has ended.", as the battle moved on: only the DM hears it.
 export function endedSpellText(before, after) {
+  if (!isDm()) return '';
   const still = new Set(spellsAt(after).map(s => s.id));
-  return spellsAt(before).filter(s => !still.has(s.id) && mayChangeSpell(s)).map(s => `${s.name} has ended.`).join(' ');
+  return spellsAt(before).filter(s => !still.has(s.id)).map(s => `${s.name} has ended.`).join(' ');
 }

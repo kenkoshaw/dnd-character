@@ -224,7 +224,9 @@ button { cursor: pointer; }
 .ctx-menu div:hover { background: #3a3a44; }
 .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #26262e; border: 1px solid #555; padding: 10px 16px; border-radius: 8px; z-index: 300; }
 
-.cal-marker { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 3px solid #e05050; border-radius: 50%; background: rgba(224,80,80,.25); pointer-events: none; z-index: 15; }
+.cal-marker { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border: 2px solid #e05050; border-radius: 50%; background: radial-gradient(#e05050 1.5px, rgba(224,80,80,.25) 2px); transform: scale(var(--cal-scale, 1)); cursor: grab; z-index: 15; font: bold 13px/1 system-ui, sans-serif; color: #fff; text-indent: 18px; text-shadow: 0 0 2px #000, 0 0 2px #000, 0 0 3px #000, 0 0 3px #000; user-select: none; touch-action: none; }
+.cal-marker::after { content: ''; position: absolute; inset: -8px; } /* easier to get hold of */
+.cal-marker.dragging { cursor: grabbing; }
 
 .help { font-size: 12px; color: #9aa; line-height: 1.5; margin: 6px 0; }
 .modal label { display: block; font-size: 12px; margin: 10px 0 3px; color: #9aa; }

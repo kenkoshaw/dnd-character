@@ -41,6 +41,8 @@
 - [ ] ⚙ Settings shows the invite link with Copy link; it is the same link the setup wizard gave
 - [ ] Panels: text boxes and selects are dark like the rest of the board; the main button of each panel is blue
 - [ ] Map upload → calibrate (two clicks) → grid matches the map's printed grid
+- [ ] Calibrate: the third click moves point 1 and the fourth point 2, wherever they are; dragging a point moves that one and the order stays
+- [ ] Calibrate, fine-tune step: W A S D move the lines one pixel up, left, down, right, held keys keep going, and no tool or attack starts
 - [ ] ▦ Calibrate grid (G) on a map in use: the other buttons are dimmed, Esc or Cancel changes nothing; after saving a slightly
       different grid, fog, walls, tints and prepared reveals are at the same place on the picture, tokens haven't moved, and Ctrl/⌘+Z undoes it
 - [ ] 🚩 Start tile (X): the square is marked in green, for the DM only; a click moves it, dragging moves the map, Ctrl/⌘+Z takes it back;
@@ -170,4 +172,5 @@
 - [ ] Atmosphere, as a player: hidden squares stay the page's colour with every light and weather; 🎵 has a volume each for ambience and music, for you only, and 🔇 silences both; the loops have no gap or click where they start again; the map still pans and zooms smoothly on the slowest computer at the table, and in Safari, with several torches lit
 - [ ] Tutorial: a new account's first campaign starts it at the picture, and it reaches the extras by doing what it says; a player who joins gets the shorter one; Skip tutorial ends it for good, a reload doesn't; ? → Show me the tutorial starts it again
 - [ ] New version: leave the DM's and a player's window open through a merge; **New version, click to reload** comes up at the bottom left of both within about two minutes of it going live; a click brings the new version, also in Safari, and the message is gone
+- [ ] Lingering spells (🕸 or L, DM only): a spell picked in the panel follows the pointer as a yellow outline, and a click puts it down in every window; a wall is pulled from end to end, by finger too; **Move**, **End** and the number of rounds work; a player has no 🕸 and L does nothing, but sees the part on revealed squares
 - [ ] `node --test` green (Node ≥ 20)
