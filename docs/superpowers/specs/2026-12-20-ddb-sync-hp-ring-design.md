@@ -56,7 +56,7 @@ Firebase campaigns/<cid>/characters/<charId>/ddb  ──▶ every client re-rend
 - **Parser** (`js/ddb.js`): pure functions, no DOM or Firebase, so `node
   --test` covers it.
   - `parseCharacterId(input)` → id from a full sheet URL
-    (`dndbeyond.com/characters/103738151`, with or without a trailing slug or
+    (`dndbeyond.com/characters/1234`, with or without a trailing slug or
     `/builder`) or bare digits; `null` if no id is found.
   - `summarize(data)` → `{ name, walk, jump: {long, high}, hp: {max, cur, temp}, attacks: [...] }`
     following `docs/ddb-calculations.md` exactly.
@@ -70,7 +70,7 @@ New fields under the existing `campaigns/<cid>/characters/<charId>`:
 
 ```
 ddb:
-  id: "103738151"                    # DDB character id (string)
+  id: "1234"                    # DDB character id (string)
   syncedAt: 1766234400000            # ms since epoch
   name: "Seth"                       # DDB name, shown in the panel only
   walk: 35                           # synced value

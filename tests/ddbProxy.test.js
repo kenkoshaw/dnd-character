@@ -17,15 +17,15 @@ const call = (path, origin, method = 'GET') =>
   worker.fetch(new Request(`https://ddb-proxy.example.workers.dev${path}`, { method, headers: origin ? { Origin: origin } : {} }));
 
 test('passes a character lookup through with CORS for our site', async () => {
-  const res = await call('/character/103738151', 'https://kenkoshaw.github.io');
+  const res = await call('/character/1234', 'https://kenkoshaw.github.io');
   assert.equal(res.status, 200);
   assert.equal(res.headers.get('Access-Control-Allow-Origin'), 'https://kenkoshaw.github.io');
   assert.equal(await res.text(), '{"success":true}');
-  assert.deepEqual(upstreamCalls, ['https://character-service.dndbeyond.com/character/v5/character/103738151']);
+  assert.deepEqual(upstreamCalls, ['https://character-service.dndbeyond.com/character/v5/character/1234']);
 });
 
 test('other origins get the data but no CORS header, so their browsers block it', async () => {
-  const res = await call('/character/103738151', 'https://evil.example');
+  const res = await call('/character/1234', 'https://evil.example');
   assert.equal(res.headers.get('Access-Control-Allow-Origin'), null);
 });
 

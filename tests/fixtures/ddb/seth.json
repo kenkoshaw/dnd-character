@@ -477,7 +477,7 @@
      "subType": "athletics",
      "value": null,
      "restriction": null,
-     "componentId": 103738151,
+     "componentId": 1234,
      "statId": null
     },
     {
@@ -485,7 +485,7 @@
      "subType": "deception",
      "value": null,
      "restriction": null,
-     "componentId": 103738151,
+     "componentId": 1234,
      "statId": null
     },
     {
@@ -493,7 +493,7 @@
      "subType": "herbalism-kit",
      "value": null,
      "restriction": null,
-     "componentId": 103738151,
+     "componentId": 1234,
      "statId": null
     },
     {
@@ -501,7 +501,7 @@
      "subType": "thri-kreen",
      "value": null,
      "restriction": null,
-     "componentId": 103738151,
+     "componentId": 1234,
      "statId": null
     }
    ],

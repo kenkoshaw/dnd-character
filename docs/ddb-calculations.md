@@ -249,23 +249,23 @@ walk speed and on every ability modifier. Only Seth and Gale showed raw
 scores; the others show modifiers first, so their scores are verified to the
 modifier (±1 on the score, which affects jump distance by up to 1 ft).
 
-| ID | Character | Rules | Notes |
-|---|---|---|---|
-| 103738151 | Seth, Lightfoot Halfling Monk 5 | 2014 | Unarmored Movement, custom attack names |
-| 107164636 | Astarion, High Elf Rogue 1 | 2014 | current HP 9 / 10 |
-| 107165979 | Gale, Human Wizard 1 | 2014 | attack + save spells |
-| 107606626 | Karlach, Tiefling Barbarian 1 | 2014 | thrown Javelin 30/120 |
-| 107607297 | Lae'zel, Githyanki Fighter 1 | 2014 | |
-| 107609898 | Shadowheart, High Half-Elf Cleric 1 | 2014 | Touch spell (Inflict Wounds) |
-| 133053421 | Bobby, Human Barbarian 1 | 2024 | background ASI |
-| 133054584 | Diana, Human Monk 1 | 2024 | sheet lists Unarmed Strike twice |
-| 133055442 | Eric, Human Fighter 1 | 2024 | |
-| 133056493 | Hank, Human Ranger 1 | 2024 | |
-| 133057712 | Niko, Human Cleric 1 | 2024 | 2 class modifiers dropped as unchosen; still matches |
-| 133058471 | Presto, Human Wizard 1 | 2024 | |
-| 133059215 | Sheila, Human Rogue 1 | 2024 | |
-| 145414075 | Spurt, Kobold Sorcerer 3 | 2024 | Touch cantrip (Shocking Grasp) |
-| 152579009 | Goliath Barbarian 1 | 2024 | Goliath walk 35 |
+| Character | Rules | Notes |
+|---|---|---|
+| Seth, Lightfoot Halfling Monk 5 | 2014 | Unarmored Movement, custom attack names |
+| Astarion, High Elf Rogue 1 | 2014 | current HP 9 / 10 |
+| Gale, Human Wizard 1 | 2014 | attack + save spells |
+| Karlach, Tiefling Barbarian 1 | 2014 | thrown Javelin 30/120 |
+| Lae'zel, Githyanki Fighter 1 | 2014 | |
+| Shadowheart, High Half-Elf Cleric 1 | 2014 | Touch spell (Inflict Wounds) |
+| Bobby, Human Barbarian 1 | 2024 | background ASI |
+| Diana, Human Monk 1 | 2024 | sheet lists Unarmed Strike twice |
+| Eric, Human Fighter 1 | 2024 | |
+| Hank, Human Ranger 1 | 2024 | |
+| Niko, Human Cleric 1 | 2024 | 2 class modifiers dropped as unchosen; still matches |
+| Presto, Human Wizard 1 | 2024 | |
+| Sheila, Human Rogue 1 | 2024 | |
+| Spurt, Kobold Sorcerer 3 | 2024 | Touch cantrip (Shocking Grasp) |
+| Goliath Barbarian 1 | 2024 | Goliath walk 35 |
 
 Not covered by any test character (still ⚠️): magic items that set or add
 to scores, Hill Dwarf HP, reach weapons,
