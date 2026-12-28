@@ -87,7 +87,7 @@ function draw() {
 async function run() {
   const mine = ++turn;
   found = null; base = cut(LONG); draw();
-  $('whole').hidden = part === WHOLE;
+  $('whole').hidden = String(part) === String(WHOLE);
   $('said').textContent = 'Looking for the grid…'; $('warn').textContent = ''; $('numbers').textContent = '';
   await tick(); if (mine !== turn) return;
   if (Math.min(base.width, base.height) < 100) { $('said').textContent = 'That part is too small to read. Drag a bigger box.'; return; }
