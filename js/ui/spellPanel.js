@@ -1,10 +1,10 @@
-// The lingering spells panel: the ones in this room, and putting a new one on
-// the map. The DM may change all of them, a player their own.
+// The DM's lingering spells panel: the ones in this room, and putting a new one
+// on the map.
 import { ctx, toast } from '../campaign.js';
 import { esc } from './esc.js';
 import { PRESETS, OWN, SHAPES, LOOKS, NAME_MAX, SIZE_MAX, cleanChoice } from '../spells.js';
-import { roomSpells, mayChangeSpell, addSpell, moveSpell, setSpellRounds, endSpell } from '../spellOps.js';
-import { MAX_ROUNDS, leftText } from '../conditions.js';
+import { roomSpells, addSpell, moveSpell, setSpellRounds, endSpell } from '../spellOps.js';
+import { MAX_ROUNDS } from '../conditions.js';
 import { holdSpell } from '../tools/spellTool.js';
 
 const attempt = promise => promise.catch(e => toast(e.message));
@@ -74,12 +74,11 @@ export function createSpellPanel(rail) {
     if (room !== ctx.viewMapId) { room = ctx.viewMapId; letGo?.(); } // the one on the pointer was for the other room
     if (!list?.isConnected || (list.contains(document.activeElement) && document.activeElement.tagName === 'SELECT')) return; // someone is choosing in it
     list.innerHTML = roomSpells().map(s => {
-      const mine = mayChangeSpell(s), caster = ctx.characters[s.charId]?.name;
+      const caster = ctx.characters[s.charId]?.name;
       return `<li data-id="${esc(s.id)}"><span class="spell-icon">${iconOf(s)}</span>
-        <div><b>${esc(s.name)}</b><small>${esc([sizeText(s), caster].filter(Boolean).join(' · '))}</small>
-        ${mine || s.left === null ? '' : `<em>${leftText(s.left)}</em>`}</div>
-        ${mine ? `<span><button data-do="move">Move</button> <button data-do="end">End</button></span>
-          <select aria-label="How long ${esc(s.name)} lasts">${roundsHtml(s.left)}</select>` : ''}</li>`;
+        <div><b>${esc(s.name)}</b><small>${esc([sizeText(s), caster].filter(Boolean).join(' · '))}</small></div>
+        <span><button data-do="move">Move</button> <button data-do="end">End</button></span>
+          <select aria-label="How long ${esc(s.name)} lasts">${roundsHtml(s.left)}</select></li>`;
     }).join('');
     list.querySelectorAll('li').forEach(li => {
       const it = () => roomSpells().find(s => s.id === li.dataset.id);
@@ -89,7 +88,7 @@ export function createSpellPanel(rail) {
         if (act === 'end') attempt(endSpell(s));
         else take(s, at => { if (it()) attempt(moveSpell(s, at)); else toast(`${s.name} has ended.`); });
       };
-      if (li.querySelector('select')) li.querySelector('select').onchange = e => {
+      li.querySelector('select').onchange = e => {
         e.target.blur();
         const s = it();
         if (s) attempt(setSpellRounds(s, Number(e.target.value) || null));

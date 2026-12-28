@@ -72,8 +72,8 @@ test('the spells of a room: the DM\'s and the players\', until their rounds are 
 
 test('what is over goes with the next write, and waiting countdowns start in their own room', () => {
   const stored = { a: { room: 'm1', rounds: 1, clock: from(1, 0) }, b: { room: 'm1', rounds: 2 }, c: { room: 'gone' }, d: { room: 'm2', rounds: 2 }, e: { room: 'm1' } };
-  assert.deepEqual(goneUpdates(stored, null, ['m1', 'm2']), { a: null, c: null });
-  assert.deepEqual(goneUpdates(undefined, null, null), {});
+  assert.deepEqual(goneUpdates(stored, null), { a: null });
+  assert.deepEqual(goneUpdates(undefined, null), {});
   assert.deepEqual(clockUpdates(stored, 'now', 'm1'), { 'b/clock': 'now' });
   assert.deepEqual(clockUpdates({ a: { rounds: 2 } }, 'now'), { 'a/clock': 'now' });
 });

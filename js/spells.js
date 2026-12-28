@@ -3,8 +3,9 @@
 // only shows where one is: what it does to whoever stands in it is up to the
 // table. Rounds count down as they do for conditions (conditions.js).
 //
-// The Dungeon Master's are kept with the room, a player's with their character's
-// place on the board, because players may not write to a room:
+// Only the Dungeon Master places them, and they are kept with the room. At first
+// players could too: theirs are with their character's place on the board, and
+// stay until the DM ends them.
 //   campaigns/<cid>/maps/<mapId>/spells/<id>
 //   campaigns/<cid>/characters/<charId>/spells/<id>   with `room`, the room it is in
 //     = { name, look, shape, size, x, y, x2?, y2?, rounds?, clock? }
@@ -138,10 +139,9 @@ export function spellsIn(mapId, { stored, characters, battle }) {
     .map(({ clean, ...rest }) => ({ ...clean, ...rest }));
 }
 
-// {id: null} for a character's stored ones that can go with the next write:
-// over, or in a room that is gone. rooms: the ids there are.
-export const goneUpdates = (stored, battle, rooms) => Object.fromEntries(Object.entries(stored || {})
-  .filter(([, s]) => roundsLeft(s, battle) === 0 || (rooms && !rooms.includes(s?.room))).map(([id]) => [id, null]));
+// {id: null} for those that are over, to clear away with the next write.
+export const goneUpdates = (stored, battle) => Object.fromEntries(Object.keys(stored || {})
+  .filter(id => roundsLeft(stored[id], battle) === 0).map(id => [id, null]));
 
 // {id/clock: clock} for a battle to begin in a room (null: whatever the room).
 export const clockUpdates = (stored, clock, room = null) => startUpdates(
