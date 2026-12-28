@@ -6,6 +6,12 @@ import { typedPoints } from '../hp.js';
 export const askConfirm = (text, { ok = 'OK', danger = false } = {}) =>
   open(`<p>${esc(text)}</p>`, { ok, danger }, () => true).then(Boolean);
 
+// Something isn't saved yet and the person is about to leave it.
+// → 'save', 'discard', or null to stay
+export const askUnsaved = text =>
+  open(`<p>${esc(text)}</p>`, { ok: 'Save', other: "Don't save", cancel: 'Stay' }, () => 'save')
+    .then(answer => (answer === 'other' ? 'discard' : answer));
+
 // → the text typed (trimmed), or null when cancelled.
 // match: only this exact text is accepted (typing a name to confirm).
 export const askText = (text, { value = '', ok = 'OK', danger = false, match = null } = {}) =>
@@ -40,14 +46,16 @@ export function askPoints(title, help, names, { ok, optional = false }) {
 }
 
 // setUp(box): called once, before the box is shown to the person
+// other: a third button, which resolves with 'other'
 // answer(box) → what to resolve with, or null while OK must stay disabled
-function open(html, { ok, danger, className = '' }, answer, setUp) {
+function open(html, { ok, danger, other = null, cancel: cancelLabel = 'Cancel', className = '' }, answer, setUp) {
   return new Promise(resolve => {
     const wrap = document.createElement('div');
     wrap.className = `modal-backdrop ask ${className}`;
     wrap.innerHTML = `<div class="modal" role="alertdialog" aria-modal="true">${html}
       <div class="ask-buttons"><button class="${danger ? 'danger' : 'primary'}" data-ask="ok">${esc(ok)}</button>
-      <button data-ask="cancel">Cancel</button></div></div>`;
+      ${other ? `<button data-ask="other">${esc(other)}</button>` : ''}
+      <button data-ask="cancel">${esc(cancelLabel)}</button></div></div>`;
     document.body.appendChild(wrap);
     const box = wrap.firstChild;
     const okButton = box.querySelector('[data-ask=ok]');
@@ -62,6 +70,7 @@ function open(html, { ok, danger, className = '' }, answer, setUp) {
     const accept = () => { if (answer(box) !== null) finish(answer(box)); };
     okButton.onclick = accept;
     box.querySelector('[data-ask=cancel]').onclick = cancel;
+    if (other) box.querySelector('[data-ask=other]').onclick = () => finish('other');
     setUp?.(box);
     box.addEventListener('input', update);
     box.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); accept(); } });

@@ -60,12 +60,13 @@ to click, step by step.
   hand? It offers an example map and an example goblin. Start it again from the **?** list.
 - The screen: tools on the left, battle and settings at the top right, panels on
   the right. Hover a button to see what it does and its key; press **?** for
-  every shortcut. One tool is on at a time, and tokens can only be moved with
-  the Move tool (**V** or Esc).
+  every shortcut. One thing is on at a time: a tool closes the open panel, and a panel puts the tool
+  away, by button or key. Is something not saved yet (fog, tints, a prepared reveal, the atmosphere, a handout, an NPC's
+  details)? Then it asks first: **Save**, **Don't save** or **Stay**. Tokens can only be moved with the Move tool (**V** or Esc).
 - Fog (**F**): the brush is a square you can size with the slider, the mouse
   wheel, two fingers up or down, or **[** and **]**. Pinch or Ctrl+wheel zooms,
-  hold Space and drag to look around. While the fog tool is on, nothing else can
-  be used and players keep seeing the old fog. **Finished** shows them every
+  hold Space and drag to look around. While the fog tool is on, the tabs and panels can't
+  be used, another tool asks to save first, and players keep seeing the old fog. **Finished** shows them every
   change at once; **Cancel** (or Esc) drops the changes, as does leaving or
   reloading the page. Ctrl/⌘+Z takes back the last stroke, or, after
   **Finished**, the whole change.

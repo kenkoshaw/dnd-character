@@ -34,8 +34,21 @@ export function createAtmospherePanel(rail) {
 
   function open() {
     if (!ctx.viewMapId) { toast('Open a room first.'); return; }
-    let chosen = layer.saved(), mark = () => {};
+    let chosen = layer.saved(), mark = () => {}, undo = () => {};
     const change = changes => { chosen = { ...chosen, ...changes }; layer.preview(chosen); mark(); };
+    const save = async () => {
+      const room = ctx.viewMapId;
+      torches.letGo(); // the one on the pointer is not on the map yet
+      await setRoomAtmosphere(ctx.cid, room, chosen);
+      if (ctx.viewMapId === room) mark(); // something else may be chosen by now
+      toast('Saved. The players in this room see and hear it now.');
+    };
+    const work = {
+      question: "Your atmosphere changes aren't saved yet. The players see and hear them once you save.",
+      changed: () => !sameAtmosphere(chosen, layer.saved()),
+      finish: save,
+      drop: () => undo(),
+    };
     const torches = createTorchTool(rail, document.querySelector('#viewport'), { spots: () => chosen.spots, change: spots => change({ spots }) });
     rail.showPopover(p => {
       const box = document.createElement('div');
@@ -74,19 +87,13 @@ export function createAtmospherePanel(rail) {
         box.querySelectorAll('[data-bar]').forEach(b => { b.oninput = () => change({ [b.dataset.bar]: Number(b.value) }); });
         $('#amCarried').onclick = () => change({ torches: !chosen.torches });
         $('#amPlace').onclick = e => { e.target.blur(); torches.place(); };
-        $('#amUndo').onclick = () => { torches.letGo(); layer.preview(null); draw(); };
-        $('#amSave').onclick = async () => {
-          torches.letGo(); // the one on the pointer is not on the map yet
-          try {
-            await setRoomAtmosphere(ctx.cid, room.id, chosen);
-            if (box.isConnected && ctx.viewMapId === room.id) mark(); // something else may be chosen by now
-            toast('Saved. The players in this room see and hear it now.');
-          } catch (e) { toast(e.message); }
-        };
+        $('#amUndo').onclick = undo;
+        $('#amSave').onclick = () => save().catch(e => toast(e.message));
       };
+      undo = () => { torches.letGo(); layer.preview(null); draw(); };
       draw();
       layer.listen(() => { mark = () => {}; torches.letGo(); layer.preview(null); draw(); }, torches.draw); // another tab: its own atmosphere, and nothing unsaved goes with it
-    }, { side: 'right', name: 'atmosphere', onClose: () => {
+    }, { side: 'right', name: 'atmosphere', work, onClose: () => {
       mark = () => {};
       torches.dispose();
       layer.listen(() => {}, () => {});

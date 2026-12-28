@@ -95,14 +95,14 @@ test('on the board: new campaign files too, and it asks before unsaved fog is lo
   await expect(go(page)).toBeVisible();
 
   await page.locator('#rail').getByRole('button', { name: /fog/i }).click();
-  await expect(page.locator('#rail[inert]')).toHaveCount(1);
+  await expect(page.locator('#side[inert]')).toHaveCount(1);
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-fog.png` });
   await go(page).click();
   await expect(page.locator('.ask')).toContainText('not saved yet');
   await page.locator('.ask [data-ask=cancel]').click();
   expect((await releases(page)).board).toBe(1);
   await page.keyboard.press('Escape');
-  await expect(page.locator('#rail[inert]')).toHaveCount(0);
+  await expect(page.locator('#side[inert]')).toHaveCount(0);
 
   await go(page).click();
   await expect.poll(() => releases(page).catch(() => null)).toEqual({ css: '2', js: 2, board: 2 });

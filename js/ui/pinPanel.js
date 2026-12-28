@@ -28,7 +28,7 @@ export function createPinPanel(rail, viewport, stopAim) {
   const drawMap = () => layer.draw(hidden() ? [] : list(), { lit: hovered || view?.pin, carried });
 
   const drag = createPinDrag(rail, viewport, layer, {
-    onClick: id => { if (view?.pin === id) rail.closePopover('right'); else openNote(id); },
+    onClick: id => { if (view?.pin === id) rail.closePopover('right'); else rail.leave(() => openNote(id)); },
     onMove: (id, p) => attempt(movePin(id, p)),
     onCarry: id => { carried = id; drawMap(); },
   });
@@ -40,7 +40,6 @@ export function createPinPanel(rail, viewport, stopAim) {
 
   function openList() {
     if (rail !== ctx.rail) return;
-    if (rail.getTool()) rail.setTool(null); // the clicks are for the pin
     show(p => {
       p.innerHTML = `<h3>Private pins</h3>
         <p class="help">Your own notes on the map. Players never see them. Pick a kind, then click the map.</p>

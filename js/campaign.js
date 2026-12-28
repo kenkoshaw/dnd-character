@@ -528,7 +528,7 @@ function startUi(root, role) {
 
   // ---- left: tools ----
   const tool = (name, icon, k, title, text, handler, showOptions) => {
-    rail.toolButton(name, icon, { name: title, text, keys: k && key(k, title, () => { if (rail.getTool() !== name) rail.setTool(name); }) });
+    rail.toolButton(name, icon, { name: title, text, keys: k && key(k, title, () => { if (rail.getTool() !== name) rail.chooseTool(name); }) });
     if (handler) toolCleanups.push(ctx.world.registerHandler(handler));
     if (showOptions) rail.onToolChange(t => { if (t === name) showOptions(); });
   };
@@ -554,7 +554,7 @@ function startUi(root, role) {
     tool('wall', '🧱', 'W', 'Walls', 'Click a side of a square to put up a wall, and again to take it down, like a door. '
       + 'Press on a corner and pull for a long wall; hold Ctrl (⌘) to erase along the line. Only you see walls; they stop tokens and attacks. Portals, two walls that lead to each other, are in the bar at the bottom.',
     wallTool.pointerHandler, wallTool.showOptions);
-    const lineUp = () => calibrateRoom(rail, ctx.viewMapId).catch(err => toast(err.message));
+    const lineUp = () => rail.leave(() => calibrateRoom(rail, ctx.viewMapId).catch(err => toast(err.message)));
     rail.button('▦', { name: 'Calibrate grid', text: 'Line up the squares with your map again, after a change of mind or a wrong count. Fog, walls and tokens keep their place.', keys: key('G', 'Calibrate grid', lineUp) }, lineUp);
     const startTool = createStartTool(rail);
     ctx.startTool = startTool;
@@ -613,8 +613,10 @@ function startUi(root, role) {
       else if (!ctx.viewMapId || !ctx.grid) toast('Open a room with a map first.');
       else startBattle().catch(err => toast(err.message));
     };
+    // A battle is no tool: only painting has to be done first.
+    const battle = () => (ctx.fogSession ? rail.leave(toggleBattle) : toggleBattle());
     battleButton = top('', { name: 'Battle', text: 'Start a battle in the room on screen, or end the one going on.',
-      keys: key('B', 'Start or end a battle', toggleBattle) }, toggleBattle);
+      keys: key('B', 'Start or end a battle', battle) }, battle);
     battleButton.id = 'battleBtn';
     const settings = () => rail.togglePopover('settings', () => showDmPanel(rail));
     top('⚙', { name: 'Settings', text: 'Invite link, characters, deleting the campaign.', keys: key('S', 'Settings', settings) }, settings);
@@ -643,8 +645,8 @@ function startUi(root, role) {
     p.querySelector('#tourStart').onclick = () => { rail.closePopover('right'); ctx.tour?.start(); };
   }, { side: 'right', name: 'shortcuts' }));
   top('?', { name: 'Shortcuts', text: 'Every keyboard shortcut.', keys: key('?', 'This list', shortcuts) }, shortcuts);
-  top('⏏', { name: ctx.meta?.owner === ctx.uid ? 'Switch role' : 'Switch character', text: 'Play as another of your own characters.' }, () => switchRole(root));
-  top('⌂', { name: 'Lobby', text: 'Back to your characters and campaigns.' }, () => { location.hash = '#/'; });
+  top('⏏', { name: ctx.meta?.owner === ctx.uid ? 'Switch role' : 'Switch character', text: 'Play as another of your own characters.' }, () => rail.leave(() => switchRole(root)));
+  top('⌂', { name: 'Lobby', text: 'Back to your characters and campaigns.' }, () => rail.leave(() => { location.hash = '#/'; }));
   toolCleanups.push(bindHotkeys(rail, viewport, keys, k => fireAction(k, attackTool.shoot)));
 
   const battlePanel = createBattlePanel({

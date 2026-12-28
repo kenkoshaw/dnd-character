@@ -82,18 +82,17 @@ test('fog: a player sees only the revealed part, as large as it grows, once the 
   await zoomOut(player);
   const before = await seen();
   await dm.keyboard.press('f');
-  for (const id of ['rail', 'topbar', 'tabs', 'side']) await expect(dm.locator(`#${id}`)).toHaveAttribute('inert', '');
-  for (const key of ['w', 'm', 'b', 's', 'v']) await dm.keyboard.press(key); // no other tool, panel or battle
+  for (const id of ['tabs', 'side']) await expect(dm.locator(`#${id}`)).toHaveAttribute('inert', '');
   await expect(dm.locator('#rail button[data-tool].active')).toHaveAttribute('data-tool', 'fog');
   await expect(dm.locator('.popover')).toHaveCount(0);
   expect(await dbRead(`campaigns/${cid}/battle`)).toBeNull();
-  // a press on a dimmed button paints nothing behind it
-  const wall = await dm.locator('#rail [data-tool=wall]').boundingBox();
-  await dm.mouse.click(wall.x + wall.width / 2, wall.y + wall.height / 2);
+  // a press on the dimmed tabs paints nothing behind them
+  const tab = await dm.locator('#tabs .tab').first().boundingBox();
+  await dm.mouse.click(tab.x + tab.width / 2, tab.y + tab.height / 2);
   await expect(dm.locator('#rail button[data-tool].active')).toHaveAttribute('data-tool', 'fog');
   await dm.keyboard.press('Escape'); // nothing changed: no question
   await expect(dm.locator('#toolopts')).toHaveCount(0);
-  await expect(dm.locator('#rail')).not.toHaveAttribute('inert', '');
+  await expect(dm.locator('#side')).not.toHaveAttribute('inert', '');
 
   await dm.keyboard.press('f');
   await dm.keyboard.down('Control');
@@ -110,7 +109,7 @@ test('fog: a player sees only the revealed part, as large as it grows, once the 
   await dm.locator('.ask [data-ask=cancel]').click();
   await dm.getByRole('button', { name: 'Finished' }).click();
   await expect.poll(seen).toBe(before + 6);
-  await expect(dm.locator('#rail')).not.toHaveAttribute('inert', '');
+  await expect(dm.locator('#side')).not.toHaveAttribute('inert', '');
   // the player, who was looking at all of the room, now sees all of the larger area
   await expect.poll(async () => (await inView(player)).right).toBeCloseTo(18, 1);
   expect((await inView(player)).left).toBeCloseTo(4, 1);

@@ -37,7 +37,7 @@ test('a room and its ambush are prepared unseen, revealed with one click and tak
   await dm.keyboard.press('e');
   await expect(dm.locator('.popover')).toContainText('Nothing ready in this room.');
   await dm.locator('#rvNew').click();
-  for (const id of ['rail', 'topbar', 'tabs', 'side']) await expect(dm.locator(`#${id}`)).toHaveAttribute('inert', '');
+  for (const id of ['tabs', 'side']) await expect(dm.locator(`#${id}`)).toHaveAttribute('inert', '');
   await dm.getByRole('button', { name: 'Save' }).click(); // nothing to save yet
   await expect(dm.locator('.toast', { hasText: 'Paint some squares' })).toBeVisible();
   const name = 'Crypt<img src=x onerror=__ran=1>'; // names stop at 40 letters
@@ -65,7 +65,7 @@ test('a room and its ambush are prepared unseen, revealed with one click and tak
   await dragMap(dm, { x: middle(6, 6)[0], y }, { x: middle(7, 6)[0], y }); // moved a square to the right
   expect(await dbRead(`campaigns/${cid}/reveals`)).toBeNull();
   await dm.getByRole('button', { name: 'Save' }).click();
-  await expect(dm.locator('#rail')).not.toHaveAttribute('inert', '');
+  await expect(dm.locator('#side')).not.toHaveAttribute('inert', '');
 
   const row = dm.locator('.popover .mon-row');
   await expect(row).toContainText('3 squares · 2 × Goblin');

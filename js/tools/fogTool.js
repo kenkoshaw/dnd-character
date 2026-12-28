@@ -8,10 +8,11 @@ import { askConfirm } from '../ui/ask.js';
 // DM-only. Press/drag hides squares; Ctrl/⌘+press/drag reveals them (the
 // key state at press time fixes the mode).
 // Turning the tool on starts a session (ctx.fogSession): it paints a copy of
-// the fog that only this window shows, and everything else is out of reach
-// until Finished sends the lot to the players at once, or Cancel drops it.
+// the fog that only this window shows, until Finished sends the lot to the
+// players at once, or Cancel drops it. Another tool or panel asks which first
+// (rail.leave); the tabs and the map's own menus are out of reach.
 export function createFogTool(rail, viewport) {
-  let session = null; // { mapId, before, revealed, onMap, strokes, undo, cancel, finish, drop }
+  let session = null; // { mapId, before, revealed, onMap, strokes, undo, cancel, and what rail.leave needs }
   const active = () => Boolean(session) && rail === ctx.rail && ctx.grid;
 
   const brush = createBrush(rail, viewport, { tool: 'fog', active, opens: ctrl => ctrl });
@@ -53,11 +54,12 @@ export function createFogTool(rail, viewport) {
       revealed: new Set(ctx.revealed),  // what they will see
       onMap: new Set(allCellKeys(ctx.grid, ctx.mapSize.w, ctx.mapSize.h)),
       strokes: [], stopStroke: null,
-      undo, cancel, finish, drop,
+      undo, cancel, finish, drop, changed,
+      question: "Your fog changes aren't saved yet. The players see them once you save.",
     };
     ctx.fogSession = session;
     document.querySelector('.ctx-menu')?.remove();
-    rail.lock(true);
+    rail.lock(true, { tools: false });
     showOptions();
   }
 
@@ -89,11 +91,12 @@ export function createFogTool(rail, viewport) {
     toast('Players see the new fog now. Ctrl+Z (⌘Z) undoes it.');
   }
 
+  const changed = () => Object.keys(fogUpdates(session.before, session.revealed)).length > 0;
+
   async function cancel() {
     const own = session;
     if (!own) return;
-    const changed = Object.keys(fogUpdates(own.before, own.revealed)).length > 0;
-    if (changed && !await askConfirm('Throw away these fog changes? Players keep what they see now.', { ok: 'Throw away', danger: true })) return;
+    if (changed() && !await askConfirm('Throw away these fog changes? Players keep what they see now.', { ok: 'Throw away', danger: true })) return;
     if (session === own) end();
   }
 

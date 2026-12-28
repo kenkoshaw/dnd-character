@@ -57,6 +57,7 @@ test('hud: hints on hover, hotkeys, one tool at a time, panels on the right', as
   await dm.keyboard.type('fw');
   await expect(tool(dm)).toHaveAttribute('data-tool', 'move');
   await dm.locator('.popover-close').click();
+  await dm.locator('.ask [data-ask=other]').click(); // what was typed isn't saved
   await expect(dm.locator('.popover')).toHaveCount(0);
   await dm.keyboard.press('?');
   await expect(dm.locator('.shortcuts')).toContainText('Ping');

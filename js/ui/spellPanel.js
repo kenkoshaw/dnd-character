@@ -20,7 +20,6 @@ export function createSpellPanel(rail) {
 
   function open() {
     if (!ctx.viewMapId) { toast('Open a room first.'); return; }
-    if (rail.getTool()) rail.setTool(null); // the clicks are for the spell
     rail.showPopover(p => {
       p.innerHTML = `<h3>Lingering spells</h3><ul class="cond-list" id="spHere"></ul>
         <p class="help">Pick a spell, then click the map. It stays there, for everyone to see, until it ends. The board only shows it: saves and damage are up to the table.</p>

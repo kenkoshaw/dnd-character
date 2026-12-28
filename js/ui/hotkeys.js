@@ -41,8 +41,8 @@ export function bindHotkeys(rail, viewport, keys, fireAction) {
     if (e.key === 'Escape' && ctx.fogSession) { ctx.fogSession.cancel(); return; }
     if (e.key === 'Escape' && ctx.calibration) { ctx.calibration.cancel(); return; }
     if (e.key === 'Escape') { if (!viewport.classList.contains('aiming')) rail.escape(); return; }
-    if (rail.hasExclusive() || ctx.fogSession) return; // map setup is on, or fog is being painted
-    if (fireAction(e.key.toLowerCase())) {
+    if (ctx.calibration) return; // finish or cancel that first
+    if (!ctx.fogSession && fireAction(e.key.toLowerCase())) {
       e.preventDefault();
       held = e.code;
       return;

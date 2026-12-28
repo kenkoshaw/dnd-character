@@ -49,7 +49,7 @@ export function createTabBar(rail) {
       const waiting = inDark.filter(([room]) => room === r.id).map(([, name]) => name);
       if (waiting.length) tab.insertAdjacentHTML('beforeend',
         `<span class="tab-dark" title="${esc(waiting.join(', '))} came here through a portal and can't see yet. ${r.unlocked ? 'Reveal' : 'Unlock the room and reveal'} the square to show it.">${waiting.length} in the dark</span>`);
-      tab.onclick = () => ctx.setView(r.id);
+      tab.onclick = () => { if (r.id !== ctx.viewMapId) rail.leaveRoom(() => ctx.setView(r.id)); };
       if (isDm) {
         tab.title = 'Right-click for options; drag to reorder';
         tab.oncontextmenu = e => { e.preventDefault(); menu(e, r); };
@@ -70,7 +70,7 @@ export function createTabBar(rail) {
       add.className = 'tab add';
       add.textContent = '＋';
       add.title = 'Add a room from a picture';
-      add.onclick = () => fileIn.click();
+      add.onclick = () => rail.leave(() => fileIn.click());
       bar.appendChild(add);
     } else if (!visible.length && !ctx.inDark) {
       bar.innerHTML = '<span class="tabs-empty">Waiting for the DM to open a room</span>';
@@ -113,11 +113,11 @@ export function createTabBar(rail) {
           const name = await askText('Room name', { value: r.name, ok: 'Rename' });
           if (name) await renameRoom(ctx.cid, r.id, name);
         }
-        if (a === 'grid') await calibrateRoom(rail, r.id);
-        if (a === 'start') {
+        if (a === 'grid') rail.leave(() => calibrateRoom(rail, r.id).catch(err => toast(err.message)));
+        if (a === 'start') rail.leave(() => {
           if (ctx.viewMapId !== r.id) ctx.setView(r.id);
           if (rail.getTool() !== 'start') rail.setTool('start');
-        }
+        });
         if (a === 'delete') {
           const sure = await askConfirm(`Are you sure you want to delete "${r.name}" with its fog, walls and NPCs?`, { ok: 'Delete room', danger: true });
           if (sure) toast(await deleteRoom(ctx.cid, r.id));

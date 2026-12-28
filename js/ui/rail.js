@@ -1,4 +1,6 @@
 import { bindHint, hideHint } from './hint.js';
+import { ctx, toast } from '../campaign.js';
+import { askUnsaved } from './ask.js';
 
 // The HUD around the map:
 //   #rail      left: the tools. One is on at a time; "move" is on when no other is.
@@ -7,6 +9,8 @@ import { bindHint, hideHint } from './hint.js';
 //   #toolopts  bottom: the few controls of the tool that is on
 // Panels (.popover) open on the right, except map setup's, which stays on the
 // left so the whole map can be clicked.
+// One thing at a time: a tool closes the open panel and a panel puts the tool
+// away. What isn't saved yet is asked about first (leave).
 export function createRail(role) {
   document.querySelectorAll('#rail, #topbar, #side, #toolopts, .popover').forEach(x => x.remove()); // a prior role's
   hideHint();
@@ -51,13 +55,50 @@ export function createRail(role) {
 
   // A button that switches a tool on and off. name null: the move tool.
   function toolButton(name, icon, hint) {
-    const b = button(icon, hint, () => setTool(name));
+    const b = button(icon, hint, () => chooseTool(name));
     b.dataset.tool = name ?? 'move';
     b.classList.toggle('active', activeTool === name);
     return b;
   }
 
+  // What is on now and has a Save of its own: painting (ctx.fogSession) or the open
+  // panel's `work`. Both: { question, changed(), finish() → false when it can't be saved, drop(),
+  // ofRoom: false when it outlives a change of room }
+  const unsaved = () => ctx.fogSession ?? popovers.right?.work ?? null;
+  let asking = false;
+
+  // Whatever the person does that would end it goes through here: run() happens at
+  // once when nothing is lost by it, else after Save or Don't save, and never after Stay.
+  async function leave(run) {
+    const work = unsaved();
+    if (asking) return;
+    if (work?.changed()) {
+      asking = true;
+      try {
+        const answer = await askUnsaved(work.question);
+        if (!answer) return;
+        // It may be gone by now: its room was deleted from another window.
+        if (unsaved() === work) {
+          if (answer === 'discard') work.drop();
+          else if (await work.finish() === false) return;
+        }
+      } catch (err) { toast(err.message); return; } finally { asking = false; }
+      if (rail !== document.querySelector('#rail')) return; // the board closed meanwhile
+    } else if (work && work === ctx.fogSession) work.drop();
+    run();
+  }
+
+  // Another room's tab: only what belongs to the room on screen would be lost.
+  const leaveRoom = run => (unsaved()?.ofRoom === false ? run() : leave(run));
+
+  // A tool's button or key was pressed. The one that is on: put it away.
+  function chooseTool(name) {
+    const next = activeTool === name ? null : name;
+    leave(() => { if (next === null || activeTool !== next) setTool(next); });
+  }
+
   // Switches to a tool; the same one again, or null, goes back to moving.
+  // Asks nothing: see chooseTool.
   function setTool(name) {
     closeExclusive();
     activeTool = activeTool === name ? null : name;
@@ -82,11 +123,12 @@ export function createRail(role) {
     options.appendChild(done);
   }
 
-  // While a tool has to be finished first (fog), nothing around the map can be used.
+  // Nothing around the map can be used while the grid is lined up. While squares are
+  // painted the buttons can (tools: false): they ask to save first.
   const around = () => [rail, topbar, side, document.querySelector('#tabs')].filter(Boolean);
-  function lock(on) {
+  function lock(on, { tools = true } = {}) {
     hideHint(); // its button may never see the mouse leave
-    around().forEach(el => { el.inert = on; });
+    around().forEach(el => { el.inert = on && (tools || (el !== rail && el !== topbar)); });
   }
   // Is this press on a locked button or panel? (An inert element lets it through to the map.)
   const covers = e => around().some(el => el.inert && (el === side || el.id === 'tabs' ? [...el.children] : [el]).some(x => {
@@ -96,11 +138,12 @@ export function createRail(role) {
 
   // name: lets togglePopover close the panel its own button opened.
   // onClose: runs when it goes, also when another panel takes its place.
-  function showPopover(buildFn, { side: where = 'left', name = null, onClose = null } = {}) {
+  // work: what it has to save, as for leave (drop is closing it).
+  function showPopover(buildFn, { side: where = 'left', name = null, onClose = null, work = null } = {}) {
     closePopover(where);
     const el = document.createElement('div');
     el.className = 'popover';
-    popovers[where] = { el, name, onClose };
+    popovers[where] = { el, name, onClose, work: work && { drop: () => closePopover('right'), ...work } };
     (where === 'right' ? side : document.body).appendChild(el);
     buildFn(el);
     if (where === 'right') {
@@ -108,7 +151,7 @@ export function createRail(role) {
       close.className = 'popover-close';
       close.textContent = '✕';
       close.setAttribute('aria-label', 'Close');
-      close.onclick = () => closePopover('right');
+      close.onclick = () => leave(() => closePopover('right'));
       el.prepend(close);
     }
   }
@@ -123,17 +166,21 @@ export function createRail(role) {
   }
   // Buttons and hotkeys: open the named panel, or close it when it is open.
   function togglePopover(name, open) {
-    if (popovers.right?.name === name) closePopover('right'); else open();
+    const isOpen = popovers.right?.name === name;
+    leave(() => {
+      setTool(null); // no tool, no aim, nothing on the pointer; closes the open panel too
+      if (!isOpen) open();
+    });
   }
 
   // Esc: the tool first, then the open panel (map setup stays).
   function escape() {
     if (activeTool) setTool(null);
-    else closePopover('right');
+    else leave(() => closePopover('right'));
   }
 
   return {
-    button, toolButton, gap, setTool, showOptions, showPopover, closePopover, togglePopover, escape,
+    button, toolButton, gap, setTool, chooseTool, leave, leaveRoom, showOptions, showPopover, closePopover, togglePopover, escape,
     lock, covers, setExclusive, clearExclusive, closeExclusive,
     hasExclusive: () => Boolean(exclusiveClose),
     getTool: () => activeTool,

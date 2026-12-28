@@ -43,7 +43,7 @@ test('tints: painted by the DM, seen by players once finished, in the same shade
   // ---- painting: only the DM sees it, and nothing else can be used meanwhile ----
   await dm.evaluate(() => localStorage.setItem('vtt_fog_brush', 1));
   await dm.keyboard.press('t');
-  for (const id of ['rail', 'topbar', 'tabs', 'side']) await expect(dm.locator(`#${id}`)).toHaveAttribute('inert', '');
+  for (const id of ['tabs', 'side']) await expect(dm.locator(`#${id}`)).toHaveAttribute('inert', '');
   await dm.getByRole('button', { name: 'Blue' }).click();
   await dragMap(dm, ...row(5, 5, 14)); // 12 to 14 are under fog for the player
   await dm.getByRole('button', { name: 'Green' }).click();
@@ -59,7 +59,7 @@ test('tints: painted by the DM, seen by players once finished, in the same shade
 
   // ---- finished: the player has it, in the very same shades ----
   await dm.getByRole('button', { name: 'Finished' }).click();
-  await expect(dm.locator('#rail')).not.toHaveAttribute('inert', '');
+  await expect(dm.locator('#side')).not.toHaveAttribute('inert', '');
   const want = { '5_6': 'green', '6_6': 'green', '7_6': 'green' };
   for (let c = 5; c <= 14; c++) want[`${c}_5`] = 'blue';
   await expect.poll(stored).toEqual(want);
