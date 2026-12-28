@@ -482,5 +482,25 @@ test('bodyBlocked and slideTo: a wall overlaps a token by a twentieth of its wid
   const near = (p, x, y) => { assert.ok(Math.abs(p.x - x) < 0.01 && Math.abs(p.y - y) < 0.01, `${p.x},${p.y}`); };
   near(slideTo({ x: 50, y: 150 }, { x: 350, y: 150 }, r, walls, g), 155, 150); // stops at the edge
   near(slideTo({ x: 155, y: 100 }, { x: 250, y: 200 }, r, walls, g), 155, 200); // slides down it
-  near(slideTo({ x: 155, y: 100 }, { x: 250, y: 200 }, r, walls, g, p => p.y <= 100), 155, 100); // not into fog
+  near(slideTo({ x: 155, y: 100 }, { x: 250, y: 250 }, r, walls, g, (col, row) => row < 2), 155, 199); // not into fog
+});
+
+test('slideTo: squares that are not open stop a drag, however long the step', () => {
+  const g = { cellPx: 100, offX: 0, offY: 0 };
+  const open = (...keys) => (col, row) => keys.includes(`${col}_${row}`);
+  const go = (from, to, isOpen) => slideTo(from, to, 45, new Set(), g, isOpen);
+  const near = (p, x, y) => { assert.ok(Math.abs(p.x - x) < 0.01 && Math.abs(p.y - y) < 0.01, `${p.x},${p.y}`); };
+  const gap = open('0_0', '1_0', '3_0', '4_0'); // 2_0 is hidden
+  near(go({ x: 50, y: 50 }, { x: 450, y: 50 }, gap), 199, 50); // one step from side to side
+  near(go({ x: 450, y: 50 }, { x: 50, y: 50 }, gap), 301, 50); // and back
+  near(go({ x: 199, y: 50 }, { x: 450, y: 50 }, gap), 199, 50); // pulling on doesn't creep in
+  near(go({ x: 199.5, y: 50 }, { x: 450, y: 80 }, gap), 199.5, 80); // it slides along the edge
+  near(go({ x: 50, y: 50 }, { x: 150, y: 50 }, gap), 150, 50); // open ground is free
+  // round a corner through open squares
+  near(go({ x: 50, y: 50 }, { x: 150, y: 150 }, open('0_0', '1_0', '1_1')), 150, 150);
+  // squares that touch only at a corner don't join
+  const p = go({ x: 50, y: 50 }, { x: 150, y: 150 }, open('0_0', '1_1'));
+  assert.ok(p.x < 100 && p.y < 100, `${p.x},${p.y}`);
+  // a token whose own square is hidden stays put
+  near(go({ x: 250, y: 50 }, { x: 350, y: 50 }, gap), 250, 50);
 });

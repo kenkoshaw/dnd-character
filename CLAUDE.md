@@ -52,6 +52,7 @@ python3 -m http.server 8080                            # serve the site; there i
 - The campaign owner's browser takes typed damage off (`js/damageOps.js`), because players may not write monsters or each other's characters. It claims the event first (`store.claim`), so that two open windows don't do it twice.
 - Walls block movement, attacks and torchlight. Only the DM sees them.
 - A player must not be able to tell hidden map from no map: fog is the page's background colour, and their view reaches only as far as the revealed squares and a border of a set size on screen (`VIEW_BORDER` in `js/geometry.js`, `refreshArea` in `js/campaign.js`).
+- Fog stops a player's drag as a wall does, at any speed (`slideTo` in `js/walls.js`). **Move here** is the only way to revealed squares beyond it.
 - A drag in progress is shown to the DM only (`setCarried` in `js/render/tokenLayer.js`): it streams to `drags`, and the token's position is written on release. A token whose position changes drifts there in a straight line (`js/drift.js`).
 - Fog is painted in a session (`ctx.fogSession`). Players get it all at once when the DM presses **Finished**.
 - A prepared reveal lives in `reveals/<mapId>`, never under `maps/` (every player's browser loads that). Only the DM's browser reads it. While one is being painted it holds `ctx.fogSession`, like the fog tool.

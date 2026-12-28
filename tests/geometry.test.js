@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   screenToWorld, worldToScreen, cellOf, cellKey, parseCellKey, cellRect,
-  distanceFt, clampView, fitZoom, borderFor, calibrate, clampToRevealed, squareCentre,
+  distanceFt, clampView, fitZoom, borderFor, calibrate, squareCentre,
 } from '../js/geometry.js';
 
 const view = { panX: 100, panY: 50, zoom: 2 };
@@ -77,13 +77,6 @@ test('calibrate rejects invalid input with null', () => {
 
 test('distanceFt is 0 within one square', () => {
   assert.equal(distanceFt({ x: 11, y: 21 }, { x: 59, y: 69 }, grid), 0); // both in cell 0_0
-});
-
-test('clampToRevealed blocks moves into fogged cells', () => {
-  const revealed = new Set(['1_1']);
-  const last = { x: 70, y: 80 }; // inside cell 1_1
-  assert.deepEqual(clampToRevealed(75, 85, last, grid, revealed), { x: 75, y: 85 });
-  assert.deepEqual(clampToRevealed(200, 200, last, grid, revealed), { x: 70, y: 80 });
 });
 
 const map = { x: 0, y: 0, w: 1000, h: 1000 };
