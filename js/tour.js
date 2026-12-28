@@ -111,7 +111,7 @@ export const DM_STEPS = [
   { id: 'edit', chapter: 'Attacks and effects', ...EDIT_SKILL, when: s => s.npcs > 0 },
   { id: 'effect', chapter: 'Attacks and effects', ...PICK_EFFECT, when: has('.skill-pop form') },
   { id: 'fire', chapter: 'Attacks and effects', title: 'Try it', gap: POPUP_ROOM,
-    text: 'Click the attack again, then a spot on the map. Everyone in the room sees and hears it.',
+    text: 'Click the attack again, then a spot on the map. Or hold the key shown on it, point, and let go. Everyone in the room sees and hears it.',
     target: '.board .skill', views: [{ if: AIMING, target: '#mapImg', text: 'Now click a spot on the map.' }], when: s => s.npcs > 0 && !s.battle, until: s => s.did.attack > s.since.did.attack, lost: 'token' },
 
   { id: 'reveal', chapter: 'Running the game', title: 'When they explore',
@@ -148,7 +148,7 @@ export const PLAYER_STEPS = [
   { id: 'edit', chapter: 'Playing', ...EDIT_SKILL },
   { id: 'effect', chapter: 'Playing', ...PICK_EFFECT, when: has('.skill-pop form') },
   { id: 'fire', chapter: 'Playing', title: 'Try it', gap: POPUP_ROOM,
-    text: 'Click the attack again, then a spot on the map. The others see it too. Outside a battle it hurts nobody.',
+    text: 'Click the attack again, then a spot on the map. Or hold the key shown on it, point, and let go. The others see it too. Outside a battle it hurts nobody.',
     target: '.board .skill', views: [{ if: AIMING, target: '#mapImg', text: 'Now click a spot on the map.' }], when: s => !s.battle, until: s => s.did.attack > s.since.did.attack, lost: 'mine' },
   { id: 'battle', chapter: 'Playing', title: 'In a battle', corner: true,
     text: 'A panel opens on the right. Type the initiative you rolled. On your turn: move, attack, type the damage you rolled, and click <b>End turn</b>.' },

@@ -9,6 +9,7 @@ const PAINTERS = { ...MAGIC, ...SUPPORT };
 const MARGIN = 3;          // squares round the shot: nothing is drawn further out
 const MAX_SIDE = 4096;     // canvas pixels
 const MAX_AREA = 6_000_000;
+const MANY = 6;            // with more playing at once, each new one is drawn less sharp
 
 // One frame. shot: as makeKit, less what the effect itself knows.
 export function paintFrame(g, def, shot) {
@@ -16,7 +17,7 @@ export function paintFrame(g, def, shot) {
 }
 
 // Plays effect `def` in `layer`: shot = { u, widest, from, to, impact, hit, color,
-// speed }. u, color and speed are read anew for every frame; widest: the most u can be.
+// speed, crowd }. crowd: how many others play. u, color and speed are read anew for every frame; widest: the most u can be.
 // → the canvas. onEnd is called once it is over; the caller removes the canvas.
 export function runPainted(layer, def, shot, onEnd) {
   const { widest, from, to } = shot, m = MARGIN * widest;
@@ -27,7 +28,7 @@ export function runPainted(layer, def, shot, onEnd) {
   layer.appendChild(canvas);
   // As sharp as the screen shows it at this zoom, within reason.
   const sharp = (canvas.getBoundingClientRect().width / w || 1) * (globalThis.devicePixelRatio || 1);
-  const scale = Math.min(sharp, MAX_SIDE / Math.max(w, h), Math.sqrt(MAX_AREA / (w * h)));
+  const scale = Math.min(sharp, MAX_SIDE / Math.max(w, h), Math.sqrt(MAX_AREA * Math.min(1, MANY / (shot.crowd + 1)) / (w * h)));
   canvas.width = Math.ceil(w * scale);
   canvas.height = Math.ceil(h * scale);
   const g = canvas.getContext('2d');

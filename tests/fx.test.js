@@ -261,12 +261,12 @@ test('effects survive a zero-length shot and odd options', async () => {
   }
 });
 
-test('at most 8 effects at once: the oldest is dropped and its promise resolves', async () => {
+test('at most 40 effects at once: the oldest is dropped and its promise resolves', async () => {
   const doc = fakeDoc();
   const layer = doc.layer();
   const ps = [];
-  for (let i = 0; i < 10; i++) ps.push(playEffect(layer, 'arrow-1', { x: 0, y: 0 }, { x: 300, y: 0 }, { cellPx: 50 }));
-  assert.equal(layer.children.length, 8);
+  for (let i = 0; i < 42; i++) ps.push(playEffect(layer, 'arrow-1', { x: 0, y: 0 }, { x: 300, y: 0 }, { cellPx: 50 }));
+  assert.equal(layer.children.length, 40);
   await Promise.all(ps.slice(0, 2)); // dropped ones resolve straight away
   doc.pending.splice(0).forEach(f => f());
   await flush();

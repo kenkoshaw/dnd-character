@@ -32,10 +32,16 @@ function outline({ circle: c, points }) {
 // In a battle, whoever hits something types the points they rolled before it
 // fires (askRolled), on their turn or not, the DM for the NPCs.
 // start's onEnd runs once when the aim is over, fired or not; start returns a
-// function that cancels this aim, or null when it can't be aimed now.
+// function that cancels this aim, or null when it can't be aimed now. hold starts
+// one for as long as a key is down (ui/hotkeys.js).
 export function createAttackTool(rail) {
   const viewport = document.querySelector('#viewport');
   let aim = null; // while aiming: everything below, dropped in end()
+  // Where the mouse is on the map, for an aim that starts with a key; null while away.
+  let mouse = null;
+  const track = e => { mouse = e.type === 'pointermove' && e.pointerType === 'mouse' ? { clientX: e.clientX, clientY: e.clientY } : null; };
+  viewport.addEventListener('pointermove', track, { passive: true });
+  viewport.addEventListener('pointerleave', track);
 
   // Where the attacker is now: {mapId, pos, extra} or null (gone or not on a map).
   // extra: squares a big token reaches beyond the usual one-square reach.
@@ -69,6 +75,22 @@ export function createAttackTool(rail) {
     ctx.world.el.appendChild(aim.svg.root);
     const mine = aim;
     return () => { if (aim === mine) end(); };
+  }
+
+  // → { fire, cancel }, or null as start. fire: at what the mouse is on; on a
+  // panel or off the map it cancels. Neither does anything once the aim is over.
+  function hold(attacker, attack, onEnd) {
+    const cancel = start(attacker, attack, onEnd);
+    if (!cancel) return null;
+    const mine = aim;
+    if (mouse) { aim.last = mouse; draw(); }
+    return {
+      cancel,
+      fire() {
+        if (aim !== mine) return;
+        if (mouse && viewport.contains(document.elementFromPoint(mouse.clientX, mouse.clientY))) fire(mouse); else end();
+      },
+    };
   }
 
   function makeSvg() {
@@ -274,5 +296,11 @@ export function createAttackTool(rail) {
     onEnd?.();
   }
 
-  return { start, cancel: end, dispose: end };
+  function dispose() {
+    end();
+    viewport.removeEventListener('pointermove', track);
+    viewport.removeEventListener('pointerleave', track);
+  }
+
+  return { start, hold, cancel: end, dispose };
 }

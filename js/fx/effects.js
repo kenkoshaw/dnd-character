@@ -12,7 +12,7 @@ import { RANGED } from './ranged.js';
 // ---------------------------------------------------------------- drawing
 
 const NS = 'http://www.w3.org/2000/svg';
-const MAX_ACTIVE = 8;
+const MAX_ACTIVE = 40; // only against a flood: an effect is never cut short by the next few
 const active = []; // running effects, oldest first
 let gradients = 0; // their ids are shared by the whole page
 
@@ -126,7 +126,7 @@ export function playEffect(layerEl, id, from, to, { cellPx = 50, hit = true, loo
     if (def.paint && !reducedMotion()) {
       impactMs = impactTime(def, Math.hypot(p1.x - p0.x, p1.y - p0.y) / cell);
       entry.root = runPainted(layerEl, def, {
-        widest: live ? cell * MAX_SCALE : sizeNow(), from: p0, to: p1, impact: impactMs, hit: hit !== false,
+        crowd: active.length, widest: live ? cell * MAX_SCALE : sizeNow(), from: p0, to: p1, impact: impactMs, hit: hit !== false,
         get u() { return sizeNow(); }, get color() { return tintNow(); }, get speed() { return speedNow(); },
       }, () => dispose(entry));
     } else {
