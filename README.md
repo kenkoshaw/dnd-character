@@ -124,7 +124,10 @@ with HP tracking, live token movement with distance rulers.
   Players see only the part on revealed squares, can't place one on hidden map, and are not
   told of one that is wholly under fog, unless it is their own.
 - Type the same damage on D&D Beyond: **Resync** replaces a character's health on the
-  board with the one there.
+  board with the one there. When the battle ends, each player whose character's health
+  changed gets a card on the right with the number to set on their sheet, and a link to it.
+  It stays until they press **Done**, or until a **Resync** shows that the sheet has it.
+  A **Resync** that brings back another number doesn't lose it: the card says so.
 - Handouts (📜 or **H**, DM only): a letter, a portrait or picture, or a title card for
   every player's screen. Write them before the session; **Show** puts one up at once.
   A letter or picture stays until you press **Put away**, and one shown later takes its place.
