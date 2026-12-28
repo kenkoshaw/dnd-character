@@ -39,6 +39,15 @@ to click, step by step.
   (⌘ on Mac) to reveal, press **Finished**, and toggle the grid as you like. Walls (also for closed doors), monsters, and HP tracking live in the left rail.
   A wall stops a token at its edge: it can overlap a twentieth of the token's width,
   and a dragged token slides along it. A 2×2 monster needs a gap two squares wide.
+- Portals (🧱 or **W**, then **Portal**, DM only): two pieces of wall that lead to each other. Click a wall, or a side
+  of a square, and then the other end, in the same room or, after changing tab, in another. The side you click from is its open
+  side, where the arrow is: dragging a token into the wall from there brings it out at the open side of the other end. From the
+  back it is a plain wall, as it is for attacks and torchlight. Click a portal to turn it round, make it one-way, show its other
+  end or remove it. Each pair has its own colour, and only you see them. They take characters and NPCs; Ctrl/⌘+Z takes the trip back.
+  Taking down one of the two walls ends the pair.
+- A character that comes out in a locked room, or on a square under fog, is in the dark: its player sees an empty window, with no
+  tabs, until you unlock the room **and** reveal the square it stands on. You get a message, and the room's tab
+  says how many are in the dark there. The other players don't see its token on the hidden square.
 - Tutorial: it starts by itself when a Dungeon Master sets up a map, and when a player joins a
   campaign, until it has been finished or skipped once in that browser. Each pop-up points at what to click and goes on
   by itself once that is done; **Skip tutorial** is always there, **Skip step** wherever the setup can do without the step, and

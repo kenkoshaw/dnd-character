@@ -81,7 +81,7 @@ test('canMoveHere: off the map stops everyone (to a player it reads as hidden), 
 });
 
 test('moveUpdate sets the room and that room position in one update', () => {
-  assert.deepEqual(moveUpdate('cave', 75, 125), { room: 'cave', 'positions/cave': { x: 75, y: 125 } });
+  assert.deepEqual(moveUpdate('cave', 75, 125), { room: 'cave', dark: null, 'positions/cave': { x: 75, y: 125 } });
 });
 
 test('undo stack: newest first, capped, empty pop is null', () => {
@@ -98,7 +98,7 @@ test('undo stack: newest first, capped, empty pop is null', () => {
 
 test('undoWrite restores a character room and position, or a monster position', () => {
   assert.deepEqual(undoWrite('c1', { kind: 'char', id: 'seth', before: { room: 'hall', x: 10, y: 20 } }),
-    { path: 'campaigns/c1/characters/seth', value: { room: 'hall', 'positions/hall': { x: 10, y: 20 } } });
+    { path: 'campaigns/c1/characters/seth', value: { room: 'hall', dark: null, 'positions/hall': { x: 10, y: 20 } } });
   assert.deepEqual(undoWrite('c1', { kind: 'monster', mapId: 'hall', id: 'gob', before: { x: 5, y: 6 } }),
     { path: 'campaigns/c1/maps/hall/monsters/gob', value: { x: 5, y: 6 } });
 });

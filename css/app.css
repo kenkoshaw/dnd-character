@@ -192,6 +192,13 @@ button { cursor: pointer; }
 #walls .wall-preview { stroke: #ffc46b; stroke-width: 6; opacity: .9; }
 #walls .wall-preview.erase { stroke: #fff; stroke-dasharray: 6 8; }
 #walls .wall-dot { fill: #ffc46b; }
+#portals { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+#portals path { fill: none; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+#portals path:first-child { stroke-width: 7; }
+#portals .chosen path { stroke-width: 6; }
+#portals .chosen path:first-child { stroke-width: 11; }
+#dark { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; color: #9aa; font-size: 15px; line-height: 1.6; pointer-events: none; }
+#dark b { color: #ddd; font-size: 18px; }
 .tooltip { position: fixed; background: rgba(10,10,14,.9); padding: 4px 8px; border-radius: 4px; font-size: 12px; white-space: nowrap; z-index: 20; pointer-events: none; }
 .hpbar { height: 5px; background: #444; border-radius: 3px; margin-top: 3px; }
 .hpbar > div { height: 100%; background: #b04a4a; border-radius: 3px; }
@@ -243,6 +250,7 @@ button { cursor: pointer; }
 .tab.active { background: #4a72b0; border-color: #4a72b0; color: #fff; }
 .tab.locked { opacity: .6; }
 .tab.add { font-weight: 700; }
+.tab-dark { margin-left: 6px; padding: 1px 6px; border-radius: 9px; background: #ffd36b; color: #222; font-size: 11px; font-weight: 700; }
 .tab-dot { color: #52c46a; margin-left: 6px; font-size: 10px; vertical-align: middle; }
 .tabs-empty { padding: 6px 12px; border-radius: 8px; background: #22222add; color: #9aa; font-size: 13px; }
 .ctx-menu div.disabled { color: #888; cursor: default; }
@@ -338,6 +346,8 @@ button { cursor: pointer; }
 #toolopts button { padding: 6px 10px; border-radius: 6px; border: 0; background: #3a3a44; color: #ddd; }
 #toolopts button.primary { background: #4a72b0; color: #fff; }
 #toolopts small { color: #9aa; }
+#toolopts .modes { display: flex; gap: 4px; }
+#toolopts .modes [aria-pressed=true] { background: #4a72b0; color: #fff; }
 #toolopts .tints { display: flex; align-items: center; gap: 6px; }
 #toolopts [data-tint] { min-width: 28px; height: 28px; }
 #toolopts [data-tint][aria-pressed=true] { outline: 2px solid #fff; outline-offset: 1px; }
@@ -401,7 +411,7 @@ body:has(#toolopts) .update-notice { bottom: 76px; }
   #tabs { top: 58px; right: 10px; }
   #side { top: 104px; width: 240px; }
   #toolopts small { display: none; }
-  #toolopts:has(#rvName, .tints) { flex-wrap: wrap; width: calc(100vw - 20px); gap: 8px; }
+  #toolopts:has(#rvName, .tints, .modes) { flex-wrap: wrap; width: calc(100vw - 20px); gap: 8px; }
 }
 /* the app's own yes/no and "type to confirm" dialogs, over any other dialog */
 .modal-backdrop.ask { z-index: 120; }

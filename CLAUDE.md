@@ -52,6 +52,7 @@ python3 -m http.server 8080                            # serve the site; there i
 - The board never rolls dice or works out damage. In a battle the attacker types what they rolled before the effect plays; outside one, attacks change no health.
 - The campaign owner's browser takes typed damage off (`js/damageOps.js`), because players may not write monsters or each other's characters. It claims the event first (`store.claim`), so that two open windows don't do it twice.
 - Walls block movement, attacks and torchlight. Only the DM sees them.
+- A portal's edge is also stored in `walls`, so whatever stops at walls needs to know nothing of portals. The browser that moves the token takes it through. A character that comes out where its player can't see has `dark: <room>` on its board record until it can (`createDarkWatch` in `js/portalOps.js`); meanwhile nothing on that player's screen may tell where it is.
 - A player must not be able to tell hidden map from no map: fog is the page's background colour, and their view reaches only as far as the revealed squares and a border of a set size on screen (`VIEW_BORDER` in `js/geometry.js`, `refreshArea` in `js/campaign.js`).
 - Fog stops a player's drag as a wall does, at any speed (`slideTo` in `js/walls.js`). **Move here** is the only way to revealed squares beyond it.
 - A drag in progress is shown to the DM only (`setCarried` in `js/render/tokenLayer.js`): it streams to `drags`, and the token's position is written on release. A token whose position changes drifts there in a straight line (`js/drift.js`).
@@ -74,6 +75,7 @@ python3 -m http.server 8080                            # serve the site; there i
 | DM and player tools | `js/tools/` |
 | Panels and dialogs | `js/ui/` (`rail.js` buttons, `tokenBoard.js` token board, `skillPopup.js` skill window, `colorPicker.js`) |
 | Movement and undo | `js/moves.js`, `js/ui/moveHere.js`, `js/walls.js`, `js/geometry.js` |
+| Portals between walls | `js/portals.js` (walking in, coming out, the dark), `js/portalOps.js` (writes), `js/render/portalLayer.js`, `js/tools/wallTool.js` (its Portal mode) |
 | Attack effects: the list and defaults, the drawings, playing them | `js/fx/catalogue.js`, `js/fx/melee.js` and `js/fx/ranged.js` (brushes in `svgKit.js`), `js/fx/paintMagic.js` (brushes in `kit.js`), `js/fx/paintSupport.js` (buffs and debuffs), `js/fx/stage.js`, `js/fx/effects.js` |
 | Conditions on tokens | `js/conditions.js` (list and countdown), `js/conditionOps.js` (writes), `js/conditionArt.js` (look), `js/ui/conditionList.js` |
 | Lingering spells | `js/spells.js` (the list, shapes, snapping), `js/spellOps.js` (writes), `js/spellArt.js` (pictures), `js/render/spellLayer.js`, `js/ui/spellPanel.js`, `js/tools/spellTool.js` (placing one; shares `js/tools/hold.js` with placing an NPC) |
@@ -96,9 +98,9 @@ users/<uid>                     profile, the list of campaigns they run, and sav
 characters/<charId>             name, picture, sheet data, owner, campaign
 campaigns/<cid>/
   meta                          name, owner (the DM), ownerName, autoDeath (false: NPCs stay at 0 health)
-  characters/<charId>           place on the board: owner, room, positions, hidden, conditions, and the player's lingering spells
+  characters/<charId>           place on the board: owner, room, positions, hidden, conditions, dark, and the player's lingering spells
   rooms/<mapId>                 tab: name, unlocked, order, atmosphere
-  maps/<mapId>                  image, grid, startTile, fog, tints, walls, monsters, and the DM's lingering spells
+  maps/<mapId>                  image, grid, startTile, fog, tints, walls, portals, monsters, and the DM's lingering spells
   monsterLibrary/<id>           NPC kinds
   reveals/<mapId>/<id>          prepared reveals: name, squares, waiting NPCs
   pins/<mapId>/<id>             the DM's private pins: kind, title, text, place, the NPC it is stuck to

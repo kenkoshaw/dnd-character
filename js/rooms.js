@@ -64,9 +64,10 @@ export function canMoveHere({ isDm, unlocked, revealed, key, inMap = true, pathB
   return { ok: true };
 }
 
-// One update on characters/<id>: enter `room` at (x, y).
-export function moveUpdate(room, x, y) {
-  return { room, [`positions/${room}`]: { x, y } };
+// One update on characters/<id>: enter `room` at (x, y). dark: the room, when it
+// arrives where its player can't see yet (portals.js).
+export function moveUpdate(room, x, y, dark = null) {
+  return { room, dark, [`positions/${room}`]: { x, y } };
 }
 
 // Undo history for this browser's own moves (newest last, capped).

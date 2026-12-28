@@ -4,6 +4,7 @@ import { visibleRoomIds, roomOf, reorderIds } from '../rooms.js';
 import { createRoom, setRoomUnlocked, renameRoom, reorderRooms, deleteRoom } from '../roomOps.js';
 import { openRoomCropper } from './rectCropper.js';
 import { openCalibration } from '../tools/calibrate.js';
+import { cameInDark } from '../portals.js';
 import { esc } from './esc.js';
 import { askText } from './ask.js';
 
@@ -31,10 +32,12 @@ export function createTabBar(rail) {
   // rebuilding the tabs each time would cancel a DM's tab drag mid-reorder.
   function render() {
     if (rail !== ctx.rail) return; // a newer role owns the tabs
-    const visible = visibleRoomIds(ctx.rooms, isDm);
+    const visible = ctx.inDark ? [] : visibleRoomIds(ctx.rooms, isDm); // nothing says where my character is
     const me = ctx.role?.kind === 'char' ? ctx.characters[ctx.role.charId] : null;
     const myRoom = me ? roomOf(me, fallbackRoom()) : null;
-    const state = JSON.stringify([ctx.rooms, ctx.viewMapId, myRoom]);
+    // DM: who came out of a portal into each room and can't see yet.
+    const inDark = isDm ? Object.values(ctx.characters).filter(ch => !ch.hidden && cameInDark(ch, ch.room)).map(ch => [ch.room, ch.name]) : [];
+    const state = JSON.stringify([ctx.rooms, ctx.viewMapId, myRoom, ctx.inDark, inDark]);
     if (state === shown) return;
     shown = state;
     bar.innerHTML = '';
@@ -44,6 +47,9 @@ export function createTabBar(rail) {
       tab.className = `tab${r.id === ctx.viewMapId ? ' active' : ''}${r.unlocked ? '' : ' locked'}`;
       tab.innerHTML = `${r.unlocked ? '' : '🔒 '}${esc(r.name)}`
         + (r.id === myRoom ? '<span class="tab-dot" title="Your character is here">●</span>' : '');
+      const waiting = inDark.filter(([room]) => room === r.id).map(([, name]) => name);
+      if (waiting.length) tab.insertAdjacentHTML('beforeend',
+        `<span class="tab-dark" title="${esc(waiting.join(', '))} came here through a portal and can't see yet. ${r.unlocked ? 'Reveal' : 'Unlock the room and reveal'} the square to show it.">${waiting.length} in the dark</span>`);
       tab.onclick = () => ctx.setView(r.id);
       if (isDm) {
         tab.title = 'Right-click for options; drag to reorder';
@@ -67,7 +73,7 @@ export function createTabBar(rail) {
       add.title = 'Add a room from a picture';
       add.onclick = () => fileIn.click();
       bar.appendChild(add);
-    } else if (!visible.length) {
+    } else if (!visible.length && !ctx.inDark) {
       bar.innerHTML = '<span class="tabs-empty">Waiting for the DM to open a room</span>';
     }
   }
