@@ -73,7 +73,7 @@ export async function deleteRoom(cid, id) {
       store.readOnce(`campaigns/${cid}/maps/${target.id}/grid`),
       store.readOnce(`campaigns/${cid}/maps/${target.id}/startTile`),
     ]);
-    if (!grid || !tile) throw new Error(`Set a start tile in ${target.name} first (right-click its tab → Grid and start tile).`);
+    if (!grid || !tile) throw new Error(`Set a start tile in ${target.name} first (right-click its tab → Calibrate grid).`);
     const r = cellRect(tile.col, tile.row, grid);
     for (const c of inRoom) {
       for (const [k, v] of Object.entries(moveUpdate(target.id, r.x + r.w / 2, r.y + r.h / 2)))
