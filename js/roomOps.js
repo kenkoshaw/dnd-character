@@ -4,6 +4,7 @@ import * as store from './store.js';
 import { processMapCanvas } from './imageUtil.js';
 import { cellRect } from './geometry.js';
 import { storedAtmosphere } from './atmosphere.js';
+import { endsElsewhere } from './portalOps.js';
 import {
   roomList, roomOf, fallbackRoomId, nextOrder, orderUpdates, indexFromMaps, moveUpdate,
 } from './rooms.js';
@@ -65,6 +66,7 @@ export async function deleteRoom(cid, id) {
     if (chars[c].positions?.[id]) updates[`characters/${c}/positions/${id}`] = null;
     for (const [s, spell] of Object.entries(chars[c].spells || {})) if (spell?.room === id) updates[`characters/${c}/spells/${s}`] = null;
   }
+  for (const path of await endsElsewhere(cid, id)) updates[path.slice(`campaigns/${cid}/`.length)] = null;
   if (inRoom.length) {
     if (!target) throw new Error('Unlock another room first: the characters in this one need somewhere to go.');
     const [grid, tile] = await Promise.all([

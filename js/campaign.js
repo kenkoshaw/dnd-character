@@ -10,6 +10,7 @@ import { createTokenLayer } from './render/tokenLayer.js';
 import { createFogLayer } from './render/fogLayer.js';
 import { createOverlayLayer } from './render/overlayLayer.js';
 import { createWallLayer } from './render/wallLayer.js';
+import { createPortalLayer } from './render/portalLayer.js';
 import { createSpellLayer } from './render/spellLayer.js';
 import { createAtmosphereLayer } from './render/atmosphereLayer.js';
 import { createFxLayer } from './render/fxLayer.js';
@@ -38,6 +39,8 @@ import { cellOf, cellKey } from './geometry.js';
 import { calibrateRoom } from './tools/calibrate.js';
 import { createStartTool } from './tools/startTool.js';
 import { createWallTool } from './tools/wallTool.js';
+import { cleanPortals, cameInDark } from './portals.js';
+import { createDarkWatch, roomName } from './portalOps.js';
 import { createPingTool } from './tools/pingTool.js';
 import { createMonsterTool } from './tools/monsterTool.js';
 import { createAttackTool } from './tools/attackTool.js';
@@ -60,7 +63,7 @@ import { setLegacyCheck } from './paths.js';
 export const ctx = {
   cid: null, role: null, // {kind:'dm'} | {kind:'char', charId}
   uid: null, meta: null, // signed-in user; campaigns/<cid>/meta (DM = meta.owner)
-  grid: null, revealed: new Set(), tints: {}, walls: new Set(), viewMapId: null, mapSize: { w: 0, h: 0 },
+  grid: null, revealed: new Set(), tints: {}, walls: new Set(), portals: new Map(), viewMapId: null, mapSize: { w: 0, h: 0 },
   characters: {},
   rooms: [], roomIndex: null, legacyActiveId: null, // see the Rooms block in enterCampaign
 };
@@ -101,6 +104,7 @@ export function enterCampaign(root, cid, meta) {
   ctx.unsubs.push(ctx.layers.atmosphere.dispose);
   ctx.layers.spells = createSpellLayer(ctx.world.el, ctx.world.el.querySelector('#fogCanvas')); // in the light, under the fog
   ctx.layers.walls = createWallLayer(ctx.world.el, ctx.layers.tokens.charsEl);
+  ctx.layers.portals = createPortalLayer(ctx.world.el, ctx.layers.tokens.charsEl);
   ctx.layers.overlay = createOverlayLayer(ctx.world.el);
   ctx.layers.fx = createFxLayer(ctx.world.el);
   ctx.layers.pings = createPingLayer(ctx.world.el);
@@ -119,6 +123,7 @@ export function enterCampaign(root, cid, meta) {
   ctx.characters = {};
   ctx.board = null;
   ctx.unsubs.push(createMemberWatcher(store.sub, cid, (chars, board) => {
+    if (ctx.role?.kind === 'dm') tellOfArrivals(ctx.characters, chars);
     ctx.characters = chars;
     ctx.board = board;
     ctx.chooseView?.(); // follow my character into another room
@@ -216,6 +221,9 @@ export function enterCampaign(root, cid, meta) {
   // the tab it is looking at.
   ctx.viewMapId = null; ctx.roomIndex = null; ctx.legacyActiveId = null;
   ctx.rooms = []; ctx.followedRoom = undefined;
+  ctx.inDark = false; // my character came out of a portal where I can't see yet
+  const darkWatch = createDarkWatch(() => chooseView());
+  ctx.unsubs.push(darkWatch.stop);
   refreshArea(); // nothing on screen until a room is chosen
   let unsubMap = null;
   ctx.unsubs.push(() => unsubMap?.());
@@ -224,6 +232,14 @@ export function enterCampaign(root, cid, meta) {
     const isDm = ctx.role?.kind === 'dm';
     const me = ctx.role?.kind === 'char' ? ctx.characters[ctx.role.charId] : null;
     const charRoom = me ? roomOf(me, fallbackRoom()) : null;
+    ctx.inDark = me ? darkWatch.check(ctx.role.charId, me, charRoom) : (darkWatch.stop(), false);
+    if (ctx.inDark) { // an empty window, whatever tab was open: nothing tells where this is
+      ctx.followedRoom = undefined; // go there once it is revealed
+      showDark(viewport);
+      if (ctx.viewMapId) setView(null); else ctx.tabBar?.render();
+      return;
+    }
+    showDark(null);
     const next = pickView({
       isDm, visibleIds: visibleRoomIds(ctx.rooms, isDm), current: ctx.viewMapId,
       charRoom, prevCharRoom: ctx.followedRoom, lastViewed: localStorage.getItem(`vtt_view_${cid}`),
@@ -254,9 +270,12 @@ export function enterCampaign(root, cid, meta) {
     ctx.tints = {};
     ctx.layers.tint.draw();
     ctx.walls = new Set();
+    ctx.portals = new Map();
     ctx.mapSpells = {};
     refreshSpells();
     ctx.layers.walls.render();
+    ctx.layers.portals.render();
+    ctx.wallTool?.refresh();
     refreshArea(); // no open room: show nothing
     ctx.layers.tokens.forgetPlaces();
     redrawRulers(); // rulers belong to one room
@@ -281,6 +300,9 @@ export function enterCampaign(root, cid, meta) {
       ctx.tints = cleanTints(map.tints);
       ctx.layers.tint.draw(); // skips itself unless the tints or the grid changed
       ctx.layers.walls.render(); // skips itself unless walls, room, grid or role changed
+      ctx.portals = cleanPortals(map.portals, ctx.walls);
+      ctx.layers.portals.render();
+      ctx.wallTool?.refresh();
       ctx.monsterData = map.monsters || {};
       ctx.layers.tokens.renderMonsters(ctx.monsterData, ctx.monsterLib);
       ctx.mapSpells = map.spells || {};
@@ -326,7 +348,7 @@ export function closeCampaign() {
   document.querySelectorAll('.tooltip, .banner, .claim-banner, .ctx-menu')
     .forEach(el => el.remove());
   Object.assign(ctx, { cid: null, role: null, meta: null, rail: null, tabBar: null, characters: {}, board: null,
-    spread: null, chooseView: null, setView: null, fogSession: null, onDragUpdate: null, refreshRolePopup: null, openBoard: null, tokenBoard: null, revealPanel: null, pins: null, spellPanel: null });
+    spread: null, chooseView: null, setView: null, fogSession: null, onDragUpdate: null, refreshRolePopup: null, openBoard: null, tokenBoard: null, revealPanel: null, pins: null, spellPanel: null, wallTool: null, inDark: false });
 }
 
 // Campaigns made before accounts have no owner: any signed-in user may
@@ -349,6 +371,26 @@ function renderClaimBanner() {
     }
   };
   document.body.appendChild(b);
+}
+
+// What a player sees while their character is somewhere they can't see. el: null takes it away.
+function showDark(el) {
+  const shown = document.querySelector('#dark');
+  if (!el) { shown?.remove(); return; }
+  if (shown) return;
+  const div = document.createElement('div');
+  div.id = 'dark';
+  div.innerHTML = '<p><b>Everything goes dark.</b><br>You came out somewhere else, and you can’t see a thing yet.</p>';
+  el.appendChild(div);
+}
+
+// Tells the DM of characters that just came out of a portal into the dark.
+function tellOfArrivals(before, now) {
+  for (const [id, ch] of Object.entries(now)) {
+    if (!before[id] || !cameInDark(ch, ch.room) || before[id].dark === ch.dark) continue;
+    const unlocked = ctx.rooms.find(r => r.id === ch.room)?.unlocked;
+    toast(`${ch.name} went through a portal to ${roomName(ch.room)} and can't see anything. ${unlocked ? 'Reveal their square' : 'Unlock the room and reveal their square'} to show it.`);
+  }
 }
 
 // What this role may look at: the DM the whole map, a player only the part of
@@ -390,6 +432,7 @@ function refreshRoleViews() {
   ctx.layers?.fog?.draw();
   refreshArea();
   ctx.layers?.walls?.render(); // DM-only
+  ctx.layers?.portals?.render(); // too
   ctx.pins?.refresh(); // too
   ctx.layers?.atmosphere?.refresh(); // lighter for the DM
   refreshSpells();
@@ -490,10 +533,11 @@ function startUi(root, role) {
       + 'Players see it when you press Finished. The brush sizes as for fog.',
     tintTool.pointerHandler, tintTool.start);
     const wallTool = createWallTool(rail, viewport);
-    toolCleanups.push(wallTool.dispose);
-    rail.onToolChange(t => { if (t !== 'wall') ctx.layers.walls.hidePreview(); });
+    ctx.wallTool = wallTool;
+    toolCleanups.push(() => { wallTool.dispose(); if (ctx.wallTool === wallTool) ctx.wallTool = null; });
+    rail.onToolChange(t => { if (t !== 'wall') wallTool.putAway(); });
     tool('wall', '🧱', 'W', 'Walls', 'Click a side of a square to put up a wall, and again to take it down, like a door. '
-      + 'Press on a corner and pull for a long wall; hold Ctrl (⌘) to erase along the line. Only you see walls; they stop tokens and attacks.',
+      + 'Press on a corner and pull for a long wall; hold Ctrl (⌘) to erase along the line. Only you see walls; they stop tokens and attacks. Portals, two walls that lead to each other, are in the bar at the bottom.',
     wallTool.pointerHandler, wallTool.showOptions);
     const lineUp = () => calibrateRoom(rail, ctx.viewMapId).catch(err => toast(err.message));
     rail.button('▦', { name: 'Calibrate grid', text: 'Line up the squares with your map again, after a change of mind or a wrong count. Fog, walls and tokens keep their place.', keys: key('G', 'Calibrate grid', lineUp) }, lineUp);

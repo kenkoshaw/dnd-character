@@ -7,6 +7,8 @@ import { recordMove } from '../moves.js';
 import { myMove, monsterMoveNow, spendMove } from '../battleOps.js';
 import { charKey, monsterKey, walkSpeed } from '../battle.js';
 import { insideMap, clampIntoMap, slideTo, wallClearance } from '../walls.js';
+import { portalEntered, cameInDark } from '../portals.js';
+import { goThrough } from '../portalOps.js';
 import { esc } from '../ui/esc.js';
 import { ringSvg, enemyRingSvg } from '../hpRing.js';
 import { effective, tokenImage, hpText } from '../ddb.js';
@@ -78,7 +80,12 @@ export function createTokenLayer(worldEl) {
   let lastAt = new Map();    // 'char:<id>' | 'monster:<id>' → {x, y}, as last drawn
   const drifts = new Map();  // same keys → the drift under way (drift.js)
   // Note where a token belongs now → its drift, or null when it stands still.
-  function placeAt(key, x, y) {
+  // hop: a new one says that it came out of a portal, and is there at once.
+  const hops = new Map(); // same keys → the hop last seen
+  function placeAt(key, x, y, hop = null) {
+    const hopped = hop && hop !== hops.get(key);
+    hops.set(key, hop);
+    if (hopped) { drifts.delete(key); lastAt.set(key, { x, y }); savedAt.delete(key); return null; }
     const before = lastAt.get(key), now = performance.now();
     lastAt.set(key, { x, y });
     let d = drifts.get(key);
@@ -192,6 +199,8 @@ export function createTokenLayer(worldEl) {
     return active.map(c => `<div class="tip-cond">${[c.label, leftText(c.left)].filter(Boolean).join(' · ')}</div>`).join('');
   }
 
+  const isOpen = p => { const c = cellOf(p.x, p.y, ctx.grid); return ctx.revealed.has(cellKey(c.col, c.row)); };
+
   // ---- characters ----
   function renderCharacters(chars) {
     // The dragged element must stay ATTACHED — even a detach+reappend drops
@@ -208,6 +217,8 @@ export function createTokenLayer(worldEl) {
       if (roomOf(ch, fallbackRoom()) !== ctx.viewMapId) continue; // in another room
       const saved = ch.positions?.[ctx.viewMapId];
       if (!saved) { maybeSpawn(id, ch); continue; }
+      // Came out of a portal under fog: the other players aren't shown where.
+      if (ctx.role?.kind !== 'dm' && cameInDark(ch, ctx.viewMapId) && !isOpen(saved)) continue;
       const pos = carried.get(id) || saved;
       seen.add(`char:${id}`);
       const el = document.createElement('div');
@@ -226,7 +237,7 @@ export function createTokenLayer(worldEl) {
       el.addEventListener('mouseleave', hideTipSoon);
       resumeHit(el, `char:${id}`); // a rebuild must not cut a running hit shake short
       charsEl.appendChild(el);
-      const d = placeAt(`char:${id}`, pos.x, pos.y);
+      const d = placeAt(`char:${id}`, pos.x, pos.y, saved.hop);
       if (d) playDrift(el, d);
       playSteps(stepsTo(`char:${id}`, saved));
     }
@@ -258,7 +269,6 @@ export function createTokenLayer(worldEl) {
     for (const child of [...monstersEl.children]) if (child !== keep) child.remove();
     if (!ctx.grid || !(ctx.grid.cellPx > 0)) return;
     const isDm = ctx.role?.kind === 'dm';
-    const isOpen = p => { const c = cellOf(p.x, p.y, ctx.grid); return ctx.revealed.has(cellKey(c.col, c.row)); };
     const seen = new Set(draggingId ? [`monster:${draggingId}`] : []);
     for (const [id, saved] of Object.entries(monsters || {})) {
       if (id === draggingId) continue;
@@ -266,7 +276,7 @@ export function createTokenLayer(worldEl) {
       const lib = libCache[m.libRef];
       if (!lib) continue;
       seen.add(`monster:${id}`);
-      const d = placeAt(`monster:${id}`, m.x, m.y), steps = stepsTo(`monster:${id}`, saved);
+      const d = placeAt(`monster:${id}`, m.x, m.y, saved.hop), steps = stepsTo(`monster:${id}`, saved);
       // Players: culled when its centre cell is fogged, once it has drifted
       // there from open ground (the fog covers it on the way).
       const leaving = !isDm && !isOpen(m);
@@ -379,19 +389,23 @@ export function createTokenLayer(worldEl) {
       }
       // Walls stop the token's edge, the DM's monsters too. Fog stops a player's
       // token: only Move here gets to the far side of it.
-      w = slideTo(last, w, wallClearance(parseFloat(el.style.width)), ctx.walls, ctx.grid,
-        isDm ? null : (col, row) => ctx.revealed.has(cellKey(col, row)));
+      const from = last, aim = w, clearance = wallClearance(parseFloat(el.style.width));
+      const open = isDm ? null : (col, row) => ctx.revealed.has(cellKey(col, row));
+      w = slideTo(last, w, clearance, ctx.walls, ctx.grid, open);
+      let portal = portalEntered(from, aim, { portals: ctx.portals, walls: ctx.walls, grid: ctx.grid, clearance, isOpen: open });
       // Out of movement: stay at the last point within it.
-      if (feetLeft !== null && distanceFt(start, w, ctx.grid) > feetLeft) w = { x: last.x, y: last.y };
+      if (feetLeft !== null && distanceFt(start, w, ctx.grid) > feetLeft) { w = { x: last.x, y: last.y }; portal = null; }
       last = w;
       el.style.left = `${w.x - el.offsetWidth / 2}px`;
       el.style.top = `${w.y - el.offsetHeight / 2}px`;
       ctx.onDragUpdate?.({ start, current: w, speed, active: true });
       stream.send(last);
+      if (portal) finish(false, portal); // into it: the drag is over, and the token comes out at the other end
     };
     // cancelled = pointer lost (alt-tab, touch cancel): nothing is saved, and the
     // token drifts back to where it was.
-    const finish = cancelled => {
+    // portal: the one it was dragged into.
+    const finish = (cancelled, portal = null) => {
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerup', onUp);
       el.removeEventListener('pointercancel', onCancel);
@@ -408,12 +422,14 @@ export function createTokenLayer(worldEl) {
       // A battle move costs its distance, and undoing it gives that back.
       const cost = moved && feetLeft !== null ? distanceFt(start, last, ctx.grid) : 0;
       if (cost) spendMove(cost, monsterId).catch(err => toast(err.message));
-      if (moved) recordMove(charId
+      const entry = moved && (charId
         ? { kind: 'char', id: charId, label: ctx.characters[charId]?.name || 'character',
             before: { room: ctx.viewMapId, x: start.x, y: start.y }, cost }
         : { kind: 'monster', mapId: ctx.viewMapId, id: monsterId,
             label: ctx.monsterLib?.[ctx.monsterData?.[monsterId]?.libRef]?.label || 'NPC',
             before: { x: start.x, y: start.y }, cost, turn: battle.n });
+      if (entry && portal) goThrough(portal, ctx.viewMapId, { charId, monsterId, entry });
+      else if (entry) recordMove(entry);
       if (moving) {
         store.del(`campaigns/${ctx.cid}/drags/${sessionId}`);
         ctx.onDragUpdate?.({ active: false });

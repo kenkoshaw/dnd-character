@@ -294,6 +294,11 @@ describe('database.rules.json', { skip }, () => {
     await allowed(bob.set('campaigns/c1/characters/b1/positions/m1', { x: 10, y: 20 }));
     await allowed(bob.patch('campaigns/c1/characters/b1', { room: 'm1', 'positions/m1': { x: 30, y: 40 } }));
     await allowed(alice.multi(joinUpdate(A, 'a1', 'c1', NOW)));
+    // through a portal into the dark, and seen again
+    await allowed(bob.patch('campaigns/c1/characters/b1', { room: 'm2', dark: 'm2', 'positions/m2': { x: 5, y: 5, hop: 'h1' } }));
+    await allowed(bob.del('campaigns/c1/characters/b1/dark'));
+    await denied(alice.patch('campaigns/c1/characters/b1', { room: 'm1', dark: 'm1' }), "someone else's character");
+    await denied(bob.set('campaigns/c1/maps/m1/portals/h_1_1', { pair: 'p', side: 1, to: 'm2', way: 'both' }), 'only the DM links portals');
     await denied(alice.set('campaigns/c1/characters/b1/positions/m1', { x: 0, y: 0 }));
     // conditions: your own character's; the DM anyone's
     await allowed(bob.patch('campaigns/c1/characters/b1/conditions', { prone: true, stunned: { rounds: 2 } }));

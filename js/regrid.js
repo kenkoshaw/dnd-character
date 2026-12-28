@@ -1,4 +1,4 @@
-// A room's grid changed: what is stored by square (fog, tints, walls, the
+// A room's grid changed: what is stored by square (fog, tints, walls, portals, the
 // squares of prepared reveals) keeps its place on the picture and takes the new
 // squares there. Tokens, pins, torches and lingering spells are stored in map px,
 // so they stay where they are by themselves. Pure logic; the writes are in regridOps.js.
@@ -63,6 +63,31 @@ export function regridWalls(walls, from, to) {
   return out;
 }
 
+// portals: {<edgeKey>: record} (portals.js). Each goes to the edge nearest its
+// place, or, where two would share one, to the next free edge along the same line.
+export function regridPortals(portals, from, to) {
+  const out = {};
+  for (const [key, portal] of Object.entries(portals)) {
+    if (!parseEdgeKey(key)) continue;
+    const { kind, col, row } = parseEdgeKey(moveEdge(key, from, to));
+    const along = n => (kind === 'h' ? edgeKey(kind, col + n, row) : edgeKey(kind, col, row + n));
+    let n = 0;
+    while (out[along(n)]) n = n > 0 ? -n : 1 - n; // 0, 1, -1, 2, -2, …
+    out[along(n)] = portal;
+  }
+  return out;
+}
+
+// A portal's edge is always a wall as well.
+function wallPortals(out) {
+  for (const [path, portals] of Object.entries(out)) {
+    if (!path.endsWith('/portals') || !portals) continue;
+    const walls = path.replace(/portals$/, 'walls');
+    out[walls] = { ...out[walls], ...Object.fromEntries(Object.keys(portals).map(k => [k, true])) };
+  }
+  return out;
+}
+
 // A prepared reveal's squares: as other squares, but never none at all.
 function regridReveal(cells, from, to, size) {
   const out = regridCells(cells, from, to, size);
@@ -74,21 +99,23 @@ function regridReveal(cells, from, to, size) {
 }
 
 // What a room has stored by square → {<path from the campaign>: value or null}.
-// room: {fog, walls, tints, reveals}, as stored.
-export function bySquare(mapId, { fog, walls, tints, reveals }) {
+// room: {fog, walls, tints, portals, reveals}, as stored.
+export function bySquare(mapId, { fog, walls, tints, portals, reveals }) {
   const out = { [`maps/${mapId}/fog`]: fog ?? null, [`maps/${mapId}/walls`]: walls ?? null, [`maps/${mapId}/tints`]: tints ?? null };
+  if (portals) out[`maps/${mapId}/portals`] = portals;
   for (const [id, r] of Object.entries(reveals || {})) if (r.cells) out[`reveals/${mapId}/${id}/cells`] = r.cells;
   return out;
 }
 
 // The same places on another grid.
 export function regrid(stored, from, to, size) {
-  return Object.fromEntries(Object.entries(stored).map(([path, value]) => {
+  return wallPortals(Object.fromEntries(Object.entries(stored).map(([path, value]) => {
     if (!value) return [path, null];
     const moved = path.endsWith('/walls') ? regridWalls(value, from, to)
+      : path.endsWith('/portals') ? regridPortals(value, from, to)
       : path.endsWith('/cells') ? regridReveal(value, from, to, size) : regridCells(value, from, to, size);
     return [path, Object.keys(moved).length ? moved : null];
-  }));
+  })));
 }
 
 const flat = v => JSON.stringify(Object.entries(v || {}).sort(([a], [b]) => (a < b ? -1 : 1)));
@@ -100,5 +127,5 @@ export function regridBack({ before, written, now, grid, old, size }) {
   const back = regrid(now, grid, old, size);
   for (const path of Object.keys(back))
     if (path in written && flat(now[path]) === flat(written[path])) back[path] = before[path];
-  return back;
+  return wallPortals(back);
 }

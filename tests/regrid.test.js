@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { regridCells, regridWalls, regrid, regridBack, bySquare, sameSquares } from '../js/regrid.js';
+import { regridCells, regridWalls, regrid, regridBack, bySquare, sameSquares, regridPortals } from '../js/regrid.js';
 import { allCellKeys } from '../js/fogLogic.js';
 import { wallKeysBetween } from '../js/walls.js';
 
@@ -72,4 +72,18 @@ test('back again: untouched things get exactly what they had, later ones go alon
   assert.deepEqual(back['maps/m/fog'], before['maps/m/fog']);
   assert.ok(back['maps/m/walls'].h_8_4 && back['maps/m/walls'].h_9_4);
   assert.ok(!('reveals/m/gone/cells' in back)); // deleted since: not brought back
+});
+
+test('portals move with their walls, stay walls, and never share an edge', () => {
+  const a = { pair: 'p', side: 1, to: 'm' }, b = { pair: 'q', side: -1, to: 'm' };
+  const stored = bySquare('m', { walls: { h_2_2: true, h_3_2: true }, portals: { h_2_2: a, h_3_2: b } });
+  const finer = regrid(stored, grid(50), grid(25), size);
+  assert.deepEqual(Object.values(finer['maps/m/portals']), [a, b]);
+  const coarser = regrid(stored, grid(50), grid(100), size);
+  assert.deepEqual(coarser['maps/m/portals'], { h_1_1: a, h_2_1: b });
+  for (const out of [finer, coarser])
+    for (const key of Object.keys(out['maps/m/portals'])) assert.ok(out['maps/m/walls'][key], key);
+  const back = regridBack({ before: stored, written: coarser, now: coarser, grid: grid(100), old: grid(50), size });
+  assert.deepEqual(back, stored);
+  assert.deepEqual(Object.keys(regridPortals({ v_3_1: a, v_3_2: b, v_3_3: a }, grid(20), grid(200))).length, 3);
 });
