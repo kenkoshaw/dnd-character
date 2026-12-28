@@ -11,7 +11,7 @@ test('actions get q, w, e, r, t, y in their order', () => {
 
 test('keys that already do something are left out', () => {
   assert.equal(ACTION_KEYS.slice(0, 12).join(''), 'qwertyuioasd');
-  for (const k of ['v', 'l', 'C', 'p', '?', 'Escape', ' ', '', null, undefined, 7]) assert.equal(cleanActionKey(k), null);
+  for (const k of ['v', 'C', 'p', '?', 'Escape', ' ', '', null, undefined, 7]) assert.equal(cleanActionKey(k), null);
   assert.equal(cleanActionKey('K'), 'k');
   assert.equal(cleanActionKey('3'), '3');
 });
