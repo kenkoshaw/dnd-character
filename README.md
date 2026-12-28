@@ -141,18 +141,29 @@ with HP tracking, live token movement with distance rulers.
   On your own screen the map stays in view, with a strip on the right saying what is up. A title
   card fills every screen, yours too, for 7 seconds and then goes by itself. **Preview** shows
   you how one looks before anyone else sees it. A change to one that is up reaches the players when you show it again.
-- Atmosphere (🌙 or **A**, DM only): the light, weather, ambience and music of the room on screen.
-  Light is dusk, moonlight, torchlight (a flickering light round each character, 40 ft) or darkness
-  (15 ft); weather is rain, snow or mist; ambience is rain, wind, a cave, a campfire or the night;
-  music is dread, wonder or battle drums. You see and hear each choice at once, the players
-  after **Save**; closing the panel without saving puts the old one back. Every room keeps its own, so
-  you can prepare them, and whoever looks at a room sees and hears that room's. It is a look and
-  a sound only: it hides nothing, changes no rule, and lights shine through walls. Your own
-  screen stays lighter, to work by. It lies under the fog, so it doesn't show how big the
-  map is. Everyone sets their own volume for music and ambience (players: 🎵 at the top right; the DM: in the
-  panel), and 🔊/🔇 turns them off with every other sound. A browser plays nothing until
-  the first click or key press after the page opens. To use your own recordings, replace the
-  files in `sounds/ambience/`; how to add one is in `js/fx/recordings.js`.
+- Atmosphere (🌙 or **A**, DM only): the light, weather, ambience and music of the room on screen,
+  each with its own bar. You see and hear every change at once, the players after **Save**;
+  closing the panel without saving puts the old one back. Every room keeps its own, so you
+  can prepare them, and whoever looks at a room sees and hears that room's.
+  - **Map light**: dawn or dusk, moonlight or darkness over the whole map. At strength 0 the map
+    has its own colours, 50 is the normal look and 100 twice that. Your own screen
+    stays lighter, to work by.
+  - **Torchlight**: every character carries a torch, or none does, and **Place torches** puts more
+    on the map: click for one after another, Esc when done. While the panel is open, click a placed torch to
+    put it out or light it, drag it to move it, and right-click it (or drag it off the map) to take it away.
+    One on a square under fog stays out, on your screen too, until you reveal that square. Players see
+    the light only, never a mark for the torch. The bar is how far all of them reach, 5 to 80 ft.
+    Walls stop torchlight, so taking a wall down like a door lets it through; players don't see the walls,
+    but they do see where the light ends. Torches show once a map light dims the map.
+  - **Weather**: rain, snow or mist, up to twice as thick as normal.
+  - **Ambience** (rain, wind, a cave, a campfire, the night) and **Music** (dread, wonder, battle drums):
+    the bar is how loud the room is for everyone. On top of that each person has a volume for
+    each of the two (players: 🎵 at the top right; the DM: at the bottom of the panel), and 🔊/🔇 turns them off
+    with every other sound. A browser plays nothing until the first click or key press after the page opens.
+    To use your own recordings, replace the files in `sounds/ambience/`; how to add one is in `js/fx/recordings.js`.
+
+  It is a look and a sound only: it hides nothing and changes no rule. It lies under
+  the fog, so it doesn't show how big the map is.
 - Boards: click a token to open its board on the right; click it again or ✕ to
   close it. Your own board (**C**) has your health, attacks and other actions,
   and *Edit my character*. On a monster, players see its name and picture, and

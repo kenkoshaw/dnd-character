@@ -50,7 +50,7 @@ python3 -m http.server 8080                            # serve the site; there i
 - An attack's area (`js/area.js`) comes from the attack, never from the effect that plays.
 - The board never rolls dice or works out damage. In a battle the attacker types what they rolled before the effect plays; outside one, attacks change no health.
 - The campaign owner's browser takes typed damage off (`js/damageOps.js`), because players may not write monsters or each other's characters. It claims the event first (`store.claim`), so that two open windows don't do it twice.
-- Walls block movement and attacks. Only the DM sees them.
+- Walls block movement, attacks and torchlight. Only the DM sees them.
 - A player must not be able to tell hidden map from no map: fog is the page's background colour, and their view reaches only as far as the revealed squares and a border of a set size on screen (`VIEW_BORDER` in `js/geometry.js`, `refreshArea` in `js/campaign.js`).
 - A drag in progress is shown to the DM only (`setCarried` in `js/render/tokenLayer.js`): it streams to `drags`, and the token's position is written on release. A token whose position changes drifts there in a straight line (`js/drift.js`).
 - Fog is painted in a session (`ctx.fogSession`). Players get it all at once when the DM presses **Finished**.
@@ -79,7 +79,7 @@ python3 -m http.server 8080                            # serve the site; there i
 | Health to set on D&D Beyond after a battle | `js/healthReminder.js`, `js/ui/healthReminder.js` |
 | Prepared reveals | `js/reveals.js`, `js/revealOps.js`, `js/ui/revealPanel.js` (the DM's list), `js/tools/revealTool.js` (painting one; shares `js/tools/brush.js` with fog), `js/render/revealLayer.js` |
 | The DM's private pins | `js/pins.js`, `js/pinOps.js`, `js/ui/pinPanel.js` (list and note), `js/render/pinLayer.js`, `js/tools/pinTool.js` (placing, dragging) |
-| A room's light, weather, ambience and music | `js/atmosphere.js` (the choices), `js/render/atmosphereLayer.js` (light and weather), `js/fx/ambience.js` (loops), `js/ui/atmospherePanel.js` |
+| A room's light, weather, ambience and music | `js/atmosphere.js` (the choices and strengths), `js/light.js` (where walls stop torchlight), `js/render/atmosphereLayer.js` (light and weather), `js/tools/torchTool.js` (placing torches), `js/fx/ambience.js` (loops), `js/ui/atmospherePanel.js` |
 | Tinted squares | `js/tints.js` (the colours and shades), `js/tools/tintTool.js` (painting; shares `js/tools/brush.js` with fog), `js/render/tintLayer.js` |
 | Handouts | `js/handouts.js`, `js/handoutOps.js`, `js/ui/handoutPanel.js` (the DM's list and form), `js/ui/handoutView.js` (on screen) |
 | D&D Beyond | `js/ddb.js` (maths), `js/ddbSync.js` (network), `workers/ddb-proxy/` |

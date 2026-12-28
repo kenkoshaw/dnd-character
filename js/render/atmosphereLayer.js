@@ -1,9 +1,12 @@
 // The light and weather of the room on screen, and its ambience (js/atmosphere.js).
 // Both lie on the map and the NPCs but under the fog, exactly as big as the map:
 // for a player hidden map stays the page's own colour, so they give away nothing
-// about its size. Characters are above the fog and never darkened.
+// about its size. Characters are above the fog and never darkened. Torchlight, from
+// characters and from the DM's spots, shines in the map's light as far as the walls let it.
 import { ctx } from '../campaign.js';
-import { cleanAtmosphere, glowFeet } from '../atmosphere.js';
+import { cleanAtmosphere, lightColor, NORMAL } from '../atmosphere.js';
+import { litOutline, burning } from '../light.js';
+import { sameKeys } from '../walls.js';
 import { setAmbience } from '../fx/ambience.js';
 
 const TILE_PX = 512;
@@ -47,8 +50,13 @@ const wisp = (g, random) => {
   g.fillStyle = puff;
   g.fillRect(-r, -r, r * 2, r * 2);
 };
-// Two sheets each, near and far, painted the first time they are needed.
-const SHEETS = { rain: [[70, drop], [110, drop]], snow: [[55, flake], [90, flake]], mist: [[16, wisp], [16, wisp]] };
+// Two sheets each, near and far, and two more that come in above normal strength.
+// Painted the first time they are needed.
+const SHEETS = {
+  rain: [[70, drop], [110, drop], [80, drop], [110, drop]],
+  snow: [[55, flake], [90, flake], [60, flake], [90, flake]],
+  mist: [[16, wisp], [16, wisp], [16, wisp], [16, wisp]],
+};
 const painted = {};
 const sheets = weather => painted[weather] ??= SHEETS[weather].map(([count, draw], i) => tile(count, 7919 * (i + 1), draw));
 
@@ -62,10 +70,11 @@ export function createAtmosphereLayer(worldEl, fogEl) {
   };
   const weatherEl = add('atmosphere-weather');
   const lightEl = add('atmosphere-light');
-  let shownRoom = null, light = null;
+  let shownRoom = null, shownColor = null;
+  let torch = null;        // {ft, characters, spots} while there is torchlight to draw
   let draft = null; // {room, atmosphere}: what the DM is trying out, seen and heard here only
   let hideTimer = null, frame = null;
-  let onRoom = () => {};
+  let onRoom = () => {}, onRefresh = () => {};
   let disposed = false; // a panel that closes afterwards must not start the music again
 
   const saved = () => cleanAtmosphere(ctx.rooms.find(r => r.id === ctx.viewMapId)?.atmosphere);
@@ -78,13 +87,16 @@ export function createAtmosphereLayer(worldEl, fogEl) {
     shownRoom = room;
     const now = !room ? cleanAtmosphere(null) : draft ? draft.atmosphere : saved();
     worldEl.style.setProperty('--cell', `${ctx.grid?.cellPx || 50}px`);
-    drawWeather(now.weather);
-    drawLight(now.light, moved);
+    drawWeather(now.weatherAt ? now.weather : null, now.weatherAt / NORMAL);
+    drawLight(now, moved);
     setAmbience(now);
-    if (moved) onRoom();
+    if (moved) onRoom(); else onRefresh();
   }
 
-  function drawWeather(weather) {
+  // strength: 1 is normal, 2 the most
+  function drawWeather(weather, strength) {
+    weatherEl.style.setProperty('--strength', strength);
+    weatherEl.style.setProperty('--more', Math.max(0, strength - 1));
     if ((weatherEl.dataset.weather || null) === weather) return;
     weatherEl.hidden = !weather;
     weatherEl.dataset.weather = weather || '';
@@ -97,54 +109,74 @@ export function createAtmosphereLayer(worldEl, fogEl) {
   }
 
   // at once: another room opened, so there is nothing to change from
-  function drawLight(next, atOnce) {
-    lightEl.classList.toggle('for-dm', ctx.role?.kind === 'dm');
-    if (next === light && !atOnce) return;
-    light = next;
-    clearTimeout(hideTimer);
-    if (light) {
-      if (lightEl.hidden) { lightEl.hidden = false; lightEl.offsetWidth; } // drawn once as daylight, to fade from
-      if (glowFeet(light)) follow();
-    } else if (!lightEl.hidden) {
-      hideTimer = setTimeout(() => { lightEl.hidden = true; }, atOnce ? 0 : CHANGE_MS);
-    }
+  function drawLight(now, atOnce) {
+    const color = lightColor(now.light, now.lightAt, ctx.role?.kind === 'dm');
     lightEl.classList.toggle('at-once', atOnce);
-    lightEl.dataset.light = light || '';
-    const glow = glowFeet(light);
-    if (glow) lightEl.style.setProperty('--glow', glow / 5);
+    lightEl.classList.toggle('trying', Boolean(draft)); // keeps up with the DM's slider
+    const css = color ? `rgb(${color})` : null;
+    if (css !== shownColor || atOnce) {
+      shownColor = css;
+      clearTimeout(hideTimer);
+      if (css && lightEl.hidden) { lightEl.hidden = false; lightEl.offsetWidth; } // drawn once as daylight, to fade from
+      if (!css && !lightEl.hidden) hideTimer = setTimeout(() => { lightEl.hidden = true; }, atOnce ? 0 : CHANGE_MS);
+      lightEl.style.backgroundColor = css || '#fff';
+    }
+    lightEl.dataset.light = css ? now.light : '';
+    // In full daylight a torch adds nothing, so there is none to draw.
+    torch = css && ctx.grid?.cellPx > 0 && (now.torches || now.spots.length)
+      ? { ft: now.torchFt, characters: now.torches, spots: burning(now.spots, ctx.revealed, ctx.grid) } : null;
+    follow();
   }
 
-  // A light goes with each character on the map, also while it is dragged or drifts.
-  const glows = new Map(); // character id → its element
+  // The torches: a glow each, cut off where walls stand in the way. A character's
+  // goes with their token, also while it is dragged or drifts.
+  const glows = new Map(); // 'char:<id>' | 'spot:<id>' → {el, now: what it was drawn from}
+  let walls = new Set(), wallsRead = 0; // counts up when the walls really change
   function follow() {
     cancelAnimationFrame(frame);
-    if (!glowFeet(light)) { for (const el of glows.values()) el.remove(); glows.clear(); return; }
-    frame = requestAnimationFrame(follow);
-    const seen = new Set();
-    for (const token of worldEl.querySelectorAll('#characters .token')) {
-      const id = token.dataset.charId;
-      seen.add(id);
-      let el = glows.get(id);
-      if (!el) {
-        el = document.createElement('div');
-        el.append(document.createElement('i'));
-        el.style.setProperty('--n', glows.size);
-        lightEl.append(el);
-        glows.set(id, el);
+    const lights = [];
+    if (torch) {
+      if (walls !== ctx.walls) { if (!sameKeys(walls, ctx.walls)) wallsRead++; walls = ctx.walls; }
+      for (const s of torch.spots) lights.push([`spot:${s.id}`, s.x, s.y]);
+      if (torch.characters) {
+        frame = requestAnimationFrame(follow);
+        for (const token of worldEl.querySelectorAll('#characters .token')) {
+          const [dx = 0, dy = 0] = getComputedStyle(token).translate.split(' ').map(v => parseFloat(v) || 0); // its drift
+          const half = parseFloat(token.style.width) / 2;
+          lights.push([`char:${token.dataset.charId}`, parseFloat(token.style.left) + half + dx, parseFloat(token.style.top) + half + dy]);
+        }
       }
-      const [dx = 0, dy = 0] = getComputedStyle(token).translate.split(' ').map(v => parseFloat(v) || 0); // its drift
-      const half = parseFloat(token.style.width) / 2;
-      const at = `${(parseFloat(token.style.left) + half + dx).toFixed(1)}px ${(parseFloat(token.style.top) + half + dy).toFixed(1)}px`;
-      if (el.style.translate !== at) el.style.translate = at;
     }
-    for (const [id, el] of glows) if (!seen.has(id)) { el.remove(); glows.delete(id); }
+    const seen = new Set();
+    for (const [key, x, y] of lights) { seen.add(key); shine(key, x, y); }
+    for (const [key, { el }] of glows) if (!seen.has(key)) { el.remove(); glows.delete(key); }
+  }
+  function shine(key, x, y) {
+    let glow = glows.get(key);
+    if (!glow) {
+      const el = document.createElement('div');
+      el.dataset.torch = key;
+      el.append(document.createElement('i'));
+      el.style.setProperty('--n', glows.size);
+      lightEl.append(el);
+      glows.set(key, glow = { el });
+    }
+    const reach = torch.ft / 5 * ctx.grid.cellPx;
+    const now = [x.toFixed(1), y.toFixed(1), reach, wallsRead, ctx.grid.cellPx, ctx.grid.offX, ctx.grid.offY].join();
+    if (glow.now === now) return;
+    glow.now = now;
+    glow.el.style.setProperty('--reach', `${reach}px`);
+    glow.el.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
+    const outline = litOutline({ x, y }, reach, ctx.walls, ctx.grid);
+    glow.el.style.clipPath = outline ? `polygon(${outline.map(([px, py]) => `${(px + reach).toFixed(1)}px ${(py + reach).toFixed(1)}px`).join()})` : '';
   }
 
   return {
     refresh, saved,
     // atmosphere: to try out on this screen, or null to go back to what is saved
     preview: atmosphere => { draft = atmosphere && { room: ctx.viewMapId, atmosphere }; refresh(); },
-    onRoomChange: fn => { onRoom = fn; },
+    // room: another one opened; other: anything else may have changed, the fog too
+    listen: (room, other) => { onRoom = room; onRefresh = other; },
     dispose: () => {
       disposed = true;
       cancelAnimationFrame(frame);

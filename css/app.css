@@ -122,45 +122,50 @@ button { cursor: pointer; }
 /* a room's light and weather (atmosphereLayer.js), under the fog. --cell: one square of the map */
 .atmosphere-weather, .atmosphere-light { width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
 .atmosphere-weather { container-type: size; }
-.atmosphere-weather[data-weather=rain] { background: rgba(38, 54, 84, .22); }
-.atmosphere-weather[data-weather=snow] { background: rgba(220, 230, 245, .14); }
-.atmosphere-weather[data-weather=mist] { background: rgba(205, 212, 222, .16); }
-.atmosphere-weather > div { position: absolute; inset: 0; --tile: calc(var(--cell) * 9); }
-.atmosphere-weather > div + div { --tile: calc(var(--cell) * 6); }
+.atmosphere-weather[data-weather=rain] { background: rgba(38, 54, 84, calc(.22 * var(--strength))); }
+.atmosphere-weather[data-weather=snow] { background: rgba(220, 230, 245, calc(.14 * var(--strength))); }
+.atmosphere-weather[data-weather=mist] { background: rgba(205, 212, 222, calc(.16 * var(--strength))); }
+.atmosphere-weather > div { position: absolute; inset: 0; --tile: calc(var(--cell) * 9); opacity: min(1, var(--strength)); }
+.atmosphere-weather > div:nth-child(2n) { --tile: calc(var(--cell) * 6); }
+.atmosphere-weather > div:nth-child(n + 3) { --tile: calc(var(--cell) * 7.4); opacity: var(--more); } /* above normal strength only */
 .atmosphere-weather i { position: absolute; inset: calc(var(--tile) * -1) 0 0; background-size: var(--tile) var(--tile); animation: weather-fall 1s linear infinite; }
 [data-weather=rain] > div { inset: 0 -22cqh; transform: skewX(-12deg); }
-[data-weather=rain] > div + div i { animation-duration: .8s; opacity: .7; }
+[data-weather=rain] > div:nth-child(2n) i { animation-duration: .8s; opacity: .7; }
 [data-weather=snow] > div { inset: 0 calc(var(--cell) * -1); animation: weather-sway 7s ease-in-out infinite alternate; }
 [data-weather=snow] i { animation-duration: 11s; }
-[data-weather=snow] > div + div { animation-duration: 9s; animation-direction: alternate-reverse; }
-[data-weather=snow] > div + div i { animation-duration: 13s; opacity: .7; }
+[data-weather=snow] > div:nth-child(2n) { animation-duration: 9s; animation-direction: alternate-reverse; }
+[data-weather=snow] > div:nth-child(2n) i { animation-duration: 13s; opacity: .7; }
 [data-weather=mist] > div { --tile: calc(var(--cell) * 18); }
-[data-weather=mist] > div + div { --tile: calc(var(--cell) * 13); }
+[data-weather=mist] > div:nth-child(2n) { --tile: calc(var(--cell) * 13); }
 [data-weather=mist] i { inset: 0 0 0 calc(var(--tile) * -1); animation: weather-roll 70s linear infinite; }
-[data-weather=mist] > div + div i { inset: 0 calc(var(--tile) * -1) 0 0; animation: weather-roll-back 55s linear infinite; }
+[data-weather=mist] > div:nth-child(2n) i { inset: 0 calc(var(--tile) * -1) 0 0; animation: weather-roll-back 55s linear infinite; }
 @keyframes weather-fall { to { transform: translateY(var(--tile)); } }
 @keyframes weather-roll { to { transform: translateX(var(--tile)); } }
 @keyframes weather-roll-back { to { transform: translateX(calc(var(--tile) * -1)); } }
 @keyframes weather-sway { from { translate: calc(var(--cell) * -.6) 0; } to { translate: calc(var(--cell) * .6) 0; } }
-/* multiplied with the map: white changes nothing. The DM's own screen stays lighter, to work by */
+/* multiplied with the map: white changes nothing. Its colour comes from atmosphere.js; torches (light.js) brighten it */
 .atmosphere-light { background: #fff; mix-blend-mode: multiply; transition: background-color 1.5s; }
+.atmosphere-light.trying { transition-duration: .2s; }
 .atmosphere-light.at-once { transition: none; }
-.atmosphere-light[data-light=dusk] { background: #d9a183; }
-.atmosphere-light[data-light=moon] { background: #6e82bc; }
-.atmosphere-light[data-light=torch] { background: #2e2a3a; }
-.atmosphere-light[data-light=dark] { background: #383a4a; }
-.atmosphere-light.for-dm[data-light=moon] { background: #8797c6; }
-.atmosphere-light.for-dm[data-light=torch] { background: #67617c; }
-.atmosphere-light.for-dm[data-light=dark] { background: #55576b; }
-.atmosphere-light > div { position: absolute; left: 0; top: 0; width: 0; height: 0; }
-.atmosphere-light i { position: absolute; --r: calc(var(--cell) * var(--glow)); left: calc(var(--r) * -1); top: calc(var(--r) * -1); width: calc(var(--r) * 2); height: calc(var(--r) * 2); border-radius: 50%; }
-[data-light=torch] i { background: radial-gradient(closest-side, #fff0d2, rgba(255, 216, 160, .92) 45%, rgba(255, 170, 95, .35) 75%, rgba(255, 150, 80, 0)); animation: torch-flicker 2.7s ease-in-out calc(var(--n) * -.9s) infinite; }
-[data-light=dark] i { background: radial-gradient(closest-side, rgba(190, 196, 220, .75), rgba(150, 156, 185, 0)); }
+.atmosphere-light > div { position: absolute; left: calc(var(--reach) * -1); top: calc(var(--reach) * -1); width: calc(var(--reach) * 2); height: calc(var(--reach) * 2); mix-blend-mode: screen; }
+.atmosphere-light i { position: absolute; inset: 0; background: radial-gradient(closest-side, #fff0d2, #eec088 45%, #6a4526 75%, #000); animation: torch-flicker 2.7s ease-in-out calc(var(--n) * -.9s) infinite; }
 @keyframes torch-flicker { 0%, 100% { transform: scale(1); opacity: 1; } 18% { transform: scale(.97); opacity: .92; } 31% { transform: scale(1.01); opacity: .98; } 52% { transform: scale(.98); opacity: .9; } 74% { transform: scale(1.015); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .atmosphere-weather > div, .atmosphere-weather i, .atmosphere-light i { animation: none !important; } }
 .mood { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
 .mood b { flex: 0 0 100%; font-size: 12px; color: #aaa; }
 .popover .mood button { margin: 0; font-size: 12px; }
+.popover .mood label { flex: 0 0 100%; display: flex; align-items: center; gap: 8px; margin: 2px 0 0; }
+.mood label > span { flex: 0 0 58px; }
+.mood label > output { flex: 0 0 34px; text-align: right; }
+.popover .mood input[type=range] { flex: 1; min-width: 0; }
+.mood label:has(input:disabled) { opacity: .4; }
+.mood .help { margin: 0; }
+.mood-save { position: sticky; bottom: -14px; margin: 0 -14px; padding: 4px 14px 10px; background: #26262e; }
+.popover details summary { font-size: 12px; color: #aaa; cursor: pointer; }
+/* the DM's torches, while the panel is open: to light, move and take away */
+.torch-mark { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; scale: calc(1 / var(--zoom, 1)); display: grid; place-items: center; border: 2px solid #ffc46b; border-radius: 50%; background: rgba(20, 20, 26, .85); font-size: 14px; cursor: grab; z-index: 12; }
+.torch-mark.unlit { filter: grayscale(1); border-style: dashed; }
+.torch-mark.held, #viewport:is([data-tool], .aiming, .panning) .torch-mark { pointer-events: none; }
 .popover .mood [aria-pressed=true] { background: #4a72b0; color: #fff; }
 #overlay { pointer-events: none; overflow: visible; z-index: 10; }
 #fx { width: 0; height: 0; pointer-events: none; z-index: 8; }
