@@ -163,9 +163,9 @@ test('NPC skills: the DM edits and deletes them; others only look', async ({ bro
   await answer('Delete').click();
   await expect(skill('Bite')).toHaveCount(0);
   expect(await dbRead(`campaigns/${cid}/monsterLibrary/gob/attacks`)).toBeNull();
-  await skill('Shove').click(); // every NPC's: nothing to change
+  await skill('Shove').click(); // every NPC's: nothing to change but its key
   await expect(pop).toBeVisible();
-  await expect(pop.getByRole('button')).toHaveCount(0);
+  await expect(pop.getByRole('button')).toHaveText(['Change key']);
   await dm.keyboard.press('Escape');
 
   // someone else's character: what it does, but no aim, edit or delete

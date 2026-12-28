@@ -131,7 +131,7 @@ test('fog: a player sees only the revealed part, as large as it grows, once the 
   expect(await seen()).toBe(16 * 4);
 
   // ---- rulers under fog are the DM's own business ----
-  await dm.keyboard.press('r');
+  await dm.getByRole('button', { name: 'Ruler' }).click();
   const a = await mapPoint(dm, ...middle(2, 12)), b = await mapPoint(dm, ...middle(8, 12)), c = await mapPoint(dm, ...middle(9, 6));
   await dm.mouse.move(a.x, a.y);
   await dm.mouse.down();

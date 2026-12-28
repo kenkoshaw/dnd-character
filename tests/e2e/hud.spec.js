@@ -42,7 +42,7 @@ test('hud: hints on hover, hotkeys, one tool at a time, panels on the right', as
   await expect(dm.locator('.hint')).toHaveCount(0);
 
   // hotkeys: one tool at a time, Esc back to moving
-  for (const [key, name] of [['w', 'wall'], ['r', 'measure'], ['v', 'move'], ['r', 'measure'], ['Escape', 'move'], ['f', 'fog'], ['Escape', 'move']]) {
+  for (const [key, name] of [['w', 'wall'], ['v', 'move'], ['w', 'wall'], ['r', 'wall'], ['Escape', 'move'], ['f', 'fog'], ['Escape', 'move']]) {
     await dm.keyboard.press(key);
     await expect(tool(dm)).toHaveCount(1);
     await expect(tool(dm)).toHaveAttribute('data-tool', name);
@@ -67,7 +67,7 @@ test('hud: hints on hover, hotkeys, one tool at a time, panels on the right', as
   const at = () => player.locator('#characters .token').boundingBox();
   const before = await at();
   const from = { x: 8.5 * MAP.cell, y: 6.5 * MAP.cell }, to = { x: 10.5 * MAP.cell, y: 6.5 * MAP.cell };
-  await player.keyboard.press('r');
+  await player.getByRole('button', { name: 'Ruler' }).click(); // it has no key
   await dragMap(player, from, to);
   await player.waitForTimeout(200);
   expect(await at()).toEqual(before);

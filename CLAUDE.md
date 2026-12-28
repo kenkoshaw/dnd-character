@@ -48,6 +48,7 @@ python3 -m http.server 8080                            # serve the site; there i
 
 - One square is 5 ft. Movement and attack range count 5 ft per square, diagonals included (`distanceFt`). The ruler tool measures the straight line to the nearest foot (`straightFt`).
 - An attack's area (`js/area.js`) comes from the attack, never from the effect that plays.
+- An action's key is held to aim and let go to fire (`js/ui/hotkeys.js`). It goes before a tool with the same key. A new key for a player's tool must be added to `TAKEN` in `js/actionKeys.js`.
 - The board never rolls dice or works out damage. In a battle the attacker types what they rolled before the effect plays; outside one, attacks change no health.
 - The campaign owner's browser takes typed damage off (`js/damageOps.js`), because players may not write monsters or each other's characters. It claims the event first (`store.claim`), so that two open windows don't do it twice.
 - Walls block movement, attacks and torchlight. Only the DM sees them.
@@ -83,11 +84,9 @@ python3 -m http.server 8080                            # serve the site; there i
 | A room's light, weather, ambience and music | `js/atmosphere.js` (the choices and strengths), `js/light.js` (where walls stop torchlight), `js/render/atmosphereLayer.js` (light and weather), `js/tools/torchTool.js` (placing torches), `js/fx/ambience.js` (loops), `js/ui/atmospherePanel.js` |
 | Tinted squares | `js/tints.js` (the colours and shades), `js/tools/tintTool.js` (painting; shares `js/tools/brush.js` with fog), `js/render/tintLayer.js` |
 | Handouts | `js/handouts.js`, `js/handoutOps.js`, `js/ui/handoutPanel.js` (the DM's list and form), `js/ui/handoutView.js` (on screen) |
-<<<<<<< HEAD
 | The beginner's tutorial | `tutorial/index.html` (no scripts), `tutorial/pictures/` |
-=======
 | "New version, click to reload" | `js/version.js` (which release runs, what to fetch), `js/ui/updateNotice.js` |
->>>>>>> origin/main
+| Keys of actions | `js/actionKeys.js` (which action has which), `holdAction` in `js/ui/tokenBoard.js`, `hold` in `js/tools/attackTool.js` |
 | D&D Beyond | `js/ddb.js` (maths), `js/ddbSync.js` (network), `workers/ddb-proxy/` |
 
 ## Database

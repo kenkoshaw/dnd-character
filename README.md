@@ -193,6 +193,13 @@ the sign-in screen, the lobby and the **?** list on the board.
   everyone else sees it once you press **Save**. Take damage
   on D&D Beyond, then press **Resync**. The DM can resync anyone with ↻ in
   ⚙ Settings. Needs the one-off proxy setup in `docs/ddb-proxy-setup.md`.
+- Action keys: your actions have the keys **Q W E R T Y…** in the order of your
+  board (V, L, C and P are left out: they do something else). Hold a key to aim
+  with the mouse, let go to fire; your board needn't be open. A quick tap, Esc,
+  a right-click or leaving the window fires nothing. The DM's keys are those of
+  the NPC whose board is open, and go before a tool with the same letter.
+  Each card shows its key. To give an action another, click its card, then
+  **Change key**; if another action has that key, they swap. An NPC's keys hold for every one of its kind.
 - Skills: open your board (or, as the DM, a monster's). Each attack is a card
   with the picture of its effect; hover it for its distance and damage roll,
   and rest the mouse on it for a second to see the effect play in the picture.
@@ -257,7 +264,7 @@ the sign-in screen, the lobby and the **?** list on the board.
   it, in your health ring's colour with your character's name (yellow for the
   DM). Each player has one pin at a time: a new ping replaces the last.
 - The DM's rulers that start or end under fog are not shown to players.
-- Measure: press 📏 (**R**), then press and drag on the map. A blue ruler shows the
+- Measure: press 📏, then press and drag on the map. A blue ruler shows the
   straight-line distance to the nearest foot, from any point to any point; everyone
   sees it, and it goes when you let go. Esc puts the ruler away.
 - Hover any token to see its name, and its health if you may.

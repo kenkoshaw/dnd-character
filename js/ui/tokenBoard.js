@@ -11,6 +11,7 @@ import { monsterAttackList, chosenEffect, characterLook, lookWrites, skillEdit, 
 import { effectIcon } from '../fx/icons.js';
 import { charDataPath } from '../paths.js';
 import { setAttackHidden } from '../ddbSync.js';
+import { actionKeys, actionKeyWrites } from '../actionKeys.js';
 import { createSkillPopup } from './skillPopup.js';
 import { cellOf, cellKey } from '../geometry.js';
 import { typedAmount } from '../hp.js';
@@ -59,6 +60,7 @@ function open(rail, who, openMonsters) {
   rail.showPopover(p => {
     const el = document.createElement('div');
     el.className = 'board';
+    el.dataset.who = boardName(who);
     p.appendChild(el);
     let drawn = '';
     popup = createSkillPopup(skillHost(el, who));
@@ -72,7 +74,7 @@ function open(rail, who, openMonsters) {
       // Not under someone's fingers, nor over something typed and not used yet.
       if ((el.contains(field) && field.matches('input, select'))
         || [...el.querySelectorAll('input:not([type=checkbox])')].some(i => i.value !== i.defaultValue)) return;
-      const html = who.kind === 'char' ? characterHtml(who, data) : monsterHtml(size ? { ...data, size: size.picked } : data);
+      const html = who.kind === 'char' ? characterHtml(who, data) : monsterHtml(size ? { ...data, size: size.picked } : data, who);
       if (html === drawn) return;
       const wasOpen = el.querySelector('details')?.open;
       el.innerHTML = drawn = html;
@@ -83,7 +85,7 @@ function open(rail, who, openMonsters) {
     };
     el.addEventListener('focusout', () => setTimeout(() => { if (el.isConnected) refresh(); }));
     refresh();
-    ctx.tokenBoard = { refresh };
+    ctx.tokenBoard = { refresh, who };
     ctx.layers.tokens.select(who);
   }, {
     side: 'right', name: boardName(who),
@@ -94,15 +96,18 @@ function open(rail, who, openMonsters) {
 const head = (image, name) => `<div class="card-head"><img class="card-portrait" src="${esc(image)}" alt=""><h3>${esc(name)}</h3></div>`;
 const stats = rows => `<dl class="card-stats">${rows.filter(Boolean).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
 const hpBar = (cur, max) => `<div class="hpbar"><div style="width:${Math.max(0, Math.min(100, cur / max * 100)) || 0}%"></div></div>`;
-const cards = skills => `<div class="skills">${skills.map(s => `<button class="skill" data-key="${esc(s.key)}" aria-label="${esc(attackText(s, false))}"><img src="${effectIcon(s.effect, s.color)}" alt=""><span>${esc(s.name)}</span></button>`).join('')}</div>`;
+// keys: Map skill → its key, or null on a board that isn't theirs to use.
+const cards = (skills, keys) => `<div class="skills">${skills.map(s => {
+  const key = keys?.get(s.key)?.toUpperCase();
+  return `<button class="skill" data-key="${esc(s.key)}" aria-label="${esc(attackText(s, false))}"${key ? ` aria-keyshortcuts="${esc(key)}"` : ''}><img src="${effectIcon(s.effect, s.color)}" alt=""><span>${esc(s.name)}</span>${key ? `<kbd>${esc(key)}</kbd>` : ''}</button>`;
+}).join('')}</div>`;
+const KEYS_HELP = '<div class="help keys-help">Hold a key to aim, let go to fire.</div>';
 
 // ---- characters ----
 
-function characterHtml(who, ch) {
+// Everything the character can do, as [{name, act, attack: skill | null}]. act: a section's.
+function characterItems(ch) {
   const d = ch.ddb;
-  const linked = Boolean(d?.hp);
-  const eff = linked ? effective(d) : null;
-  const mine = isMine(who);
   const aimable = new Map(characterSkills(ch).map(a => [a.key, a]));
   // Characters synced before `ddb/actions` existed list their attacks only.
   const items = d?.actions
@@ -111,17 +116,27 @@ function characterHtml(who, ch) {
         .map(a => ({ name: a.name, act: a.act, attack: a.attack ? aimable.get(a.attack) : null }))
     : [...aimable.values()].filter(a => a.key !== SHOVE.key).map(a => ({ name: a.name, act: a.act, attack: a }));
   if (aimable.has(SHOVE.key)) items.push({ name: SHOVE.name, act: SHOVE.act, attack: aimable.get(SHOVE.key) });
+  return items.map(a => ({ ...a, act: SECTIONS.some(([k]) => k === a.act) ? a.act : 'S' }));
+}
+
+function characterHtml(who, ch) {
+  const d = ch.ddb;
+  const linked = Boolean(d?.hp);
+  const eff = linked ? effective(d) : null;
+  const mine = isMine(who);
+  const items = characterItems(ch), keys = mine ? keysOf(who, ch) : null;
   const section = ([act, title]) => {
-    const rows = items.filter(a => (SECTIONS.some(([k]) => k === a.act) ? a.act : 'S') === act);
+    const rows = items.filter(a => a.act === act);
     const skills = rows.filter(a => a.attack).map(a => a.attack);
     const plain = [...rows.filter(a => !a.attack).map(a => esc(a.name)), ...(act === 'A' ? [ALSO] : [])].join(', ');
-    return rows.length || plain ? `<label>${title}</label>${skills.length ? cards(skills) : ''}${plain ? `<div class="help">${skills.length ? 'Also: ' : ''}${plain}</div>` : ''}` : '';
+    return rows.length || plain ? `<label>${title}</label>${skills.length ? cards(skills, keys) : ''}${plain ? `<div class="help">${skills.length ? 'Also: ' : ''}${plain}</div>` : ''}` : '';
   };
   return `${head(tokenImage(ch), ch.name)}
     ${linked ? hpBar(eff.hpCur, eff.hpMax) : ''}
     ${stats([linked && ['Health', hpText(eff)], ['Walk', `${linked ? eff.walk ?? ch.speed : ch.speed} ft`],
       linked && eff.jumpLong !== null && ['Jump', `${eff.jumpLong} ft long · ${eff.jumpHigh} ft high`]])}
     ${CONDITIONS_HERE}
+    ${keys?.size ? KEYS_HELP : ''}
     ${SECTIONS.map(section).join('')}
     ${linked ? `<div class="help">From D&D Beyond · synced ${esc(ago(d.syncedAt))}</div>` : ''}
     ${isDm() ? '<button data-b="place">Move to…</button>' : ''}
@@ -132,7 +147,7 @@ function characterHtml(who, ch) {
 
 const monsterSkills = lib => [...monsterAttackList(lib), SHOVE].map(a => ({ ...a, act: null, save: false, effect: chosenEffect(a.effect, a) }));
 
-function monsterHtml(m) {
+function monsterHtml(m, who) {
   const lib = ctx.monsterLib[m.libRef];
   const top = head(lib.imageB64, lib.label);
   const hp = `${m.hp.cur}/${m.hp.max}`;
@@ -148,7 +163,8 @@ function monsterHtml(m) {
       <button data-b="damage">Damage</button><button data-b="heal">Heal</button></div>
     <label class="check"><input id="mbVis" type="checkbox" ${m.hpVisible ? 'checked' : ''}> Players see its health</label>
     ${CONDITIONS_HERE}
-    <label>Actions</label>${cards(monsterSkills(lib))}
+    ${KEYS_HELP}
+    <label>Actions</label>${cards(monsterSkills(lib), keysOf(who, m))}
     <button data-b="attacks">Edit attacks</button>
     <details><summary>Edit details</summary>
       <label for="mbName">Name</label><input id="mbName" maxlength="40" value="${esc(lib.label)}">
@@ -167,6 +183,29 @@ function monsterHtml(m) {
 
 const characterSkills = ch => boardActions(ch).map(a => ({ ...a, effect: chosenEffect(ch.attackFx?.[a.key], a), ...characterLook(ch, a.key) }));
 
+// The skills in the order the board shows them, and the key of each.
+const savedKeys = (who, data) => (who.kind === 'char' ? data : ctx.monsterLib?.[data.libRef])?.attackKeys;
+const inOrder = (who, data) => (who.kind === 'char'
+  ? SECTIONS.flatMap(([act]) => characterItems(data).filter(a => a.attack && a.act === act).map(a => a.attack))
+  : monsterSkills(ctx.monsterLib[data.libRef]));
+const keysOf = (who, data) => actionKeys(inOrder(who, data).map(s => s.key), savedKeys(who, data));
+
+// An action's key went down: a player's own character's, board open or not, or
+// for the DM those of the NPC whose board is open. hold: attackTool.js.
+// → { fire, cancel }, or null when no action has this key.
+export function holdAction(key, hold) {
+  const who = ctx.role?.kind === 'char' ? { kind: 'char', id: ctx.role.charId } : isDm() && ctx.tokenBoard?.who;
+  const data = who && (who.kind === 'monster' || isMine(who)) && find(who);
+  const id = data && [...keysOf(who, data)].find(([, k]) => k === key)?.[0];
+  if (!id) return null;
+  const nothing = { fire() {}, cancel() {} };
+  if (document.querySelector('.skill-pop.editing')) return nothing; // it would lose what is being changed
+  const card = () => document.querySelector(`.board[data-who="${CSS.escape(boardName(who))}"] .skill[data-key="${CSS.escape(id)}"]`);
+  const aim = hold(who, inOrder(who, data).find(s => s.key === id), () => card()?.classList.remove('on'));
+  if (aim) card()?.classList.add('on');
+  return aim || nothing;
+}
+
 // What the skill popup needs to know about this board and may do with it.
 function skillHost(el, who) {
   const char = who.kind === 'char';
@@ -184,6 +223,14 @@ function skillHost(el, who) {
     aim: allowed ? (skill, onEnd) => ctx.startAttack?.(who, skill, onEnd) ?? null : null,
     // A monster's shove is the same for all of them, so it isn't theirs to change.
     canEdit: skill => allowed && (char || skill.key !== SHOVE.key),
+    keyOf: skill => (allowed && find(who) ? keysOf(who, find(who)).get(skill.key) ?? null : null),
+    // key null: the one of its place on the board again
+    setKey(skill, key) {
+      const data = find(who);
+      if (!data) return Promise.resolve();
+      const writes = Object.entries(actionKeyWrites(savedKeys(who, data), skill.key, key)).map(([id, k]) => [`attackKeys/${id}`, k]);
+      return store.patch(char ? charDataPath(ctx.cid, who.id) : `campaigns/${ctx.cid}/monsterLibrary/${data.libRef}`, Object.fromEntries(writes));
+    },
     note: char ? '' : `Changes every ${lib()?.label ?? 'one of this kind'}.`,
     // → null when the typed range is no good
     save(skill, typed) {

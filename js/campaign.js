@@ -45,7 +45,7 @@ import { ensureRoomIndex } from './roomOps.js';
 import { bindMoveHere } from './ui/moveHere.js';
 import { bindUndoKey, resetMoves } from './moves.js';
 import { bindHotkeys, shortcutsHtml } from './ui/hotkeys.js';
-import { toggleBoard } from './ui/tokenBoard.js';
+import { toggleBoard, holdAction } from './ui/tokenBoard.js';
 import { applyPush } from './pushOps.js';
 import { applyDamage } from './damageOps.js';
 import { createMemberWatcher } from './accounts.js';
@@ -429,7 +429,7 @@ function startUi(root, role) {
 
   // ---- left: tools ----
   const tool = (name, icon, k, title, text, handler, showOptions) => {
-    rail.toolButton(name, icon, { name: title, text, keys: key(k, title, () => { if (rail.getTool() !== name) rail.setTool(name); }) });
+    rail.toolButton(name, icon, { name: title, text, keys: k && key(k, title, () => { if (rail.getTool() !== name) rail.setTool(name); }) });
     if (handler) toolCleanups.push(ctx.world.registerHandler(handler));
     if (showOptions) rail.onToolChange(t => { if (t === name) showOptions(); });
   };
@@ -456,7 +456,7 @@ function startUi(root, role) {
     wallTool.pointerHandler, wallTool.showOptions);
   }
   const measureTool = createMeasureTool(rail, viewport);
-  tool('measure', '📏', 'R', 'Ruler', 'Press and drag on the map to measure a distance in feet. Everyone sees it while you drag.',
+  tool('measure', '📏', null, 'Ruler', 'Press and drag on the map to measure a distance in feet. Everyone sees it while you drag.',
     measureTool.pointerHandler);
   if (isDm) rail.gap(); // on to what goes on the map
   const spells = createSpellPanel(rail);
@@ -526,6 +526,7 @@ function startUi(root, role) {
   const shortcuts = () => rail.togglePopover('shortcuts', () => rail.showPopover(p => {
     p.innerHTML = shortcutsHtml(keys, [
       ...(isDm ? [['[ ]', 'Brush smaller or bigger'], ['Ctrl/⌘', 'Reveal fog, erase walls or rub out a tint (hold)'], ['Ctrl/⌘ Z', 'While painting: undo the last stroke']] : []),
+      ['Q W E…', isDm ? "Hold to aim an NPC's action while its board is open, let go to fire. The key is on the action's card, and goes before a tool's" : "Hold to aim one of your actions, let go to fire. Its key is on its card"],
       ['Click', 'A token: open its board'], ['Ctrl/⌘ Z', isDm ? 'Undo your last move, kill, fog change, tint, reveal or deleted pin' : 'Undo your last move'], ['Arrows', 'Move the map'], ['Space', 'Drag the map with any tool (hold)'],
       ['Esc', 'Put the tool away, close the panel'],
     ]) + `<p class="help">New here? <a href="tutorial/#${isDm ? 'dm' : 'players'}" target="_blank">Open the step-by-step tutorial</a></p>`;
@@ -533,7 +534,7 @@ function startUi(root, role) {
   top('?', { name: 'Shortcuts', text: 'Every keyboard shortcut.', keys: key('?', 'This list', shortcuts) }, shortcuts);
   top('⏏', { name: ctx.meta?.owner === ctx.uid ? 'Switch role' : 'Switch character', text: 'Play as another of your own characters.' }, () => switchRole(root));
   top('⌂', { name: 'Lobby', text: 'Back to your characters and campaigns.' }, () => { location.hash = '#/'; });
-  toolCleanups.push(bindHotkeys(rail, viewport, keys));
+  toolCleanups.push(bindHotkeys(rail, viewport, keys, k => holdAction(k, attackTool.hold)));
 
   const battlePanel = createBattlePanel({
     onRender: () => {
