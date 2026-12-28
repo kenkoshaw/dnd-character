@@ -33,8 +33,8 @@ function outline({ circle: c, points }) {
 // In a battle, whoever hits something types the points they rolled before it
 // fires (askRolled), on their turn or not, the DM for the NPCs.
 // start's onEnd runs once when the aim is over, fired or not; start returns a
-// function that cancels this aim, or null when it can't be aimed now. shoot
-// aims and fires in one go (an action's key, ui/hotkeys.js).
+// function that cancels this aim, or null when it can't be aimed now. hold aims
+// for as long as an action's key is down (ui/hotkeys.js).
 export function createAttackTool(rail) {
   const viewport = document.querySelector('#viewport');
   let aim = null; // while aiming: everything below, dropped in end()
@@ -77,19 +77,31 @@ export function createAttackTool(rail) {
     return () => { if (aim === mine) end(); };
   }
 
-  // An action's key: fires at once, towards the mouse wherever it is. One that is
-  // put on a spot (an area, healing) needs the mouse on the map.
-  function shoot(attacker, attack) {
-    if (!start(attacker, attack)) return;
-    aim.last = mouse;
-    const onSpot = (attack.area && !fromSelf(attack.area)) || helps(attack, chosen().effect);
-    if (!mouse || (onSpot && !viewport.contains(document.elementFromPoint(mouse.clientX, mouse.clientY)))) {
-      end();
-      toast(onSpot ? 'Put the mouse where it should go, then press the key.' : 'Point with the mouse first, then press the key.');
-      return;
-    }
-    draw(); // it stays on the map while the damage is asked for
-    if (aim) fire(mouse);
+  // An action's key is down: aims towards the mouse wherever it is, a panel included
+  // → { fire, cancel } for when the key is let go; null when it can't be aimed.
+  // One that is put on a spot (an area, healing) needs the mouse on the map.
+  function hold(attacker, attack) {
+    const cancel = start(attacker, attack);
+    if (!cancel) return null;
+    const mine = aim;
+    addEventListener('pointermove', onMove, { passive: true });
+    mine.off.push(() => removeEventListener('pointermove', onMove));
+    if (mouse) { mine.last = mouse; draw(); }
+    return {
+      cancel,
+      fire() {
+        if (aim !== mine) return; // fired by a click, or cancelled
+        const onSpot = (attack.area && !fromSelf(attack.area)) || helps(attack, chosen().effect);
+        if (!mouse || (onSpot && !viewport.contains(document.elementFromPoint(mouse.clientX, mouse.clientY)))) {
+          end();
+          toast(onSpot ? 'Put the mouse where it should go, then press the key.' : 'Point with the mouse first, then press the key.');
+          return;
+        }
+        aim.last = mouse;
+        draw(); // it stays on the map while the damage is asked for
+        if (aim) fire(mouse);
+      },
+    };
   }
 
   function makeSvg() {
@@ -304,5 +316,5 @@ export function createAttackTool(rail) {
     removeEventListener('pointermove', track, true);
   }
 
-  return { start, shoot, cancel: end, dispose };
+  return { start, hold, cancel: end, dispose };
 }
