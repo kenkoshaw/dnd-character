@@ -47,6 +47,16 @@ with HP tracking, live token movement with distance rulers.
   change at once; **Cancel** (or Esc) drops the changes, as does leaving or
   reloading the page. Ctrl/⌘+Z takes back the last stroke, or, after
   **Finished**, the whole change.
+- Prepared reveals (🚪 or **E**, DM only): get a room and its ambush ready before the session.
+  **New reveal**, then paint the squares it opens (hold Ctrl/⌘ to rub out), and pick
+  *Place …* in the strip at the bottom to put NPCs in it. Drag a waiting NPC to move it, click it to
+  change its size or take it out. **Save** keeps it with the room. While the panel is open, your map shows
+  what is ready in gold. **Reveal** opens the squares and puts the NPCs on the map, at full
+  health, for everyone at the same moment; Ctrl/⌘+Z takes it all back and it is ready again.
+  Until then nothing of it reaches the players, not even NPCs waiting on squares they can
+  already see. The panel also lists the other rooms that have something ready. In a locked room, players see it
+  once you unlock the tab. NPCs that arrive in the middle of a battle are not in the turn order,
+  unless their kind already is; they move freely.
 - What players see of a map: hidden squares look like the empty page, so they
   can't tell hidden map from no map. They can pan and zoom out only as far as
   the revealed squares reach (a box round all of them) plus an empty border, and
@@ -96,6 +106,17 @@ with HP tracking, live token movement with distance rulers.
   runs out, and so is the character's player. Ending the battle ends every condition
   that was counting down; the others stay. The board only shows conditions: what they do to a roll or
   to movement is up to the table.
+- Lingering spells (🕸 or **L**, everyone): a web, a wall of fire or a cloud that stays on the map until it
+  ends. Pick one of the 12 that are ready, or make your own (name, circle, square or wall, size, look), then
+  click the map. The middle goes to the nearest corner of the grid. For a wall, press where it begins and pull
+  to where it ends; it stops at its longest. The size is the one from the rules at the spell's lowest level:
+  change it for a higher one. **Move** and **End** are in the panel, for the DM on every spell and for players
+  on their own. Each lasts until someone ends it, or for a number of rounds, which count down as they do for
+  conditions: from the turn it was put down, or from the first turn of the next battle in its room, and ending
+  the battle ends it. The DM is told when one runs out, and so is its player. The board only shows where a spell is:
+  saves, damage, blocked sight and slowed movement are up to the table, and it doesn't follow a token (**Move** it). Walls don't cut one short.
+  Players see only the part on revealed squares, can't place one on hidden map, and are not
+  told of one that is wholly under fog, unless it is their own.
 - Type the same damage on D&D Beyond: **Resync** replaces a character's health on the
   board with the one there.
 - Handouts (📜 or **H**, DM only): a letter, a portrait or picture, or a title card for

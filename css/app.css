@@ -318,13 +318,29 @@ button { cursor: pointer; }
 #toolopts button { padding: 6px 10px; border-radius: 6px; border: 0; background: #3a3a44; color: #ddd; }
 #toolopts button.primary { background: #4a72b0; color: #fff; }
 #toolopts small { color: #9aa; }
-#rail[inert], #topbar[inert], #tabs[inert], #side[inert] { opacity: .35; } /* fog is being painted: finish that first */
+#rail[inert], #topbar[inert], #tabs[inert], #side[inert] { opacity: .35; } /* fog or a prepared reveal is being painted: finish that first */
 .hint { position: fixed; max-width: 260px; background: #14141a; border: 1px solid #3a3a44; border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.45; z-index: 400; pointer-events: none; }
 .hint b { font-size: 13px; }
 .hint p { margin-top: 4px; color: #b8b8c4; }
 kbd { font: inherit; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; border: 1px solid #55555f; background: #2c2c36; color: #fff; }
 .shortcuts { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 13px; align-items: baseline; }
 body:has(#toolopts) .toast { bottom: 76px; }
+/* prepared reveals, on the DM's map while their panel or tool is open (revealLayer.js) */
+#reveals, #reveals svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+#reveals path { fill: none; stroke: #ffd36b; stroke-width: 2; stroke-dasharray: 7 5; vector-effect: non-scaling-stroke; }
+#reveals path.fill { fill: rgba(255, 211, 107, .22); stroke: none; }
+#reveals .lit path.fill { fill: rgba(255, 211, 107, .5); }
+#reveals .reveal > b { position: absolute; padding: .1em .35em; color: #ffe6a6; text-shadow: 0 0 .2em #000, 0 0 .3em #000; white-space: nowrap; }
+.reveal-npc { position: absolute; border-radius: 50%; opacity: .7; }
+.reveal-npc.picked, #reveals .lit .reveal-npc { opacity: 1; }
+.reveal-npc.picked { outline: 3px solid #6ab0ff; outline-offset: 2px; }
+#toolopts :is(input[maxlength], select) { padding: 6px 8px; border-radius: 6px; border: 1px solid #444; background: #1a1a20; color: #eee; }
+#toolopts #rvName { width: 150px; }
+#toolopts #rvDo { max-width: 170px; }
+#toolopts #rvNpc:not([hidden]) { display: flex; align-items: center; gap: 8px; }
+#toolopts #rvNpc b { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+#side .mon-row[data-id] small { white-space: normal; }
+#rvElsewhere:not(:empty) { margin-top: 10px; }
 /* a tool is on: tokens are out of reach, so they can't be moved by accident */
 #viewport[data-tool], #viewport[data-tool] .token { cursor: crosshair; }
 #viewport[data-tool] .token, #viewport.panning .token { pointer-events: none; }
@@ -333,6 +349,7 @@ body:has(#toolopts) .toast { bottom: 76px; }
   #tabs { top: 58px; right: 10px; }
   #side { top: 104px; width: 240px; }
   #toolopts small { display: none; }
+  #toolopts:has(#rvName) { flex-wrap: wrap; width: calc(100vw - 20px); gap: 8px; }
 }
 /* the app's own yes/no and "type to confirm" dialogs, over any other dialog */
 .modal-backdrop.ask { z-index: 120; }

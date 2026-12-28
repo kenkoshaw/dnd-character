@@ -57,6 +57,7 @@ export function createSpellPanel(rail) {
       take(spell, at => attempt(addSpell({ ...spell, ...at }, Number($('#spRounds').value) || null)));
     };
     words();
+    form.scrollIntoView({ block: 'nearest' }); // it may be below a long list
     $('#spPlace').onclick = hold;
     for (const id of ['#spSize', '#spShape', '#spLook', '#spName']) if ($(id)) $(id).onchange = () => { words(); hold(); };
     if (!picked.own) hold(); // your own needs a name first

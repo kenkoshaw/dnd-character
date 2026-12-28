@@ -59,7 +59,7 @@ export async function deleteRoom(cid, id) {
   const fallback = fallbackRoomId(list, legacy);
   const inRoom = Object.keys(chars || {}).filter(c => roomOf(chars[c], fallback) === id);
   const target = list.find(r => r.unlocked && r.id !== id);
-  const updates = { [`maps/${id}`]: null, [`rooms/${id}`]: null };
+  const updates = { [`maps/${id}`]: null, [`rooms/${id}`]: null, [`reveals/${id}`]: null };
   for (const c of Object.keys(chars || {})) {
     if (chars[c].positions?.[id]) updates[`characters/${c}/positions/${id}`] = null;
     for (const [s, spell] of Object.entries(chars[c].spells || {})) if (spell?.room === id) updates[`characters/${c}/spells/${s}`] = null;

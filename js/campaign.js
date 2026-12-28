@@ -24,6 +24,7 @@ import { startBattle, askEndBattle } from './battleOps.js';
 import { endedText } from './conditionOps.js';
 import { endedSpellText } from './spellOps.js';
 import { charKey } from './battle.js';
+import { createRevealPanel } from './ui/revealPanel.js';
 import { createFogTool } from './tools/fogTool.js';
 import { revealedArea } from './fogLogic.js';
 import { cellOf, cellKey } from './geometry.js';
@@ -220,7 +221,7 @@ export function enterCampaign(root, cid, meta) {
   function setView(mapId) {
     if (ctx.fogSession && ctx.fogSession.mapId !== mapId) { // its room was deleted from another window
       ctx.fogSession.drop();
-      toast('The room changed, so the fog you were painting is gone.');
+      toast('The room changed, so what you were painting is gone.');
     }
     ctx.viewMapId = mapId;
     if (mapId && ctx.role?.kind === 'dm') localStorage.setItem(`vtt_view_${cid}`, mapId);
@@ -236,6 +237,7 @@ export function enterCampaign(root, cid, meta) {
     redrawRulers(); // rulers belong to one room
     ctx.layers.pings.clear();
     ctx.tabBar?.render();
+    ctx.revealPanel?.refresh();
     ctx.layers.atmosphere.refresh();
     if (!mapId) { ctx.layers.map.clear(); return; }
     unsubMap = store.sub(`campaigns/${cid}/maps/${mapId}`, map => {
@@ -258,6 +260,7 @@ export function enterCampaign(root, cid, meta) {
       ctx.layers.atmosphere.refresh(); // drawn to the size of the squares
       ctx.layers.tokens.renderCharacters(ctx.characters);
       ctx.battlePanel?.render(); // the line-up and hidden names depend on this room's monsters and fog
+      ctx.revealPanel?.refresh();
       ctx.tokenBoard?.refresh();
     });
   }
@@ -287,7 +290,7 @@ export function closeCampaign() {
   document.querySelectorAll('.tooltip, .banner, .claim-banner, .ctx-menu')
     .forEach(el => el.remove());
   Object.assign(ctx, { cid: null, role: null, meta: null, rail: null, tabBar: null, characters: {}, board: null,
-    chooseView: null, setView: null, fogSession: null, onDragUpdate: null, refreshRolePopup: null, openBoard: null, tokenBoard: null, spellPanel: null });
+    chooseView: null, setView: null, fogSession: null, onDragUpdate: null, refreshRolePopup: null, openBoard: null, tokenBoard: null, revealPanel: null, spellPanel: null });
 }
 
 // Campaigns made before accounts have no owner: any signed-in user may
@@ -446,6 +449,10 @@ function startUi(root, role) {
     toolCleanups.push(monsterTool.bindTokenMenus(viewport));
     const open = () => rail.togglePopover('monsters', () => monsterTool.showPopover());
     rail.button('👾', { name: 'NPCs', text: 'Add an NPC, place one on the map, or give it attacks.', keys: key('M', 'NPCs', open) }, open);
+    const reveals = createRevealPanel(rail, viewport);
+    ctx.revealPanel = reveals;
+    toolCleanups.push(reveals.dispose, ctx.world.registerHandler(reveals.pointerHandler));
+    rail.button('🚪', { name: 'Prepared reveals', text: 'Get a room and its ambush ready in advance, then reveal it all with one click.', keys: key('E', 'Prepared reveals', reveals.toggle) }, reveals.toggle);
   }
 
   const handoutView = createHandoutView(rail);
@@ -492,8 +499,8 @@ function startUi(root, role) {
   key('P', 'Ping where the mouse is', pingTool.pingAtMouse);
   const shortcuts = () => rail.togglePopover('shortcuts', () => rail.showPopover(p => {
     p.innerHTML = shortcutsHtml(keys, [
-      ...(isDm ? [['[ ]', 'Fog brush smaller or bigger'], ['Ctrl/⌘', 'Reveal fog or erase walls (hold)'], ['Ctrl/⌘ Z', 'While painting fog: undo the last stroke']] : []),
-      ['Click', 'A token: open its board'], ['Ctrl/⌘ Z', isDm ? 'Undo your last move, kill or fog change' : 'Undo your last move'], ['Arrows', 'Move the map'], ['Space', 'Drag the map with any tool (hold)'],
+      ...(isDm ? [['[ ]', 'Brush smaller or bigger'], ['Ctrl/⌘', 'Reveal fog or erase walls (hold)'], ['Ctrl/⌘ Z', 'While painting: undo the last stroke']] : []),
+      ['Click', 'A token: open its board'], ['Ctrl/⌘ Z', isDm ? 'Undo your last move, kill, fog change or reveal' : 'Undo your last move'], ['Arrows', 'Move the map'], ['Space', 'Drag the map with any tool (hold)'],
       ['Esc', 'Put the tool away, close the panel'],
     ]);
   }, { side: 'right', name: 'shortcuts' }));
