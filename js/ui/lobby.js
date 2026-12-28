@@ -22,6 +22,7 @@ export function showLobby(root, user) {
     <header class="lobby-head">
       <h1>D&amp;D Campaign Map</h1>
       <span>Signed in as <b id="lbName">${esc(user.name || user.email)}</b></span>
+      <a class="button" href="tutorial/" target="_blank">Tutorial</a>
       <button id="lbAccount">Account</button>
       <button id="lbSignOut">Sign out</button>
     </header>

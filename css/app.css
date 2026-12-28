@@ -258,13 +258,14 @@ button { cursor: pointer; }
 
 /* accounts: sign-in, lobby, claim banner */
 .auth form { display: flex; flex-direction: column; gap: 10px; align-items: center; }
-.auth-links a { color: #8ab4ff; font-size: 13px; }
+.auth-links a, .shortcuts + .help a { color: #8ab4ff; font-size: 13px; }
 .lobby { height: 100%; overflow-y: auto; padding: 24px; max-width: 720px; margin: 0 auto; }
 .lobby-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
 .lobby-head h1 { font-size: 22px; flex: 1; }
 .lobby section { background: #1c1c24; border: 1px solid #3a3a44; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
 .lobby h2 { font-size: 16px; margin-bottom: 10px; }
-.lobby button { padding: 6px 12px; border-radius: 6px; border: 0; background: #3a3a44; color: #ddd; }
+.lobby button, .lobby a.button { padding: 6px 12px; border-radius: 6px; border: 0; background: #3a3a44; color: #ddd; }
+.lobby a.button { font-size: 13.33px; text-decoration: none; }
 .lobby button.primary, .lobby-form button { background: #4a72b0; color: #fff; }
 .lobby input { padding: 8px; border-radius: 6px; border: 1px solid #444; background: #22222a; color: #eee; }
 .lobby label { display: block; font-size: 12px; margin: 10px 0 3px; color: #9aa; }
