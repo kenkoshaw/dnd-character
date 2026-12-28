@@ -11,6 +11,8 @@ export function createWorld(viewport) {
   viewport.appendChild(el);
   const view = { panX: 40, panY: 40, zoom: 0.4 };
   const handlers = [];
+  const zoomers = new Set(); // told the zoom whenever it changes
+  let toldZoom = null;
   let panPointer = null;
   let panHeld = false; // Space is down: a press pans, whatever tool is on
   let area = null;     // { x, y, w, h } in world px; null: nothing to show
@@ -26,6 +28,7 @@ export function createWorld(viewport) {
     if (view.zoom < minZoom()) zoomTo(viewport.clientWidth / 2, viewport.clientHeight / 2, minZoom());
     Object.assign(view, clampView(view, viewport.clientWidth, viewport.clientHeight, area));
     el.style.transform = `translate(${view.panX}px, ${view.panY}px) scale(${view.zoom})`;
+    if (view.zoom !== toldZoom) { toldZoom = view.zoom; zoomers.forEach(f => f(toldZoom)); }
   };
   apply();
   window.addEventListener('resize', apply); // a smaller window must re-clamp
@@ -105,6 +108,8 @@ export function createWorld(viewport) {
         if (i >= 0) handlers.splice(i, 1);
       };
     },
+    // fn(zoom) now and after every change → a function that stops it
+    onZoom: fn => { fn(view.zoom); zoomers.add(fn); return () => zoomers.delete(fn); },
     toWorld: e => screenToWorld(e.clientX, e.clientY, view),
   };
 }

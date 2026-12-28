@@ -193,7 +193,8 @@ button { cursor: pointer; }
 
 /* rail */
 #rail { position: fixed; left: 14px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 8px; background: #22222acc; padding: 10px 6px; border-radius: 20px; z-index: 50; }
-#rail button { width: 40px; height: 40px; border-radius: 50%; border: 0; background: #3a3a44; color: #ddd; font-size: 17px; }
+#rail button { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 0; background: #3a3a44; color: #ddd; font-size: 17px; }
+#rail hr { flex: none; width: 26px; margin: 0 auto; border: 0; border-top: 1px solid #5a5a66; }
 #rail button.active { background: #4a72b0; color: #fff; }
 .popover { position: fixed; left: 78px; top: 50%; transform: translateY(-50%); background: #26262e; border: 1px solid #3a3a44; border-radius: 10px; padding: 14px; width: 260px; max-height: 70vh; overflow-y: auto; z-index: 50; }
 .popover h3 { font-size: 14px; margin-bottom: 8px; }
@@ -358,14 +359,31 @@ body:has(#toolopts) .toast { bottom: 76px; }
 #toolopts #rvNpc:not([hidden]) { display: flex; align-items: center; gap: 8px; }
 #toolopts #rvNpc b { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
 #side .mon-row[data-id] small { white-space: normal; }
-#rvElsewhere:not(:empty) { margin-top: 10px; }
+:is(#rvElsewhere, .elsewhere):not(:empty) { margin-top: 10px; }
+/* the DM's private pins (pinLayer.js). --cell: one square; --zoom keeps them big enough to click from far out */
+#pins { width: 0; height: 0; z-index: 9; }
+.pin { --size: max(calc(var(--cell) * .8), calc(34px / var(--zoom))); position: absolute; width: calc(var(--size) * .75); height: var(--size); translate: -50% -97%; cursor: pointer; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .8)); }
+.pin svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.pin path { fill: var(--pin); stroke: #14141a; stroke-width: 1.5; }
+.pin span { position: absolute; left: 0; right: 0; top: 14%; font-size: calc(var(--size) * .34); line-height: 1.3; text-align: center; }
+.pin:hover, .pin.lit { z-index: 1; }
+.pin.lit path { stroke: #ffd36b; stroke-width: 3; }
+.pin.on-npc { transition: left .35s ease-in-out, top .35s ease-in-out; }
+.pin.dragging { cursor: grabbing; transition: none; }
+.pin.held, .pin.dragging, #viewport:is([data-tool], .aiming, .panning) .pin { pointer-events: none; }
+.pin.held { opacity: .8; }
+.tip-pin { width: max-content; max-width: 240px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tip-pin p { margin-top: 3px; color: #c4c4d0; }
+.popover .pin-kinds { grid-template-columns: 1fr 1fr; }
 /* a tool is on: tokens are out of reach, so they can't be moved by accident */
 #viewport[data-tool], #viewport[data-tool] .token { cursor: crosshair; }
 #viewport[data-tool] .token, #viewport.panning .token { pointer-events: none; }
 #viewport.panning { cursor: grab; }
-@media (max-height: 660px) { /* the DM's tools have to fit */
-  #rail { gap: 4px; }
-  #rail button { width: 34px; height: 34px; }
+/* a low window: the DM's tools stay on the screen, clear of the tabs */
+#rail { max-height: calc(100vh - 100px); overflow-y: auto; scrollbar-width: none; }
+@media (max-height: 640px) {
+  #rail { gap: 4px; padding: 8px 6px; }
+  #rail button { width: 34px; height: 34px; font-size: 15px; }
 }
 @media (max-width: 760px) {
   #tabs { top: 58px; right: 10px; }

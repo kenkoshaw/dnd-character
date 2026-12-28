@@ -27,6 +27,7 @@ import { endedText } from './conditionOps.js';
 import { endedSpellText } from './spellOps.js';
 import { charKey } from './battle.js';
 import { createRevealPanel } from './ui/revealPanel.js';
+import { createPinPanel } from './ui/pinPanel.js';
 import { createFogTool } from './tools/fogTool.js';
 import { createTintTool } from './tools/tintTool.js';
 import { revealedArea } from './fogLogic.js';
@@ -246,6 +247,7 @@ export function enterCampaign(root, cid, meta) {
     ctx.layers.pings.clear();
     ctx.tabBar?.render();
     ctx.revealPanel?.refresh();
+    ctx.pins?.refresh();
     ctx.layers.atmosphere.refresh();
     if (!mapId) { ctx.layers.map.clear(); return; }
     unsubMap = store.sub(`campaigns/${cid}/maps/${mapId}`, map => {
@@ -271,6 +273,7 @@ export function enterCampaign(root, cid, meta) {
       ctx.layers.tokens.renderCharacters(ctx.characters);
       ctx.battlePanel?.render(); // the line-up and hidden names depend on this room's monsters and fog
       ctx.revealPanel?.refresh();
+      ctx.pins?.refresh();
       ctx.tokenBoard?.refresh();
     });
   }
@@ -300,7 +303,7 @@ export function closeCampaign() {
   document.querySelectorAll('.tooltip, .banner, .claim-banner, .ctx-menu')
     .forEach(el => el.remove());
   Object.assign(ctx, { cid: null, role: null, meta: null, rail: null, tabBar: null, characters: {}, board: null,
-    chooseView: null, setView: null, fogSession: null, onDragUpdate: null, refreshRolePopup: null, openBoard: null, tokenBoard: null, revealPanel: null, spellPanel: null });
+    chooseView: null, setView: null, fogSession: null, onDragUpdate: null, refreshRolePopup: null, openBoard: null, tokenBoard: null, revealPanel: null, pins: null, spellPanel: null });
 }
 
 // Campaigns made before accounts have no owner: any signed-in user may
@@ -354,6 +357,7 @@ function refreshRoleViews() {
   ctx.layers?.fog?.draw();
   refreshArea();
   ctx.layers?.walls?.render(); // DM-only
+  ctx.pins?.refresh(); // too
   ctx.layers?.atmosphere?.refresh(); // lighter for the DM
   refreshSpells();
   ctx.layers?.tokens?.renderMonsters(ctx.monsterData || {}, ctx.monsterLib);
@@ -454,6 +458,7 @@ function startUi(root, role) {
   const measureTool = createMeasureTool(rail, viewport);
   tool('measure', '📏', 'R', 'Ruler', 'Press and drag on the map to measure a distance in feet. Everyone sees it while you drag.',
     measureTool.pointerHandler);
+  if (isDm) rail.gap(); // on to what goes on the map
   const spells = createSpellPanel(rail);
   ctx.spellPanel = spells;
   toolCleanups.push(() => { if (ctx.spellPanel === spells) ctx.spellPanel = null; });
@@ -469,11 +474,16 @@ function startUi(root, role) {
     ctx.revealPanel = reveals;
     toolCleanups.push(reveals.dispose, ctx.world.registerHandler(reveals.pointerHandler));
     rail.button('🚪', { name: 'Prepared reveals', text: 'Get a room and its ambush ready in advance, then reveal it all with one click.', keys: key('E', 'Prepared reveals', reveals.toggle) }, reveals.toggle);
+    const pins = createPinPanel(rail, viewport, attackTool.cancel);
+    ctx.pins = pins;
+    toolCleanups.push(ctx.world.registerHandler(pins.pointerHandler), () => { pins.dispose(); if (ctx.pins === pins) ctx.pins = null; });
+    rail.button('📌', { name: 'Private pins', text: 'Your own notes on the map: traps, loot, what an NPC knows. Players never see them.', keys: key('N', 'Private pins', pins.toggle) }, pins.toggle);
   }
 
   const handoutView = createHandoutView(rail);
   toolCleanups.push(handoutView.dispose);
   if (isDm) {
+    rail.gap(); // on to what sets the scene
     const handouts = createHandoutPanel(rail, handoutView).toggle;
     rail.button('📜', { name: 'Handouts', text: "Put a letter, a portrait or a title card on every player's screen.", keys: key('H', 'Handouts', handouts) }, handouts);
     const mood = createAtmospherePanel(rail).toggle;
@@ -516,7 +526,7 @@ function startUi(root, role) {
   const shortcuts = () => rail.togglePopover('shortcuts', () => rail.showPopover(p => {
     p.innerHTML = shortcutsHtml(keys, [
       ...(isDm ? [['[ ]', 'Brush smaller or bigger'], ['Ctrl/⌘', 'Reveal fog, erase walls or rub out a tint (hold)'], ['Ctrl/⌘ Z', 'While painting: undo the last stroke']] : []),
-      ['Click', 'A token: open its board'], ['Ctrl/⌘ Z', isDm ? 'Undo your last move, kill, fog change, tint or reveal' : 'Undo your last move'], ['Arrows', 'Move the map'], ['Space', 'Drag the map with any tool (hold)'],
+      ['Click', 'A token: open its board'], ['Ctrl/⌘ Z', isDm ? 'Undo your last move, kill, fog change, tint, reveal or deleted pin' : 'Undo your last move'], ['Arrows', 'Move the map'], ['Space', 'Drag the map with any tool (hold)'],
       ['Esc', 'Put the tool away, close the panel'],
     ]);
   }, { side: 'right', name: 'shortcuts' }));

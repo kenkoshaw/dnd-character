@@ -13,7 +13,16 @@ test('hud: hints on hover, hotkeys, one tool at a time, panels on the right', as
   await joinCampaign(player, link, 'Thorn');
 
   // who sees what
-  await expect(dm.locator('#rail button')).toHaveCount(9);     // move, fog, walls, ruler, lingering spells, monsters, prepared reveals, handouts, atmosphere
+  await expect(dm.locator('#rail button')).toHaveCount(10);    // move, fog, walls, ruler, lingering spells, monsters, prepared reveals, private pins, handouts, atmosphere
+  for (const height of [720, 560]) { // all on the screen, clear of the room tabs, also in a low window
+    await dm.setViewportSize({ width: 1280, height });
+    const tabs = await dm.locator('#tabs').boundingBox();
+    const top = await dm.locator('#rail button').first().boundingBox(), bottom = await dm.locator('#rail button').last().boundingBox();
+    expect(top.y).toBeGreaterThan(tabs.y + tabs.height);
+    expect(bottom.y + bottom.height).toBeLessThan(height);
+    expect(await dm.locator('#rail').evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  }
+  await dm.setViewportSize({ width: 1280, height: 720 });
   await expect(player.locator('#rail button')).toHaveCount(3); // move, ruler, lingering spells
   await expect(player.getByRole('button', { name: /battle/i })).toHaveCount(0);
 

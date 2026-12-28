@@ -46,6 +46,9 @@ export function createRail(role) {
     return b;
   }
 
+  // A line between two groups of buttons on the left.
+  const gap = () => rail.appendChild(document.createElement('hr'));
+
   // A button that switches a tool on and off. name null: the move tool.
   function toolButton(name, icon, hint) {
     const b = button(icon, hint, () => setTool(name));
@@ -130,7 +133,7 @@ export function createRail(role) {
   }
 
   return {
-    button, toolButton, setTool, showOptions, showPopover, closePopover, togglePopover, escape,
+    button, toolButton, gap, setTool, showOptions, showPopover, closePopover, togglePopover, escape,
     lock, covers, setExclusive, clearExclusive, closeExclusive,
     hasExclusive: () => Boolean(exclusiveClose),
     getTool: () => activeTool,

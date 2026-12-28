@@ -155,4 +155,6 @@
 - [ ] Tint squares (🎨 or T, DM): paint grey, green and blue on a white map and on a dark one: the drawing stays readable, the squares differ a little in shade, by finger too; the player sees nothing until **Finished**, then the same shades, and nothing under fog; the map still pans and zooms smoothly, and in Safari
 - [ ] Lingering spells (🕸 or L), as the DM and as a player: a spell picked in the panel follows the pointer as a yellow outline, and a click puts it down in every window; a wall is pulled from end to end, by finger too; **Move**, **End** and the number of rounds work for the DM on all of them, for a player on their own only
 - [ ] Lingering spells under fog: a player sees only the part on revealed squares, in every light, and nothing of one that is wholly hidden, on the map or in the panel; the map still pans and zooms smoothly with five of them, and in Safari
+- [ ] Private pins (📌 or N, DM): put one down, type a note, hover, click and drag it, also by finger; dropped on an NPC it goes along when the NPC moves; the players' windows show nothing at any point, nor does yours after **Switch role**; holding a finger on a pin sends no ping
+- [ ] The DM's tools on the left all fit on the smallest laptop screen at the table, clear of the room tabs
 - [ ] `node --test` green (Node ≥ 20)
