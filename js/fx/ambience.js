@@ -1,38 +1,45 @@
 // The loops that play for as long as a room is on screen: one place and one
 // piece of music (AMBIENCE in recordings.js). A change fades over from the old
-// one to the new. How loud they are is each person's own choice.
+// one to the new. How loud they are is the DM's choice for the room, times each
+// person's own.
 import { audio, isMuted, onMuteChange } from './sounds.js';
 import { AMBIENCE } from './recordings.js';
 import { heard, seamless } from './stretch.js';
 
-const KEY = 'vtt_ambience'; // localStorage: 0 to 100
+const KEY = 'vtt_ambience'; // localStorage, 0 to 100: _sound and _music; without either, from when the two were one
 const FADE_S = 2.5;
+const GAIN_MAX = 2.5; // above this a loop would crackle
 
-let memVolume = 50; // fallback when localStorage is missing
-export function ambienceVolume() {
+const memVolume = {}; // fallback when localStorage is missing
+export function ambienceVolume(slot) {
   try {
-    const v = parseInt(localStorage.getItem(KEY), 10);
-    return Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : memVolume;
-  } catch { return memVolume; }
+    const v = parseInt(localStorage.getItem(`${KEY}_${slot}`) ?? localStorage.getItem(KEY), 10);
+    if (Number.isFinite(v)) return Math.max(0, Math.min(100, v));
+  } catch { /* no storage: memory only */ }
+  return memVolume[slot] ?? 50;
 }
-export function setAmbienceVolume(v) {
-  memVolume = v;
-  try { localStorage.setItem(KEY, String(v)); } catch { /* no storage: memory only */ }
+export function setAmbienceVolume(slot, v) {
+  memVolume[slot] = v;
+  try { localStorage.setItem(`${KEY}_${slot}`, String(v)); } catch { /* no storage: memory only */ }
   apply();
 }
 
 const wanted = { sound: null, music: null };
+const level = { sound: 50, music: 50 }; // the room's; 50 is as loud as it was made to be
 const playing = {}; // slot → {id, src, gain} once its file is there; src null while it loads
 
-// ids: {sound, music}, each an id of AMBIENCE or null
-export function setAmbience(ids) {
-  for (const slot of Object.keys(wanted)) wanted[slot] = AMBIENCE[ids?.[slot]]?.slot === slot ? ids[slot] : null;
+// a: {sound, soundAt, music, musicAt}: each an id of AMBIENCE or null, and 0 to 100; null for silence
+export function setAmbience(a) {
+  for (const slot of Object.keys(wanted)) {
+    wanted[slot] = AMBIENCE[a?.[slot]]?.slot === slot ? a[slot] : null;
+    level[slot] = a?.[`${slot}At`] ?? 50;
+  }
   apply();
 }
 // What can be heard right now, by slot.
 export const heardNow = () => Object.fromEntries(Object.keys(wanted).map(slot => [slot, playing[slot]?.src ? playing[slot].id : null]));
 
-const loudness = id => AMBIENCE[id].volume * (ambienceVolume() / 100) ** 2 * 2; // squared: even steps to the ear
+const loudness = (slot, id) => Math.min(GAIN_MAX, AMBIENCE[id].volume * (level[slot] / 50) * (ambienceVolume(slot) / 100) ** 2 * 2); // squared: even steps to the ear
 
 function fadeTo(c, param, value, seconds) {
   param.cancelScheduledValues(c.currentTime);
@@ -42,11 +49,11 @@ function fadeTo(c, param, value, seconds) {
 // Makes what plays match what is wanted.
 function apply() {
   try {
-    const silent = isMuted() || ambienceVolume() === 0;
     for (const slot of Object.keys(wanted)) {
+      const silent = isMuted() || ambienceVolume(slot) === 0 || level[slot] === 0;
       const id = silent ? null : wanted[slot], now = playing[slot];
       if (now && now.id === id) {
-        if (now.src) fadeTo(now.src.context, now.gain.gain, loudness(id), 0.2);
+        if (now.src) fadeTo(now.src.context, now.gain.gain, loudness(slot, id), 0.2);
         continue;
       }
       if (now) stop(slot, silent ? 0.2 : FADE_S);
@@ -80,7 +87,7 @@ async function start(slot, id) {
     src.connect(entry.gain);
     src.start(); // before the first click the audio stands still, and this with it
     entry.src = src;
-    fadeTo(a.c, entry.gain.gain, loudness(id), FADE_S);
+    fadeTo(a.c, entry.gain.gain, loudness(slot, id), FADE_S);
   } catch {
     if (playing[slot] === entry) delete playing[slot]; // tried again at the next change
   }

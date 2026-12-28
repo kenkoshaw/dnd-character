@@ -3,6 +3,7 @@
 import * as store from './store.js';
 import { processMapCanvas } from './imageUtil.js';
 import { cellRect } from './geometry.js';
+import { storedAtmosphere } from './atmosphere.js';
 import {
   roomList, roomOf, fallbackRoomId, nextOrder, orderUpdates, indexFromMaps, moveUpdate,
 } from './rooms.js';
@@ -36,10 +37,10 @@ export async function createRoom(cid, canvas, name, { unlocked }) {
 export const setRoomUnlocked = (cid, id, unlocked) =>
   store.patch(`campaigns/${cid}/rooms/${id}`, { unlocked });
 
-// a: from cleanAtmosphere (atmosphere.js); an empty one leaves nothing stored
+// a: from cleanAtmosphere (atmosphere.js)
 export async function setRoomAtmosphere(cid, id, a) {
   await ensureRoomIndex(cid);
-  await store.write(`campaigns/${cid}/rooms/${id}/atmosphere`, a);
+  await store.write(`campaigns/${cid}/rooms/${id}/atmosphere`, storedAtmosphere(a));
 }
 
 export const renameRoom = (cid, id, name) =>
