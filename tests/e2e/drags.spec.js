@@ -3,7 +3,7 @@
 // is let go.
 import { test, expect } from '@playwright/test';
 import { RECORDING_FILES } from '../../js/fx/recordings.js';
-import { signUp, createCharacter, createCampaign, joinCampaign, mapPoint, MAP, dbRead, dbPut, dbDelete } from './helpers.js';
+import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, mapPoint, MAP, dbRead, dbPut, dbDelete } from './helpers.js';
 
 const centre = (col, row) => ({ x: (col + 0.5) * MAP.cell, y: (row + 0.5) * MAP.cell });
 const DOT = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
@@ -71,6 +71,7 @@ test('drags: the DM sees them live, the other players only the finished move', a
   for (let i = 0; i < 3; i++) {
     const page = await (await browser.newContext()).newPage();
     page.on('pageerror', e => errors.push(e.message));
+    await page.addInitScript(() => performance.setResourceTimingBufferSize(1000)); // listen() counts loads; the browser stops noting them at 250
     pages.push(page);
   }
   const [dm, player, other] = pages;
@@ -163,4 +164,51 @@ test('drags: the DM sees them live, the other players only the finished move', a
   await expectAt(player, gob, centre(20, 8));
   expect(errors).toEqual([]);
   for (const page of pages) await page.context().close();
+});
+
+test('drags: fog stops a player, and Move here still reaches the far side', async ({ browser }) => {
+  const { dm, player, errors } = await openTwo(browser);
+  await signUp(dm, 'Dana DM');
+  const link = await createCampaign(dm, 'Fog drags');
+  const cid = link.split('#/c/')[1];
+  await signUp(player, 'Pat Player');
+  await createCharacter(player, 'Thorn');
+  await joinCampaign(player, link, 'Thorn');
+  const charId = Object.keys(await dbRead(`campaigns/${cid}/characters`))[0];
+  const mapId = Object.keys(await dbRead(`campaigns/${cid}/rooms`))[0];
+  const thorn = `[data-char-id="${charId}"]`;
+  const a = centre(8, 6), far = centre(14, 6);
+
+  // a hidden strip from the top of the map to the bottom, one square wide
+  const fog = await dbRead(`campaigns/${cid}/maps/${mapId}/fog`);
+  for (const key of Object.keys(fog)) if (key.startsWith('11_')) delete fog[key];
+  await dbPut(`campaigns/${cid}/maps/${mapId}/fog`, fog);
+  await expectAt(player, thorn, a);
+  await player.waitForTimeout(500); // the new fog has arrived
+
+  // one jump of the mouse, straight to the other side
+  const from = await mapPoint(player, a.x, a.y), to = await mapPoint(player, far.x, far.y);
+  await player.mouse.move(from.x, from.y);
+  await player.mouse.down();
+  await player.waitForTimeout(300);
+  await player.mouse.move(to.x, to.y);
+  await player.mouse.up();
+  const edge = { x: 11 * MAP.cell - 0.5, y: a.y };
+  await expectAt(player, thorn, edge);
+  await expectAt(dm, thorn, edge);
+
+  await player.mouse.click(to.x, to.y, { button: 'right' });
+  await player.locator('.ctx-menu [data-id]').click();
+  await expectAt(player, thorn, far);
+  await expectAt(dm, thorn, far);
+
+  // the DM's own drags of an NPC cross it as before
+  await dbPut(`campaigns/${cid}/monsterLibrary`, { gob: { label: 'Goblin', imageB64: DOT, defaultMaxHp: 7 } });
+  await dbPut(`campaigns/${cid}/maps/${mapId}/monsters`, { g1: { libRef: 'gob', size: 1, ...centre(9, 3), hp: { cur: 7, max: 7 }, hpVisible: false } });
+  await expectAt(dm, '[data-monster-id="g1"]', centre(9, 3));
+  await pull(dm, centre(9, 3), centre(14, 3));
+  await dm.mouse.up();
+  await expectAt(player, '[data-monster-id="g1"]', centre(14, 3));
+  expect(errors).toEqual([]);
+  for (const page of [dm, player]) await page.context().close();
 });

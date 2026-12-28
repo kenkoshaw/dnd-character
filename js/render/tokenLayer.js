@@ -1,4 +1,4 @@
-import { cellRect, cellOf, cellKey, clampToRevealed, distanceFt, CHARACTER_SIZE } from '../geometry.js';
+import { cellRect, cellOf, cellKey, distanceFt, CHARACTER_SIZE } from '../geometry.js';
 import * as store from '../store.js';
 import { sessionId } from '../session.js';
 import { ctx, fallbackRoom, toast } from '../campaign.js';
@@ -376,14 +376,11 @@ export function createTokenLayer(worldEl) {
         // stop a square or more short of it).
         if (!insideMap(w.x, w.y, ctx.grid, ctx.mapSize.w, ctx.mapSize.h))
           w = clampIntoMap(w.x, w.y, ctx.grid, ctx.mapSize.w, ctx.mapSize.h);
-        w = clampToRevealed(w.x, w.y, last, ctx.grid, ctx.revealed);
       }
-      // Walls stop the token's edge, the DM's monsters too.
+      // Walls stop the token's edge, the DM's monsters too. Fog stops a player's
+      // token: only Move here gets to the far side of it.
       w = slideTo(last, w, wallClearance(parseFloat(el.style.width)), ctx.walls, ctx.grid,
-        isDm ? undefined : p => {
-          const c = cellOf(p.x, p.y, ctx.grid);
-          return ctx.revealed.has(cellKey(c.col, c.row));
-        });
+        isDm ? null : (col, row) => ctx.revealed.has(cellKey(col, row)));
       // Out of movement: stay at the last point within it.
       if (feetLeft !== null && distanceFt(start, w, ctx.grid) > feetLeft) w = { x: last.x, y: last.y };
       last = w;

@@ -85,7 +85,8 @@ the sign-in screen, the lobby and the **?** list on the board.
   the party gets there; players only see unlocked tabs. Right-click or
   Ctrl+click (⌘ on Mac) a revealed square → **Move here** moves your character,
   even into another room. Ctrl/⌘+Z undoes your own last move.
-- Players: drag your token (only within revealed squares — the label shows
+- Players: drag your token (only through revealed squares: fog stops it as a wall does, and
+  **Move here** is the way to the far side; squares touching only at a corner don't join — the label shows
   distance in feet, 5 ft per square including diagonals, and turns red past your walk speed).
 - While a token is being dragged, only the Dungeon Master sees it move, with its distance line.
   The other players see nothing until it is let go; then it drifts to its new place in a
@@ -260,6 +261,11 @@ the sign-in screen, the lobby and the **?** list on the board.
   straight-line distance to the nearest foot, from any point to any point; everyone
   sees it, and it goes when you let go. Esc puts the ruler away.
 - Hover any token to see its name, and its health if you may.
+- When the site is updated while someone has it open, or their browser still
+  holds old files, **New version, click to reload** appears at the bottom left
+  within about two minutes. A click fetches every file anew, then reloads; ✕ puts
+  it away until the next update. It asks first if you are painting fog, tints or a
+  prepared reveal, because that would be lost.
 - Everything syncs live and persists — come back to the same URL next session.
 
 ## Notes and known behaviors
@@ -285,6 +291,9 @@ the sign-in screen, the lobby and the **?** list on the board.
 - **Cancelled drags** (alt-tab mid-drag) change nothing: the token drifts back
   to where the drag began.
 - Safari stores token images as PNG instead of WebP (slightly larger, fine).
+- **Every merge counts as an update:** the site tells releases apart by when their
+  files were published (`js/version.js`), so a change to the docs alone brings up
+  the message too. New recordings under an old file name can take ten minutes.
 
 ## Development
 

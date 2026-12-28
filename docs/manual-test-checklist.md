@@ -63,7 +63,7 @@
 - [ ] Old campaign (made before rooms) opens with its map as the only open room
 - [ ] Grid visible toggle + color/opacity sync to the player window
 - [ ] In a battle, pull a token further than its movement, press Dash, then drag it again at once: it moves on the first try (Windows too)
-- [ ] Player drag: live in the DM window with its distance line, blocked by fog; another player sees no line and no
+- [ ] Player drag: live in the DM window with its distance line, blocked by fog however fast the drag (Move here still reaches the far side); another player sees no line and no
       movement until it is let go, then the token drifts straight to its new place
 - [ ] DM drags an NPC: players see no line and no movement until it is let go, then it drifts there; into fog it drifts under
       the fog and is gone; Move here, undo and pushes drift too; alt-tab mid-drag sends the token back to where it was
@@ -154,4 +154,5 @@
 - [ ] Torchlight (with Darkness or Moonlight on): the characters' torches go on and off together; placed ones go on or off with a click, move with a drag and go with a right-click while the panel is open; one under fog lights when its square is revealed (Finished, or a prepared reveal), and players never see a mark for one; the bar changes how far they all reach; no light gets through a wall, also while a character is dragged along it
 - [ ] Atmosphere, as a player: hidden squares stay the page's colour with every light and weather; 🎵 has a volume each for ambience and music, for you only, and 🔇 silences both; the loops have no gap or click where they start again; the map still pans and zooms smoothly on the slowest computer at the table, and in Safari, with several torches lit
 - [ ] Tutorial: the sign-in screen, the lobby and the ? list open it in a new tab (from ? at the DM's or the players' part); its steps and pictures still match the app
+- [ ] New version: leave the DM's and a player's window open through a merge; **New version, click to reload** comes up at the bottom left of both within about two minutes of it going live; a click brings the new version, also in Safari, and the message is gone
 - [ ] `node --test` green (Node ≥ 20)
