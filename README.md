@@ -34,7 +34,7 @@ to click, step by step.
   of their own characters; ⌂ (top right) goes back to the lobby. In ⚙ Settings the DM
   can hide a character or remove it from the campaign (it stays with its player).
 - DM: upload map → place two points on grid intersections (pan/zoom freely,
-  a third click adjusts) → OK → fine-tune → set start tile. New maps start
+  further clicks move point 1 and point 2 in turn; drag a point to move it) → OK → fine-tune (**W A S D** move the grid pixel by pixel) → set start tile. New maps start
   fully revealed with the grid hidden — press to paint fog on, Ctrl+press
   (⌘ on Mac) to reveal, press **Finished**, and toggle the grid as you like. Line the grid up again at any time with ▦ **Calibrate grid** (**G**), or right-click a
   room's tab → **Calibrate grid**: fog, walls, tints and prepared reveals keep their place on the picture and take

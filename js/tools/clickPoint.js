@@ -2,7 +2,7 @@
 // wants a point and lets everything else pan.
 import { ctx } from '../campaign.js';
 
-const CLICK_PX = 5; // screen px the pointer may wander and still be a click
+export const CLICK_PX = 5; // screen px the pointer may wander and still be a click
 
 // done({x, y}): let go where it was pressed, in map px. → what the handler returns
 export function clickPoint(e, done) {

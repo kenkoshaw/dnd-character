@@ -41,6 +41,8 @@
 - [ ] ⚙ Settings shows the invite link with Copy link; it is the same link the setup wizard gave
 - [ ] Panels: text boxes and selects are dark like the rest of the board; the main button of each panel is blue
 - [ ] Map upload → calibrate (two clicks) → grid matches the map's printed grid
+- [ ] Calibrate: the third click moves point 1 and the fourth point 2, wherever they are; dragging a point moves that one and the order stays
+- [ ] Calibrate, fine-tune step: W A S D move the lines one pixel up, left, down, right, held keys keep going, and no tool or attack starts
 - [ ] ▦ Calibrate grid (G) on a map in use: the other buttons are dimmed, Esc or Cancel changes nothing; after saving a slightly
       different grid, fog, walls, tints and prepared reveals are at the same place on the picture, tokens haven't moved, and Ctrl/⌘+Z undoes it
 - [ ] 🚩 Start tile (X): the square is marked in green, for the DM only; a click moves it, dragging moves the map, Ctrl/⌘+Z takes it back;
