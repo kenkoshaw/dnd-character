@@ -103,7 +103,7 @@ test('the DM pins notes to the map and to an NPC; the player is sent nothing of 
   await dm.locator('#pinShow').uncheck();
   await expect(dm.locator('#pins .pin')).toHaveCount(0);
   await dm.reload();
-  await expect(dm.locator('#rail button')).toHaveCount(10);
+  await expect(dm.locator('#rail button')).toHaveCount(11);
   await dm.keyboard.press('n');
   await expect(dm.locator('.popover .mon-row')).toHaveCount(2);
   await expect(dm.locator('#pins .pin')).toHaveCount(0);
