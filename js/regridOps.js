@@ -7,11 +7,11 @@ import { bySquare, regrid, regridBack, sameSquares } from './regrid.js';
 
 async function readRoom(mapId) {
   const base = `campaigns/${ctx.cid}`, at = `${base}/maps/${mapId}`;
-  const [grid, startTile, fogInit, fog, walls, tints, reveals] = await Promise.all([
-    ...['grid', 'startTile', 'fogInit', 'fog', 'walls', 'tints'].map(k => store.readOnce(`${at}/${k}`)),
+  const [grid, startTile, fogInit, fog, walls, tints, portals, reveals] = await Promise.all([
+    ...['grid', 'startTile', 'fogInit', 'fog', 'walls', 'tints', 'portals'].map(k => store.readOnce(`${at}/${k}`)),
     store.readOnce(`${base}/reveals/${mapId}`),
   ]);
-  return { grid, startTile, fogInit, stored: bySquare(mapId, { fog, walls, tints, reveals }) };
+  return { grid, startTile, fogInit, stored: bySquare(mapId, { fog, walls, tints, portals, reveals }) };
 }
 
 // size: the map's {w, h}. One write, so nobody sees the new grid with the old fog.

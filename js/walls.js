@@ -92,7 +92,8 @@ function axisHit(u1, v1, u2, v2, fixed, lo, hi) {
   return v >= lo - EPS && v <= hi + EPS ? t : null;
 }
 
-function edgeHit(key, p1, p2, grid) {
+// The same for a wall edge by its key.
+export function edgeHit(key, p1, p2, grid) {
   const e = parseEdgeKey(key);
   if (!e) return null;
   const s = grid.cellPx;

@@ -22,7 +22,7 @@ export async function moveCharacter(charId, room, x, y, cost = 0) {
   const ch = ctx.characters[charId];
   const from = roomOf(ch, fallbackRoom());
   const pos = from ? ch?.positions?.[from] : null;
-  await store.patch(`campaigns/${ctx.cid}/characters/${charId}`, moveUpdate(room, x, y));
+  await store.patch(`campaigns/${ctx.cid}/characters/${charId}`, moveUpdate(room, x, y, ch?.dark === room ? room : null));
   if (cost) await spendMove(cost);
   if (pos) recordMove({ kind: 'char', id: charId, label: ch.name, before: { room: from, x: pos.x, y: pos.y }, cost });
 }
