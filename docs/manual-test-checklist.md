@@ -147,4 +147,6 @@
 - [ ] Footsteps: a player's move is heard in every window on that room once the token is let go, longer for a longer way; not while dragging, nor for NPCs or a pushed character
 - [ ] Handouts (📜 or H, DM): write a letter, a portrait and a title card. **Preview** shows it on your screen only; **Show** puts a letter or picture on every player's screen while your map stays in view; a title card plays on every screen and goes by itself
 - [ ] Handouts, as a player: ✕ Close or Esc closes it, **Look** (right) opens it again, a reload keeps it closed; it goes when the DM presses **Put away**; a damage box that was open stays on top
+- [ ] Prepared reveals (🚪 or E, DM): paint squares, place two kinds of NPC, one of them on a square players already see; save. The player's window shows no change; **Reveal** shows squares and NPCs together; Ctrl/⌘+Z hides them and the reveal is back in the list
+- [ ] Prepared reveals: Ctrl/⌘ rubs out, Ctrl/⌘+Z undoes one step, the brush sizes as for fog; a waiting NPC can be dragged, sized and removed, also by finger; Cancel asks when something changed; closing the panel takes the gold off the map; a deleted room takes its reveals with it
 - [ ] `node --test` green (Node ≥ 20)
