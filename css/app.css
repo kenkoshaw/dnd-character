@@ -349,6 +349,13 @@ button { cursor: pointer; }
 kbd { font: inherit; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; border: 1px solid #55555f; background: #2c2c36; color: #fff; }
 .shortcuts { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 13px; align-items: baseline; }
 body:has(#toolopts) .toast { bottom: 76px; }
+/* a new release of the site (updateNotice.js): over the board, under any dialog */
+.update-notice { position: fixed; left: 14px; bottom: 14px; display: flex; background: #4a72b0; border-radius: 10px; box-shadow: 0 4px 16px rgba(0, 0, 0, .5); overflow: hidden; z-index: 55; }
+.update-notice button { padding: 10px 14px; border: 0; background: none; color: #fff; font-size: 13px; font-weight: 600; }
+.update-notice button:hover:not(:disabled) { background: #5a83c4; }
+.update-notice button:disabled { cursor: default; }
+.update-notice .update-later { padding: 10px 12px; border-left: 1px solid #ffffff40; }
+body:has(#toolopts) .update-notice { bottom: 76px; }
 /* prepared reveals, on the DM's map while their panel or tool is open (revealLayer.js) */
 #reveals, #reveals svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 #reveals path { fill: none; stroke: #ffd36b; stroke-width: 2; stroke-dasharray: 7 5; vector-effect: non-scaling-stroke; }

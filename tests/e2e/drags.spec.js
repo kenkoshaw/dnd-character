@@ -71,6 +71,7 @@ test('drags: the DM sees them live, the other players only the finished move', a
   for (let i = 0; i < 3; i++) {
     const page = await (await browser.newContext()).newPage();
     page.on('pageerror', e => errors.push(e.message));
+    await page.addInitScript(() => performance.setResourceTimingBufferSize(1000)); // listen() counts loads; the browser stops noting them at 250
     pages.push(page);
   }
   const [dm, player, other] = pages;
