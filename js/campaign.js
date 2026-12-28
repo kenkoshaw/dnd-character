@@ -15,6 +15,7 @@ import { createAtmosphereLayer } from './render/atmosphereLayer.js';
 import { createFxLayer } from './render/fxLayer.js';
 import { createPingLayer } from './render/pingLayer.js';
 import { createRail } from './ui/rail.js';
+import { createTour } from './ui/tour.js';
 import { showDmPanel } from './ui/dmPanel.js';
 import { createBattlePanel } from './ui/battlePanel.js';
 import { createHealthReminder } from './ui/healthReminder.js';
@@ -125,6 +126,7 @@ export function enterCampaign(root, cid, meta) {
 
   // Attack effects, deaths and pings: every browser plays each one sent after it joined.
   ctx.unsubs.push(store.subAdded(`campaigns/${cid}/fx`, (id, ev) => {
+    if (ev?.by === ctx.uid) ctx.tour?.did(ev.kind || 'attack');
     if (ev?.kind === 'ping') { ctx.layers.pings.show(ev); return; }
     if (ev?.kind === 'death') { ctx.layers.fx.die(ev); return; }
     ctx.layers.tokens.expectPushes(ev);
@@ -285,6 +287,7 @@ export function enterCampaign(root, cid, meta) {
     ctx.role = { kind: 'dm' };
     startUi(root, ctx.role);
     runSetup(ctx.rail);
+    ctx.tour = startTour(ctx.rail, true);
   } else {
     pickRole(root, { mayJoin: true });
   }
@@ -373,7 +376,15 @@ function pickRole(root, options) {
     refreshRoleViews();
     if (role.kind === 'char') watchKick(root, role.charId);
     startUi(root, role);
+    ctx.tour = startTour(ctx.rail, Boolean(role.joined));
   }, options);
+}
+
+// The tutorial, by itself for a newcomer: whoever sets up a map or has just joined.
+function startTour(rail, first) {
+  const tour = createTour(rail, { first });
+  toolCleanups.push(() => { tour.dispose(); if (ctx.tour === tour) ctx.tour = null; });
+  return tour;
 }
 
 let kickUnsub = null;
@@ -528,7 +539,8 @@ function startUi(root, role) {
       ...(isDm ? [['[ ]', 'Brush smaller or bigger'], ['Ctrl/⌘', 'Reveal fog, erase walls or rub out a tint (hold)'], ['Ctrl/⌘ Z', 'While painting: undo the last stroke']] : []),
       ['Click', 'A token: open its board'], ['Ctrl/⌘ Z', isDm ? 'Undo your last move, kill, fog change, tint, reveal or deleted pin' : 'Undo your last move'], ['Arrows', 'Move the map'], ['Space', 'Drag the map with any tool (hold)'],
       ['Esc', 'Put the tool away, close the panel'],
-    ]) + `<p class="help">New here? <a href="tutorial/#${isDm ? 'dm' : 'players'}" target="_blank">Open the step-by-step tutorial</a></p>`;
+    ]) + '<button class="primary" id="tourStart">Show me the tutorial</button>';
+    p.querySelector('#tourStart').onclick = () => { rail.closePopover('right'); ctx.tour?.start(); };
   }, { side: 'right', name: 'shortcuts' }));
   top('?', { name: 'Shortcuts', text: 'Every keyboard shortcut.', keys: key('?', 'This list', shortcuts) }, shortcuts);
   top('⏏', { name: ctx.meta?.owner === ctx.uid ? 'Switch role' : 'Switch character', text: 'Play as another of your own characters.' }, () => switchRole(root));
