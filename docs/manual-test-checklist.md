@@ -145,4 +145,6 @@
 - [ ] Recorded sounds: an arrow, a bolt, a gust of wind and anything thrown each sound shorter at 10 ft than at 60 ft, at the same pitch, and end as the hit sounds; at 50% effect speed they last twice as long; hits vary between three sounds
 - [ ] Fixed sounds: sword, heavy blade, stab and buff effects each have their own; a weapon stopped by a wall clangs (metal) or thuds (fists, claws, stones), but not if it hit someone, and magic adds nothing, except fire, ice and water, which have a sound of their own on whatever they hit, in place of the hit sound; a 2×2 NPC dies with a deeper, longer sound than a smaller one
 - [ ] Footsteps: a player's move is heard in every window on that room once the token is let go, longer for a longer way; not while dragging, nor for NPCs or a pushed character
+- [ ] Handouts (📜 or H, DM): write a letter, a portrait and a title card. **Preview** shows it on your screen only; **Show** puts a letter or picture on every player's screen while your map stays in view; a title card plays on every screen and goes by itself
+- [ ] Handouts, as a player: ✕ Close or Esc closes it, **Look** (right) opens it again, a reload keeps it closed; it goes when the DM presses **Put away**; a damage box that was open stays on top
 - [ ] `node --test` green (Node ≥ 20)

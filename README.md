@@ -98,6 +98,13 @@ with HP tracking, live token movement with distance rulers.
   to movement is up to the table.
 - Type the same damage on D&D Beyond: **Resync** replaces a character's health on the
   board with the one there.
+- Handouts (📜 or **H**, DM only): a letter, a portrait or picture, or a title card for
+  every player's screen. Write them before the session; **Show** puts one up at once.
+  A letter or picture stays until you press **Put away**, and one shown later takes its place.
+  Players can close it and open it again with **Look** (right); whoever joins meanwhile sees it too.
+  On your own screen the map stays in view, with a strip on the right saying what is up. A title
+  card fills every screen, yours too, for 7 seconds and then goes by itself. **Preview** shows
+  you how one looks before anyone else sees it. A change to one that is up reaches the players when you show it again.
 - Boards: click a token to open its board on the right; click it again or ✕ to
   close it. Your own board (**C**) has your health, attacks and other actions,
   and *Edit my character*. On a monster, players see its name and picture, and

@@ -273,6 +273,11 @@ describe('database.rules.json', { skip }, () => {
     await denied(alice.set('campaigns/c1/meta/name', 'Renamed'));
     await denied(alice.set('campaigns/c1/monsterLibrary/x', { label: 'Rat' }));
     await denied(bob.set('campaigns/c1/maps/m1/fog/1_1', true), 'members are not DMs');
+    await denied(alice.set('campaigns/c1/handouts/h1', { kind: 'letter', title: 'Fake' }));
+    await denied(alice.set('campaigns/c1/handoutImages/h1', 'data:image/jpeg;base64,x'));
+    await denied(alice.set('campaigns/c1/shownHandout', { id: 'h1', at: 1 }));
+    await allowed(dm.multi({ 'campaigns/c1/handouts/h1': { kind: 'letter', title: 'Note' }, 'campaigns/c1/handoutImages/h1': 'data:image/jpeg;base64,x' }));
+    await allowed(dm.set('campaigns/c1/shownHandout', { id: 'h1', at: 1 }));
     await allowed(dm.set('campaigns/c1/maps/m1/fog/1_1', true));
     await allowed(dm.del('campaigns/c1'));
   });
