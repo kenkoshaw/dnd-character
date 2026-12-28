@@ -12,13 +12,11 @@ export function createStartTool(rail) {
   const active = () => rail === ctx.rail && rail.getTool() === 'start' && ctx.role?.kind === 'dm' && Boolean(ctx.grid);
   const mark = document.createElement('div');
   mark.className = 'start-tile';
-  mark.hidden = true;
-  ctx.world.el.appendChild(mark);
 
   // The tool, the room on screen, its grid or its start tile changed.
   function refresh() {
-    mark.hidden = !active() || !ctx.startTile;
-    if (mark.hidden) return;
+    if (!active() || !ctx.startTile) { mark.remove(); return; }
+    if (!mark.isConnected) ctx.world.el.appendChild(mark);
     const r = cellRect(ctx.startTile.col, ctx.startTile.row, ctx.grid);
     mark.style.cssText = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`;
   }
