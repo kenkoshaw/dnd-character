@@ -1,9 +1,8 @@
-import * as store from '../store.js';
 import { ctx, toast, fallbackRoom } from '../campaign.js';
 import { visibleRoomIds, roomOf, reorderIds } from '../rooms.js';
 import { createRoom, setRoomUnlocked, renameRoom, reorderRooms, deleteRoom } from '../roomOps.js';
 import { openRoomCropper } from './rectCropper.js';
-import { openCalibration } from '../tools/calibrate.js';
+import { calibrateRoom } from '../tools/calibrate.js';
 import { esc } from './esc.js';
 import { askConfirm, askText } from './ask.js';
 
@@ -81,16 +80,10 @@ export function createTabBar(rail) {
       });
     } catch (err) { toast(err.message); }
     if (!made.length) return;
-    await calibrate(made[made.length - 1]);
+    await calibrateRoom(rail, made[made.length - 1]);
     toast(made.length > 1
-      ? `${made.length} rooms added, all locked. Set each one's grid: right-click its tab → Grid and start tile.`
+      ? `${made.length} rooms added, all locked. Set each one's grid: right-click its tab → Calibrate grid.`
       : 'Room added, locked. Unlock it from its tab when the party gets there.');
-  }
-
-  async function calibrate(mapId) {
-    ctx.setView(mapId);
-    const m = await store.readOnce(`campaigns/${ctx.cid}/maps/${mapId}`);
-    if (m) openCalibration(rail, mapId, m);
   }
 
   function menu(e, r) {
@@ -100,7 +93,8 @@ export function createTabBar(rail) {
     div.style.left = `${e.clientX}px`; div.style.top = `${e.clientY}px`;
     div.innerHTML = `<div data-a="lock">${r.unlocked ? 'Lock (hide from players)' : 'Unlock (show to players)'}</div>
       <div data-a="rename">Rename</div>
-      <div data-a="grid">Grid and start tile</div>
+      <div data-a="grid">Calibrate grid</div>
+      <div data-a="start">Start tile</div>
       <div data-a="delete">Delete room</div>`;
     document.body.appendChild(div);
     setTimeout(() => addEventListener('click', () => div.remove(), { once: true }));
@@ -113,7 +107,11 @@ export function createTabBar(rail) {
           const name = await askText('Room name', { value: r.name, ok: 'Rename' });
           if (name) await renameRoom(ctx.cid, r.id, name);
         }
-        if (a === 'grid') await calibrate(r.id);
+        if (a === 'grid') await calibrateRoom(rail, r.id);
+        if (a === 'start') {
+          if (ctx.viewMapId !== r.id) ctx.setView(r.id);
+          if (rail.getTool() !== 'start') rail.setTool('start');
+        }
         if (a === 'delete') {
           const sure = await askConfirm(`Are you sure you want to delete "${r.name}" with its fog, walls and NPCs?`, { ok: 'Delete room', danger: true });
           if (sure) toast(await deleteRoom(ctx.cid, r.id));

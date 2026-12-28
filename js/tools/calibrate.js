@@ -1,16 +1,36 @@
 import { calibrate, cellOf, cellRect } from '../geometry.js';
-import { allCellKeys } from '../fogLogic.js';
 import * as store from '../store.js';
-import { ctx } from '../campaign.js';
+import { ctx, toast } from '../campaign.js';
+import { saveGrid } from '../regridOps.js';
+import { clickPoint } from './clickPoint.js';
+
+// Shows a room and lines up its grid: for a new one, and again whenever the
+// Dungeon Master wants (the ▦ tool, a tab's menu).
+export async function calibrateRoom(rail, mapId) {
+  if (rail !== ctx.rail || ctx.role?.kind !== 'dm') return;
+  if (!mapId) { toast('Open a room with a map first.'); return; }
+  rail.setTool(null); // before the map loads: no tool may draw on it meanwhile
+  if (ctx.viewMapId !== mapId) ctx.setView(mapId);
+  const map = await store.readOnce(`campaigns/${ctx.cid}/maps/${mapId}`);
+  if (map && rail === ctx.rail && ctx.viewMapId === mapId) openCalibration(rail, mapId, map);
+}
 
 // Full calibration flow for one map: place two points (pan/zoom stays free) →
-// OK → tile counts → fine-tune → grid style → click start tile → save.
-// Runs as a popover + a click-vs-drag world handler.
-// onDone (optional) fires after a successful save — the setup wizard chains on it.
+// OK → tile counts → fine-tune → grid style → click start tile → save. A room that
+// has a start tile keeps it (the 🚩 tool moves it): it is saved after fine-tuning.
+// Runs as a popover + a click-vs-drag world handler. No tool is on meanwhile and
+// all else is out of reach (ctx.calibration), as while fog is painted.
+// onDone fires after a successful save — the setup wizard chains on it, and has no Cancel.
 export function openCalibration(rail, mapId, map, onDone) {
+  rail.setTool(null); // a tool that stays on would take the clicks; closes an open calibration too
+  document.querySelector('.ctx-menu')?.remove();
   let clicks = [];
+  const old = { cellPx: 50, offX: 0, offY: 0, ...(map.grid || {}) };
   let grid = { cellPx: 50, offX: 0, offY: 0, color: '#000000', opacity: 0.5, visible: false, ...(map.grid || {}) };
-  let startTile = map.startTile || null;
+  // As a point: it stays at the same place on the picture whatever the squares become.
+  let start = null;
+  if (map.startTile) { const r = cellRect(map.startTile.col, map.startTile.row, old); start = { x: r.x + r.w / 2, y: r.y + r.h / 2 }; }
+  const startTile = () => (start ? cellOf(start.x, start.y, grid) : null);
   let mode = 'clicks'; // 'clicks' → 'squares' → 'tune' → 'startTile'
   let active = true;
 
@@ -58,32 +78,37 @@ export function openCalibration(rail, mapId, map, onDone) {
   tileMark.className = 'start-tile';
   ctx.world.el.appendChild(tileMark);
   function showStartTile() {
-    if (mode !== 'startTile' || !startTile) { tileMark.style.display = 'none'; return; }
-    const r = cellRect(startTile.col, startTile.row, grid);
+    if (mode !== 'startTile' || !start) { tileMark.style.display = 'none'; return; }
+    const { col, row } = startTile(), r = cellRect(col, row, grid);
     tileMark.style.cssText = `display:block;left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`;
   }
 
-  // Click-vs-drag: pointerdown falls through (return false) so pan/zoom keep
-  // working during setup; a release within 5px of the press places a point.
+  // Click-vs-drag: every press pans the map and reaches nothing on it (tokens,
+  // pins, other tools); a click places a point.
   const onDown = e => {
-    if (!active || (mode !== 'clicks' && mode !== 'startTile')) return false;
-    const sx = e.clientX, sy = e.clientY;
-    const up = ev => {
-      removeEventListener('pointerup', up);
+    if (!active) return false;
+    if (rail.covers(e)) return true; // a press on a dimmed button is not for the map behind it
+    if (e.button !== 0 || (mode !== 'clicks' && mode !== 'startTile')) return 'pan';
+    return clickPoint(e, p => {
       if (!active) return;
-      if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 5) return; // was a pan
-      const w = ctx.world.toWorld(ev);
-      if (mode === 'clicks') placeMarker(w);
-      else { startTile = cellOf(w.x, w.y, grid); render(); }
-    };
-    addEventListener('pointerup', up);
-    return false;
+      if (mode === 'clicks') placeMarker(p);
+      else { start = p; render(); }
+    });
   };
   const unregister = ctx.world.registerHandler(onDown);
+  // No "Move here" and no token menus either.
+  const viewport = document.querySelector('#viewport');
+  const onMenu = e => { e.preventDefault(); e.stopImmediatePropagation(); };
+  viewport.addEventListener('contextmenu', onMenu, true);
   const cancel = () => {
     if (!active) return;
     active = false;
     unregister();
+    viewport.removeEventListener('contextmenu', onMenu, true);
+    if (ctx.calibration === session) ctx.calibration = null;
+    rail.clearExclusive(cancel);
+    rail.lock(false);
+    rail.closePopover('left'); // it does nothing any more
     clearMarkers();
     tileMark.remove();
     if (fogCanvas) fogCanvas.style.display = '';
@@ -93,57 +118,71 @@ export function openCalibration(rail, mapId, map, onDone) {
       ctx.layers.fog.draw();
     }
   };
-  rail.setExclusive(cancel); // closes any previously-open calibration too
+  const session = { mapId, redraw, drop: cancel, cancel: onDone ? () => {} : cancel };
+  rail.setExclusive(cancel);
+  ctx.calibration = session;
+  rail.lock(true);
+  const addCancel = p => {
+    if (onDone) return;
+    const b = document.createElement('button');
+    b.id = 'calCancel';
+    b.textContent = 'Cancel';
+    b.onclick = cancel;
+    p.appendChild(b);
+  };
 
   function render() {
     showStartTile();
-    rail.showPopover(p => {
-      if (mode === 'clicks') {
-        p.innerHTML = `<h3>Calibrate grid</h3>
-          <p class="help">Click two corners where grid lines cross — far apart is more
-          accurate, diagonal is fine. Drag to pan and pinch/scroll to zoom as usual;
-          a third click moves the nearest marker.</p>
-          <p class="help"><b>Points placed: ${clicks.length} / 2</b></p>
-          <button class="primary" id="calOk" ${clicks.length === 2 ? '' : 'disabled'}>OK</button>
-          <button id="calSkip">Skip (keep current)</button>`;
-        p.querySelector('#calOk').onclick = () => { mode = 'squares'; render(); };
-        p.querySelector('#calSkip').onclick = () => { clearMarkers(); mode = 'tune'; redraw(); render(); };
-        return;
-      }
-      if (mode === 'squares') {
-        p.innerHTML = `<h3>Tiles between your points</h3>
-          <p class="help">Count the grid squares between the two markers along each
-          direction. Leave one blank if the points share a row or column.</p>
-          <label for="calNx">Tiles across (X)</label><input id="calNx" type="number" min="0">
-          <label for="calNy">Tiles down (Y)</label><input id="calNy" type="number" min="0">
-          <p class="err" id="calErr"></p>
-          <button class="primary" id="calGo">Compute</button>
-          <button id="calBack">Back</button>`;
-        p.querySelector('#calGo').onclick = () => {
-          // calibrate returns null when neither axis is usable
-          const nx = Number(p.querySelector('#calNx').value);
-          const ny = Number(p.querySelector('#calNy').value);
-          const result = calibrate(clicks[0], clicks[1], nx, ny);
-          if (!result) {
-            p.querySelector('#calErr').textContent = 'Enter the tile count for at least one axis the points actually span.';
-            return;
-          }
-          grid = { ...grid, ...result };
-          clearMarkers();
-          mode = 'tune';
-          redraw(); render();
-        };
-        p.querySelector('#calBack').onclick = () => { mode = 'clicks'; render(); };
-        return;
-      }
-      if (mode === 'tune') { renderTune(p); return; }
-      p.innerHTML = `<h3>Choose the starting tile</h3>
-        <p class="help">Click the square where new characters should appear; it is
-        highlighted in green. Dragging still pans the map.</p>
-        <p class="help"><b>${startTile ? `Start tile: column ${startTile.col}, row ${startTile.row}` : 'No tile chosen yet.'}</b></p>
-        <button class="primary" id="calSave" ${startTile ? '' : 'disabled'}>Save map setup</button>`;
-      p.querySelector('#calSave').onclick = save;
-    });
+    rail.showPopover(p => { build(p); addCancel(p); });
+  }
+
+  function build(p) {
+    if (mode === 'clicks') {
+      p.innerHTML = `<h3>Calibrate grid</h3>
+        <p class="help">Click two corners where grid lines cross — far apart is more
+        accurate, diagonal is fine. Drag to pan and pinch/scroll to zoom as usual;
+        a third click moves the nearest marker.</p>
+        <p class="help"><b>Points placed: ${clicks.length} / 2</b></p>
+        <button class="primary" id="calOk" ${clicks.length === 2 ? '' : 'disabled'}>OK</button>
+        <button id="calSkip">Skip (keep current)</button>`;
+      p.querySelector('#calOk').onclick = () => { mode = 'squares'; render(); };
+      p.querySelector('#calSkip').onclick = () => { clearMarkers(); mode = 'tune'; redraw(); render(); };
+      return;
+    }
+    if (mode === 'squares') {
+      p.innerHTML = `<h3>Tiles between your points</h3>
+        <p class="help">Count the grid squares between the two markers along each
+        direction. Leave one blank if the points share a row or column.</p>
+        <label for="calNx">Tiles across (X)</label><input id="calNx" type="number" min="0">
+        <label for="calNy">Tiles down (Y)</label><input id="calNy" type="number" min="0">
+        <p class="err" id="calErr"></p>
+        <button class="primary" id="calGo">Compute</button>
+        <button id="calBack">Back</button>`;
+      p.querySelector('#calGo').onclick = () => {
+        // calibrate returns null when neither axis is usable
+        const nx = Number(p.querySelector('#calNx').value);
+        const ny = Number(p.querySelector('#calNy').value);
+        const result = calibrate(clicks[0], clicks[1], nx, ny);
+        if (!result) {
+          p.querySelector('#calErr').textContent = 'Enter the tile count for at least one axis the points actually span.';
+          return;
+        }
+        grid = { ...grid, ...result };
+        clearMarkers();
+        mode = 'tune';
+        redraw(); render();
+      };
+      p.querySelector('#calBack').onclick = () => { mode = 'clicks'; render(); };
+      return;
+    }
+    if (mode === 'tune') { renderTune(p); return; }
+    const tile = startTile();
+    p.innerHTML = `<h3>Choose the starting tile</h3>
+      <p class="help">Click the square where new characters should appear; it is
+      highlighted in green. Dragging still pans the map.</p>
+      <p class="help"><b>${tile ? `Start tile: column ${tile.col}, row ${tile.row}` : 'No tile chosen yet.'}</b></p>
+      <button class="primary" id="calSave" ${tile ? '' : 'disabled'}>Save map setup</button>`;
+    p.querySelector('#calSave').onclick = save;
   }
 
   function renderTune(p) {
@@ -154,7 +193,10 @@ export function openCalibration(rail, mapId, map, onDone) {
       <label>Line color</label><input id="tColor" type="color" value="${grid.color}">
       <label>Opacity</label><input id="tOp" type="range" min="0" max="1" step="0.05" value="${grid.opacity}">
       <label><input id="tVis" type="checkbox" ${grid.visible ? 'checked' : ''} style="width:auto"> grid visible to everyone</label>
-      <button id="tRedo">Redo points</button><button class="primary" id="tNext">Next: start tile</button>`;
+      ${map.startTile ? `<p class="help">Fog, walls, tints and prepared reveals keep their place on the
+      picture and take the new squares there. Tokens don't move. Check the fog afterwards.</p>` : ''}
+      <button id="tRedo">Redo points</button>${map.startTile ? '<button class="primary" id="calSave">Save grid</button>'
+    : '<button class="primary" id="tNext">Next: start tile</button>'}`;
     const bind = (sel, key, num = true) => p.querySelector(sel).oninput = e => {
       grid[key] = num ? Number(e.target.value) : e.target.value; redraw();
     };
@@ -165,22 +207,17 @@ export function openCalibration(rail, mapId, map, onDone) {
     bind('#tColor', 'color', false); bind('#tOp', 'opacity');
     p.querySelector('#tVis').onchange = e => { grid.visible = e.target.checked; redraw(); };
     p.querySelector('#tRedo').onclick = () => { clearMarkers(); mode = 'clicks'; redraw(); render(); };
-    p.querySelector('#tNext').onclick = () => { mode = 'startTile'; render(); };
+    if (map.startTile) p.querySelector('#calSave').onclick = save;
+    else p.querySelector('#tNext').onclick = () => { mode = 'startTile'; render(); };
   }
 
-  async function save() {
-    const updates = { grid, startTile };
-    if (!map.fogInit) {
-      // First-time setup: start with the whole map revealed — the DM paints
-      // fog ON afterwards. fogInit stops re-calibration wiping painted fog.
-      updates.fog = Object.fromEntries(
-        allCellKeys(grid, map.image.w, map.image.h).map(k => [k, true]));
-      updates.fogInit = true;
-    }
-    await store.patch(`campaigns/${ctx.cid}/maps/${mapId}`, updates);
-    rail.clearExclusive(cancel);
-    cancel();
-    rail.closePopover();
+  async function save(e) {
+    e.target.disabled = true; // once
+    let again;
+    try { again = await saveGrid(mapId, { grid, startTile: startTile() }, map.image); }
+    catch (err) { toast(err.message); e.target.disabled = false; return; }
+    cancel(); // nothing left to do here
+    if (again && !onDone) toast('The grid is saved. Ctrl+Z (⌘Z) brings the old one back.');
     onDone?.();
   }
 
