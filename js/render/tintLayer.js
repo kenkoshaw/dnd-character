@@ -29,7 +29,7 @@ function grainPicture() {
   const stains = noise(32), blots = noise(8), dirt = noise(2);
   const g = grain.getContext('2d'), picture = g.createImageData(GRAIN_PX, GRAIN_PX);
   for (let y = 0; y < GRAIN_PX; y++) for (let x = 0; x < GRAIN_PX; x++) {
-    const dark = stains(x, y) * 0.16 + blots(x, y) * 0.12 + Math.max(0, dirt(x, y) - 0.55) * 0.55;
+    const dark = stains(x, y) * 0.06 + blots(x, y) * 0.05 + Math.max(0, dirt(x, y) - 0.55) * 0.22;
     picture.data[(y * GRAIN_PX + x) * 4 + 3] = Math.round(dark * 255); // black, more or less see-through
   }
   g.putImageData(picture, 0, 0);
