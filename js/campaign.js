@@ -9,6 +9,7 @@ import { createTokenLayer } from './render/tokenLayer.js';
 import { createFogLayer } from './render/fogLayer.js';
 import { createOverlayLayer } from './render/overlayLayer.js';
 import { createWallLayer } from './render/wallLayer.js';
+import { createSpellLayer } from './render/spellLayer.js';
 import { createAtmosphereLayer } from './render/atmosphereLayer.js';
 import { createFxLayer } from './render/fxLayer.js';
 import { createPingLayer } from './render/pingLayer.js';
@@ -18,8 +19,10 @@ import { createBattlePanel } from './ui/battlePanel.js';
 import { createHandoutView } from './ui/handoutView.js';
 import { createHandoutPanel } from './ui/handoutPanel.js';
 import { createAtmospherePanel, showAmbienceVolume } from './ui/atmospherePanel.js';
+import { createSpellPanel } from './ui/spellPanel.js';
 import { startBattle, askEndBattle } from './battleOps.js';
 import { endedText } from './conditionOps.js';
+import { endedSpellText } from './spellOps.js';
 import { charKey } from './battle.js';
 import { createFogTool } from './tools/fogTool.js';
 import { revealedArea } from './fogLogic.js';
@@ -85,6 +88,7 @@ export function enterCampaign(root, cid, meta) {
   ctx.layers.fog = createFogLayer(ctx.world.el, ctx.layers.tokens.charsEl);
   ctx.layers.atmosphere = createAtmosphereLayer(ctx.world.el, ctx.world.el.querySelector('#fogCanvas')); // under the fog
   ctx.unsubs.push(ctx.layers.atmosphere.dispose);
+  ctx.layers.spells = createSpellLayer(ctx.world.el, ctx.world.el.querySelector('#fogCanvas')); // in the light, under the fog
   ctx.layers.walls = createWallLayer(ctx.world.el, ctx.layers.tokens.charsEl);
   ctx.layers.overlay = createOverlayLayer(ctx.world.el);
   ctx.layers.fx = createFxLayer(ctx.world.el);
@@ -99,6 +103,7 @@ export function enterCampaign(root, cid, meta) {
     ctx.board = board;
     ctx.chooseView?.(); // follow my character into another room
     ctx.layers.tokens.renderCharacters(ctx.characters);
+    refreshSpells(); // players' own are kept with their characters
     ctx.refreshRolePopup?.();
     ctx.battlePanel?.render();
     ctx.tokenBoard?.refresh();
@@ -149,7 +154,7 @@ export function enterCampaign(root, cid, meta) {
   ctx.unsubs.push(store.sub(`campaigns/${cid}/drags`, v => { remoteDrags = v || {}; redrawRulers(); }));
   ctx.onDragUpdate = d => { myDrag = d; redrawRulers(); };
 
-  ctx.monsterLib = {}; ctx.monsterData = {};
+  ctx.monsterLib = {}; ctx.monsterData = {}; ctx.mapSpells = {};
   ctx.unsubs.push(store.sub(`campaigns/${cid}/monsterLibrary`, v => {
     ctx.monsterLib = v || {};
     ctx.layers.tokens.renderMonsters(ctx.monsterData, ctx.monsterLib);
@@ -169,8 +174,9 @@ export function enterCampaign(root, cid, meta) {
     ctx.layers.tokens.renderCharacters(ctx.characters);
     ctx.layers.tokens.renderMonsters(ctx.monsterData, ctx.monsterLib);
     ctx.tokenBoard?.refresh(); // conditions count down
+    refreshSpells(); // and so do lingering spells
     const mine = now !== null && ctx.role?.kind === 'char' && b.turn.key === charKey(ctx.role.charId);
-    const news = [was && endedText(was, b), mine && 'Your turn!'].filter(Boolean).join(' ');
+    const news = [was && endedText(was, b), was && endedSpellText(was, b), mine && 'Your turn!'].filter(Boolean).join(' ');
     if (news) toast(news);
   }));
 
@@ -222,6 +228,8 @@ export function enterCampaign(root, cid, meta) {
     unsubMap = null;
     ctx.grid = null; // no snapping/rendering against the old map's grid while the new map loads
     ctx.walls = new Set();
+    ctx.mapSpells = {};
+    refreshSpells();
     ctx.layers.walls.render();
     refreshArea(); // no open room: show nothing
     ctx.layers.tokens.forgetPlaces();
@@ -241,10 +249,12 @@ export function enterCampaign(root, cid, meta) {
       ctx.layers.walls.render(); // skips itself unless walls, room, grid or role changed
       ctx.monsterData = map.monsters || {};
       ctx.layers.tokens.renderMonsters(ctx.monsterData, ctx.monsterLib);
+      ctx.mapSpells = map.spells || {};
       ctx.layers.map.setImage(map.image);
       refreshArea({ fit: ctx.fittedMap !== mapId }); // fit + center once per map switch
       ctx.fittedMap = mapId;
       ctx.layers.grid.draw(map.grid, map.image.w, map.image.h);
+      refreshSpells();
       ctx.layers.atmosphere.refresh(); // drawn to the size of the squares
       ctx.layers.tokens.renderCharacters(ctx.characters);
       ctx.battlePanel?.render(); // the line-up and hidden names depend on this room's monsters and fog
@@ -277,7 +287,7 @@ export function closeCampaign() {
   document.querySelectorAll('.tooltip, .banner, .claim-banner, .ctx-menu')
     .forEach(el => el.remove());
   Object.assign(ctx, { cid: null, role: null, meta: null, rail: null, tabBar: null, characters: {}, board: null,
-    chooseView: null, setView: null, fogSession: null, onDragUpdate: null, refreshRolePopup: null, openBoard: null, tokenBoard: null });
+    chooseView: null, setView: null, fogSession: null, onDragUpdate: null, refreshRolePopup: null, openBoard: null, tokenBoard: null, spellPanel: null });
 }
 
 // Campaigns made before accounts have no owner: any signed-in user may
@@ -316,6 +326,12 @@ function refreshArea(options) {
   ctx.world.setArea(area, options);
 }
 
+// Lingering spells, on the map and in their panel.
+function refreshSpells() {
+  ctx.layers?.spells?.render();
+  ctx.spellPanel?.refresh();
+}
+
 // Fog wash (DM 50% vs the page's colour for players) and monster culling render from ctx.role,
 // so every role change must repaint them or the previous role's view lingers.
 function refreshRoleViews() {
@@ -326,6 +342,7 @@ function refreshRoleViews() {
   refreshArea();
   ctx.layers?.walls?.render(); // DM-only
   ctx.layers?.atmosphere?.refresh(); // lighter for the DM
+  refreshSpells();
   ctx.layers?.tokens?.renderMonsters(ctx.monsterData || {}, ctx.monsterLib);
   ctx.layers?.tokens?.renderCharacters(ctx.characters);
 }
@@ -418,6 +435,10 @@ function startUi(root, role) {
   const measureTool = createMeasureTool(rail, viewport);
   tool('measure', '📏', 'R', 'Ruler', 'Press and drag on the map to measure a distance in feet. Everyone sees it while you drag.',
     measureTool.pointerHandler);
+  const spells = createSpellPanel(rail);
+  ctx.spellPanel = spells;
+  toolCleanups.push(() => { if (ctx.spellPanel === spells) ctx.spellPanel = null; });
+  rail.button('🕸', { name: 'Lingering spells', text: 'Put a web, a wall of fire or a cloud on the map. It stays until it ends, and everyone sees it.', keys: key('L', 'Lingering spells', spells.toggle) }, spells.toggle);
   let openMonsters = () => {};
   if (isDm) {
     const monsterTool = createMonsterTool(rail, () => ctx.monsterLib, attackTool.cancel);

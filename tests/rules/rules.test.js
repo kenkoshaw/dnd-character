@@ -295,6 +295,18 @@ describe('database.rules.json', { skip }, () => {
       'campaigns/c1/characters/b1/conditions/stunned/clock': { battle: 'x', round: 1, i: 0 },
       'campaigns/c1/maps/m1/monsters/g1/conditions/prone': true,
     }));
+    // lingering spells: a player's are kept with their own character, the DM's with the room
+    const web = { name: 'Web', look: 'web', shape: 'square', size: 20, x: 100, y: 100, at: 1 };
+    await allowed(bob.patch('campaigns/c1/characters/b1/spells', { s1: { ...web, room: 'm1', rounds: 2, clock: null } }));
+    await allowed(bob.patch('campaigns/c1/characters/b1/spells/s1', { x: 150, y: 150 }));
+    await denied(alice.del('campaigns/c1/characters/b1/spells/s1'));
+    await denied(bob.patch('campaigns/c1/maps/m1/spells', { s2: web }));
+    await allowed(dm.multi({
+      'campaigns/c1/characters/b1/spells/s1/clock': { battle: 'x', round: 1, i: 0 },
+      'campaigns/c1/maps/m1/spells/s2': web,
+    }));
+    await denied(bob.del('campaigns/c1/maps/m1/spells/s2'));
+    await allowed(bob.del('campaigns/c1/characters/b1/spells/s1'));
     await denied(alice.del('campaigns/c1/characters/b1'));
     await allowed(dm.set('campaigns/c1/characters/b1/positions/m1', { x: 50, y: 50 }), 'the DM moves anyone');
     await denied(bob.set('campaigns/c1/characters/b1/owner', A));
