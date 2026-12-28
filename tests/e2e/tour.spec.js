@@ -125,7 +125,7 @@ test('the tutorial leads a new DM from the picture to the extras, and a new play
   await says(dm, 'You’re ready to play');
   await shot(dm, 'dm-12-ready');
   await press(dm, 'Show me the extras');
-  for (const title of ['Walls', 'Line up the grid again', 'Move the start', 'Colour the floor', 'Spells that stay', 'Prepare an ambush', 'Your own notes', 'Letters and pictures', 'Set the mood', 'More maps']) {
+  for (const title of ['Walls', 'Line up the grid again', 'Move the start', 'Colour the floor', 'Spells that stay', 'Prepare an ambush', 'Your own notes', 'Letters and pictures', 'Set the mood', 'Sounds on cue', 'More maps']) {
     await says(dm, title);
     await expect(dm.locator('.tour-ring')).toBeVisible();
     if (title === 'Set the mood') await shot(dm, 'dm-13-extras');

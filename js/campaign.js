@@ -45,7 +45,7 @@ import { createPingTool } from './tools/pingTool.js';
 import { createMonsterTool } from './tools/monsterTool.js';
 import { createAttackTool } from './tools/attackTool.js';
 import { createMeasureTool } from './tools/measureTool.js';
-import { isMuted, setMuted } from './fx/sounds.js';
+import { isMuted, setMuted, playSound } from './fx/sounds.js';
 import { roomList, visibleRoomIds, roomOf, fallbackRoomId, pickView } from './rooms.js';
 import { createTabBar } from './ui/tabBar.js';
 import { ensureRoomIndex } from './roomOps.js';
@@ -58,6 +58,9 @@ import { applyDamage } from './damageOps.js';
 import { createMemberWatcher } from './accounts.js';
 import { claimCampaign } from './accountOps.js';
 import { setLegacyCheck } from './paths.js';
+import { createNewAreaWatch } from './newArea.js';
+import { soundToPlay } from './dmSounds.js';
+import { createSoundPanel } from './ui/soundPanel.js';
 
 // Shared per-campaign context, extended by later tasks.
 export const ctx = {
@@ -146,6 +149,11 @@ export function enterCampaign(root, cid, meta) {
     if (ev?.by === ctx.uid) ctx.tour?.did(ev.kind || 'attack');
     if (ev?.kind === 'ping') { ctx.layers.pings.show(ev); return; }
     if (ev?.kind === 'death') { ctx.layers.fx.die(ev); return; }
+    if (ev?.kind === 'sound') { // the DM's sound panel
+      const sound = soundToPlay(ev, { now: store.serverNow(), owner: ctx.meta?.owner });
+      if (sound) playSound(sound);
+      return;
+    }
     ctx.layers.tokens.expectPushes(ev);
     ctx.layers.fx.play(ev);
     applyDamage(id, ev, applyPush(ev)); // the owner's browser moves the target and changes its health
@@ -222,6 +230,8 @@ export function enterCampaign(root, cid, meta) {
   ctx.viewMapId = null; ctx.roomIndex = null; ctx.legacyActiveId = null;
   ctx.rooms = []; ctx.followedRoom = undefined;
   ctx.inDark = false; // my character came out of a portal where I can't see yet
+  // Not while the DM is still setting up the first room.
+  const newArea = createNewAreaWatch({ play: () => { if (ctx.role && (ctx.role.kind !== 'dm' || ctx.meta?.setupDone)) playSound('board/new-area'); } });
   const darkWatch = createDarkWatch(() => chooseView());
   ctx.unsubs.push(darkWatch.stop);
   refreshArea(); // nothing on screen until a room is chosen
@@ -232,6 +242,7 @@ export function enterCampaign(root, cid, meta) {
     const isDm = ctx.role?.kind === 'dm';
     const me = ctx.role?.kind === 'char' ? ctx.characters[ctx.role.charId] : null;
     const charRoom = me ? roomOf(me, fallbackRoom()) : null;
+    const wasDark = ctx.inDark;
     ctx.inDark = me ? darkWatch.check(ctx.role.charId, me, charRoom) : (darkWatch.stop(), false);
     if (ctx.inDark) { // an empty window, whatever tab was open: nothing tells where this is
       ctx.followedRoom = undefined; // go there once it is revealed
@@ -240,6 +251,7 @@ export function enterCampaign(root, cid, meta) {
       return;
     }
     showDark(null);
+    if (wasDark && me) newArea.outOfTheDark();
     const next = pickView({
       isDm, visibleIds: visibleRoomIds(ctx.rooms, isDm), current: ctx.viewMapId,
       charRoom, prevCharRoom: ctx.followedRoom, lastViewed: localStorage.getItem(`vtt_view_${cid}`),
@@ -251,7 +263,7 @@ export function enterCampaign(root, cid, meta) {
   }
   ctx.chooseView = chooseView;
   ctx.setView = setView;
-  ctx.unsubs.push(store.sub(`campaigns/${cid}/rooms`, v => { ctx.roomIndex = v; chooseView(); }));
+  ctx.unsubs.push(store.sub(`campaigns/${cid}/rooms`, v => { ctx.roomIndex = v; chooseView(); newArea.rooms(v, { quiet: ctx.inDark }); }));
   ctx.unsubs.push(store.sub(`campaigns/${cid}/activeMapId`, v => { ctx.legacyActiveId = v; chooseView(); }));
   ctx.unsubs.push(bindUndoKey());
 
@@ -266,6 +278,7 @@ export function enterCampaign(root, cid, meta) {
     unsubMap?.();
     unsubMap = null;
     ctx.spread.reset();
+    newArea.leave();
     ctx.grid = null; // no snapping/rendering against the old map's grid while the new map loads
     ctx.tints = {};
     ctx.layers.tint.draw();
@@ -292,8 +305,10 @@ export function enterCampaign(root, cid, meta) {
       ctx.mapSize = { w: map.image.w, h: map.image.h };
       ctx.startTile = map.startTile || null;
       ctx.walls = new Set(Object.keys(map.walls || {}));
+      const revealed = new Set(Object.keys(map.fog || {}));
+      newArea.squares({ room: mapId, grid: map.grid, revealed, locked: !ctx.rooms.find(r => r.id === mapId)?.unlocked });
       ctx.revealed = ctx.spread.next({
-        room: mapId, revealed: new Set(Object.keys(map.fog || {})), walls: ctx.walls, grid: ctx.grid,
+        room: mapId, revealed, walls: ctx.walls, grid: ctx.grid,
         mapW: map.image.w, mapH: map.image.h, animate: ctx.role?.kind === 'char',
       });
       ctx.layers.fog.draw();
@@ -581,6 +596,8 @@ function startUi(root, role) {
     rail.button('📜', { name: 'Handouts', text: "Put a letter, a portrait or a title card on every player's screen.", keys: key('H', 'Handouts', handouts) }, handouts);
     const mood = createAtmospherePanel(rail).toggle;
     rail.button('🌙', { name: 'Atmosphere', text: 'Light, weather, ambience and music for the room on screen.', keys: key('A', 'Atmosphere', mood) }, mood);
+    const sounds = createSoundPanel(rail).toggle;
+    rail.button('📯', { name: 'Table sounds', text: 'Treasure found, a monster roars: play a sound for everyone.', keys: key('D', 'Table sounds', sounds) }, sounds);
   }
 
   const openBoard = who => toggleBoard(rail, who, openMonsters);

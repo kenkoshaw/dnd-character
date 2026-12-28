@@ -10,11 +10,11 @@
 //   way   'both' | 'in' (only leads away) | 'out' (only comes out here)
 //   tint  the number of the pair's colour on the DM's map
 // Its edge is a wall too (walls/<key>), so attacks, light and paths stop at it.
-import { parseEdgeKey, edgeSegment, edgeHit, castRay, advanceTo, reachable } from './walls.js';
+import { parseEdgeKey, edgeSegment, edgeHit, castRay, advanceTo, reachable, nearestEdge } from './walls.js';
 import { cellOf, cellKey, squareCentre } from './geometry.js';
 
 const WAYS = ['both', 'in', 'out'];
-const PAST = 0.2; // of a square: how far behind the wall the pointer must be, so that sliding along it isn't walking in
+const PAST = 0.1; // of a square: how far behind the wall the pointer must be, so that sliding along it isn't walking in
 
 // Stored portals → Map of key → {key, pair, side, to, way, tint}, without broken ones
 // and those whose wall is gone.
@@ -49,14 +49,44 @@ export function pointBefore(key, side, d, grid) {
   return parseEdgeKey(key).kind === 'h' ? { x, y: y + side * d } : { x: x + side * d, y };
 }
 
+// Is a token at `at` right up against the open side of this portal?
+function touches({ key, side }, at, clearance, grid) {
+  const d = inFront(key, side, at, grid), mid = pointBefore(key, side, d, grid);
+  return d > 0 && d <= clearance + grid.cellPx / 20 && Math.hypot(at.x - mid.x, at.y - mid.y) <= grid.cellPx / 2;
+}
+
+// The portal a token is let go against, or null: it touches it, and the pointer
+// was pushing it on (`to`), though not as far as behind the wall.
+export function portalPressed(at, to, { portals, clearance, grid }) {
+  for (const p of portals?.values() ?? [])
+    if (p.way !== 'out' && touches(p, at, clearance, grid) && inFront(p.key, p.side, to, grid) < clearance - PAST * grid.cellPx) return p;
+  return null;
+}
+
+// The portal the DM means with a click on the map, for sending a character
+// through: that of the wall clicked, or one whose open side the square is on.
+export function portalNear(p, portals, grid) {
+  const wall = portals.get(nearestEdge(p.x, p.y, grid));
+  if (wall && wall.way !== 'out') return wall;
+  const here = cellOf(p.x, p.y, grid);
+  for (const portal of portals.values()) {
+    const q = pointBefore(portal.key, portal.side, grid.cellPx / 2, grid), front = cellOf(q.x, q.y, grid);
+    if (portal.way !== 'out' && front.col === here.col && front.row === here.row) return portal;
+  }
+  return null;
+}
+
 // The portal a token walks into when it is dragged from → to, or null: the
 // first thing in its way, met from its open side, by a token that fits up to it.
-export function portalEntered(from, to, { portals, walls, grid, clearance, isOpen = null }) {
+//   at   where the walls let it get to (slideTo). Pressed up against the portal
+//        with the pointer behind it, it goes in, wherever along the wall that points
+export function portalEntered(from, to, { portals, walls, grid, clearance, isOpen = null, at = null }) {
   if (!portals?.size) return null;
   let ray = null;
   for (const p of portals.values()) {
     if (p.way === 'out') continue;
     if (inFront(p.key, p.side, from, grid) <= 0 || inFront(p.key, p.side, to, grid) > -PAST * grid.cellPx) continue;
+    if (at && touches(p, at, clearance, grid)) return p;
     const t = edgeHit(p.key, from, to, grid);
     if (t === null) continue;
     ray ||= castRay(from, to, { walls, grid, isOpen: isOpen || undefined });

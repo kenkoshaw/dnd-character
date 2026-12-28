@@ -180,8 +180,7 @@ test('fog: a player sees only the revealed part, as large as it grows, once the 
   await dbPut(fogPath, { ...block(0, 0, 1, 1), ...block(21, 13, 23, 15) });
 
   // ---- nothing revealed: an empty window ----
-  // painting starts from what the DM's window has: wait for the squares just written
-  await expect.poll(() => dm.evaluate(async () => (await import('/js/campaign.js')).ctx.revealed.size)).toBe(4 + 9);
+  await expect.poll(() => dm.evaluate(async () => (await import('/js/campaign.js')).ctx.revealed.size)).toBe(13); // the fog tool starts from what this window knows
   await dm.keyboard.press('f');
   await dm.locator('#fogHideAll').click();
   await dm.getByRole('button', { name: 'Finished' }).click();

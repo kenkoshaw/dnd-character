@@ -44,7 +44,8 @@ to click, step by step.
   and a dragged token slides along it. A 2×2 monster needs a gap two squares wide.
 - Portals (🧱 or **W**, then **Portal**, DM only): two pieces of wall that lead to each other. Click a wall, or a side
   of a square, and then the other end, in the same room or, after changing tab, in another. The side you click from is its open
-  side, where the arrow is: dragging a token into the wall from there brings it out at the open side of the other end. From the
+  side, where the arrow is: dragging a token into the wall from there, or letting go of it pressed against the wall, brings it out at the open side of the other end,
+  whatever its player can see or open there. You don't drag characters: right-click the portal → **Send <name> through the portal**. From the
   back it is a plain wall, as it is for attacks and torchlight. Click a portal to turn it round, make it one-way, show its other
   end or remove it. Each pair has its own colour, and only you see them. They take characters and NPCs; Ctrl/⌘+Z takes the trip back.
   Taking down one of the two walls ends the pair.
@@ -280,6 +281,11 @@ to click, step by step.
   and water have their own sound for landing, in place of the hit sound.
   A character's move has footsteps for as long as it takes, once it is let go;
   NPCs move silently, and so does whoever is pushed.
+- New-area sound: heard once when the DM shows something new, fog cleared or a prepared reveal
+  in the room you are looking at, or a room unlocked. A player who came out of a portal in the
+  dark hears it when they can see. Work in a locked room is silent until you unlock it.
+- Table sounds (📯 or **D**, DM only): Treasure, Monster roar and Large monster roar. A click plays
+  it for everyone in the campaign, whichever room they are in.
 - Knockback: an attack marked "push 10 ft" moves its target straight away from
   the attacker (an area attack moves everyone it hits), until a wall, the map edge or another token stops it. Against
   a wall it goes as far as it fits, even part of a square. The

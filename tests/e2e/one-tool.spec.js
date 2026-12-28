@@ -15,7 +15,7 @@ async function board(browser, name) {
 
 test('a tool closes the open panel and a panel puts the tool away, by key and by button', async ({ browser }) => {
   const { dm, errors } = await board(browser, 'One');
-  const panels = { l: 'Lingering spells', m: 'NPCs', e: 'Prepared reveals', n: 'Private pins', h: 'Handouts', a: 'Atmosphere', s: 'Settings' };
+  const panels = { l: 'Lingering spells', m: 'NPCs', e: 'Prepared reveals', n: 'Private pins', h: 'Handouts', a: 'Atmosphere', d: 'Table sounds', s: 'Settings' };
   for (const [key, name] of Object.entries(panels)) {
     await dm.keyboard.press('w');
     await expect(on(dm)).toHaveAttribute('data-tool', 'wall');

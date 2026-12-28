@@ -2,7 +2,7 @@
 // player who comes out in a locked or fogged room sees nothing until it is revealed.
 import { test, expect } from '@playwright/test';
 import {
-  openTwo, signUp, createCharacter, createCampaign, joinCampaign, clickMap, dragMap, settled, MAP, dbRead, dbPut,
+  openTwo, signUp, createCharacter, createCampaign, joinCampaign, clickMap, dragMap, settled, mapPoint, MAP, dbRead, dbPut,
 } from './helpers.js';
 
 const middle = (col, row) => ({ x: (col + 0.5) * MAP.cell, y: (row + 0.5) * MAP.cell });
@@ -151,5 +151,50 @@ test('to a locked, fogged room: the player sees nothing until the DM reveals it'
   await dm.evaluate(async id => (await import('/js/roomOps.js')).deleteRoom((await import('/js/campaign.js')).ctx.cid, id), 'crypt').catch(() => {});
   await expect.poll(() => dbRead(`${base}/maps/${hall}/portals`)).toBeNull();
   expect(Object.keys(await dbRead(`${base}/maps/${hall}/walls`))).toEqual(['v_10_6']);
+  expect(errors).toEqual([]);
+});
+
+test('going in: let go against the wall, at the map’s edge under fog, and sent by the DM', async ({ browser }) => {
+  const { dm, player, errors, base, hall, thorn } = await table(browser, 'Ways in');
+  const map = `${base}/maps/${hall}`;
+  const at = async () => { const t = await thorn(); return [t.room, ...cellAt(t.positions[t.room])]; };
+  const { fog, ...plain } = await dbRead(map);
+  await dbPut(`${base}/maps/crypt`, { ...plain, name: 'Crypt' });
+  await dbPut(`${base}/rooms/crypt`, { name: 'Crypt', unlocked: false, order: 5 });
+  // Only the row Thorn stands in is revealed, out to the left edge of the map.
+  await dbPut(`${map}/fog`, Object.fromEntries([...Array(9)].map((_, c) => [`${c}_6`, true])));
+  const pair = (id, to) => ({ pair: id, to, way: 'both', tint: 0 });
+  await dbPut(`${map}/walls`, { v_9_6: true, v_0_6: true, h_20_2: true });
+  await dbPut(`${map}/portals`, {
+    v_9_6: { ...pair('a', 'crypt'), side: -1 }, v_0_6: { ...pair('b', hall), side: 1 }, h_20_2: { ...pair('b', hall), side: 1 },
+  });
+  await dbPut(`${base}/maps/crypt/walls`, { h_4_4: true });
+  await dbPut(`${base}/maps/crypt/portals`, { h_4_4: { ...pair('a', hall), side: 1 } });
+  await expect(dm.locator('#portals [data-portal]')).toHaveCount(3);
+
+  // the pointer stops short of the wall, but the token is against it
+  await dragMap(player, middle(8, 6), { x: 445, y: 325 });
+  await expect.poll(at).toEqual(['crypt', 4, 4]);
+  await expect(player.locator('#dark')).toBeVisible();
+  await player.keyboard.press('Control+z');
+  await expect.poll(at).toEqual([hall, 8, 6]);
+  await expect(player.locator('#dark')).toHaveCount(0);
+
+  // the edge of the map, to a square under fog on the same page
+  await dragMap(player, middle(8, 6), { x: -40, y: 350 }, 20);
+  await expect.poll(at).toEqual([hall, 20, 2]);
+  await expect(player.locator('#dark')).toBeVisible();
+
+  // the DM, who doesn't drag characters, sends it
+  const spot = await mapPoint(dm, middle(8, 6).x, middle(8, 6).y);
+  await dm.mouse.click(spot.x, spot.y, { button: 'right' });
+  await dm.locator('.ctx-menu').getByText('Send Thorn through the portal').click();
+  await expect.poll(at).toEqual(['crypt', 4, 4]);
+  await dm.keyboard.press('Control+z');
+  await expect.poll(at).toEqual([hall, 20, 2]);
+  const away = await mapPoint(dm, middle(4, 9).x, middle(4, 9).y);
+  await dm.mouse.click(away.x, away.y, { button: 'right' });
+  await expect(dm.locator('.ctx-menu')).toContainText('Move Thorn here');
+  await expect(dm.locator('.ctx-menu')).not.toContainText('portal');
   expect(errors).toEqual([]);
 });
