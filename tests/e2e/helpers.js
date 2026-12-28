@@ -62,6 +62,11 @@ export async function mapPoint(page, x, y) {
 export const settled = page => page.waitForFunction(() =>
   !document.getAnimations().some(a => a.id === 'drift' && a.playState === 'running'));
 
+// Wait until no light is still spreading into newly revealed squares (spreadPlay.js).
+// (Not waitForFunction: it takes an async function's promise for a yes.)
+export const lightSettled = page => expect.poll(() =>
+  page.evaluate(async () => Boolean((await import('/js/campaign.js')).ctx.spread?.now())), { timeout: 8000 }).toBe(false);
+
 export async function clickMap(page, x, y) {
   await settled(page);
   const p = await mapPoint(page, x, y);

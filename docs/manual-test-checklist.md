@@ -59,7 +59,7 @@
       off-turn tokens are locked; a fogged monster kind reads "Hidden enemy" for players
 - [ ] Battle: the DM places any character at any time (Move here, Move to…), but a monster moves only on its kind's turn, up to its walk speed per token (Dash doubles it); Next turn skips a monster kind with no
       tokens left, a new round starts after the last in the order, End battle frees everyone
-- [ ] Tabs: DM rename, reorder by drag, delete (characters move to another open room)
+- [ ] Tabs: DM rename, reorder by drag, delete (asks once, nothing to type; characters move to another open room)
 - [ ] Old campaign (made before rooms) opens with its map as the only open room
 - [ ] Grid visible toggle + color/opacity sync to the player window
 - [ ] In a battle, pull a token further than its movement, press Dash, then drag it again at once: it moves on the first try (Windows too)
@@ -75,6 +75,9 @@
 - [ ] Fog is a session: while it is on, the other tools, tabs, top bar and panels are dimmed and do nothing, by mouse
       or key; the player sees no change until **Finished**, then all of it at once; **Cancel** or Esc asks first when
       something changed; Ctrl/⌘+Z after Finished brings the old fog back in both windows
+- [ ] Light spreading into a reveal, in the player's window: from each gap in the wall (two gaps, two lights); a closed wall → from
+      the middle of the shared side; no walls → from all shared sides; fog between → a circle from the middle. NPCs and
+      torches show when it gets to them; the view widens smoothly, also when zoomed in; the DM's window changes at once; a reload shows it all lit
 - [ ] Player view: hidden squares are the page's background with no trace of the map's edge or grid; zooming out stops at
       the revealed part plus an empty border of a set size, and panning stops at that border; revealing another room widens it; with everything hidden the window is
       empty and stays so when zooming; the DM still sees and pans the whole map

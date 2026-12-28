@@ -164,7 +164,7 @@ test('a spell tells a player nothing about hidden map', async ({ browser }) => {
   // Outside the open squares every pixel is the empty page.
   await player.addStyleTag({ content: '#rail, #topbar, #tabs, #side, #characters, .toast, .hint { visibility: hidden !important; }' });
   await player.waitForTimeout(900);
-  const box = await player.locator('#fogCanvas').boundingBox();
+  const box = await player.locator('#mapImg').boundingBox();
   const shot = (await player.screenshot()).toString('base64');
   const { wrong, burning } = await player.evaluate(async ({ shot, box }) => {
     const img = new Image();
@@ -173,8 +173,8 @@ test('a spell tells a player nothing about hidden map', async ({ browser }) => {
     const g = new OffscreenCanvas(img.width, img.height).getContext('2d');
     g.drawImage(img, 0, 0);
     const d = g.getImageData(0, 0, img.width, img.height).data;
-    const zoom = box.width / 1204; // the fog reaches 2 px past the 1200 px picture
-    const open = (x0, y0, x1, y1) => ({ l: box.x + (x0 + 2) * zoom - 4, t: box.y + (y0 + 2) * zoom - 4, r: box.x + (x1 + 2) * zoom + 4, b: box.y + (y1 + 2) * zoom + 4 });
+    const zoom = box.width / 1200;
+    const open = (x0, y0, x1, y1) => ({ l: box.x + x0 * zoom - 4, t: box.y + y0 * zoom - 4, r: box.x + x1 * zoom + 4, b: box.y + y1 * zoom + 4 });
     const areas = [open(400, 300, 500, 400), open(0, 0, 50, 50)];
     let wrong = 0, burning = 0;
     for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) {

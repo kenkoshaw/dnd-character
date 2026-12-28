@@ -6,7 +6,7 @@ import { openRoomCropper } from './rectCropper.js';
 import { openCalibration } from '../tools/calibrate.js';
 import { cameInDark } from '../portals.js';
 import { esc } from './esc.js';
-import { askText } from './ask.js';
+import { askConfirm, askText } from './ask.js';
 
 // Tabs along the top, one per room this role can see. Players: unlocked
 // rooms only, with a dot on their character's room. DM: every room (🔒 =
@@ -121,7 +121,7 @@ export function createTabBar(rail) {
         }
         if (a === 'grid') await calibrate(r.id);
         if (a === 'delete') {
-          const sure = await askText(`Delete "${r.name}" with its fog, walls and NPCs?`, { match: r.name, ok: 'Delete room', danger: true });
+          const sure = await askConfirm(`Are you sure you want to delete "${r.name}" with its fog, walls and NPCs?`, { ok: 'Delete room', danger: true });
           if (sure) toast(await deleteRoom(ctx.cid, r.id));
         }
       } catch (err) { toast(err.message); }

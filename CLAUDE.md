@@ -57,6 +57,7 @@ python3 -m http.server 8080                            # serve the site; there i
 - Fog stops a player's drag as a wall does, at any speed (`slideTo` in `js/walls.js`). **Move here** is the only way to revealed squares beyond it.
 - A drag in progress is shown to the DM only (`setCarried` in `js/render/tokenLayer.js`): it streams to `drags`, and the token's position is written on release. A token whose position changes drifts there in a straight line (`js/drift.js`).
 - Fog is painted in a session (`ctx.fogSession`). Players get it all at once when the DM presses **Finished**.
+- Newly revealed squares light up gradually for players only (`js/spread.js`). Meanwhile their `ctx.revealed` holds just the squares the light has reached, so whatever asks it follows the light. Opening a room, hiding squares and the DM's own screen are at once.
 - A prepared reveal lives in `reveals/<mapId>`, never under `maps/` (every player's browser loads that). Only the DM's browser reads it. While one is being painted it holds `ctx.fogSession`, like the fog tool.
 - Tints (`js/tints.js`) are only a look. A square stores the name of its tint; its shade and specks follow from the square, so every browser draws the same. Painting them holds `ctx.fogSession`, like the fog tool.
 - Private pins live in `pins/<mapId>`, never under `maps/`, for the same reason. Only the DM's browser reads them, and nothing about them goes to `fx`, `drags` or a player's screen.
@@ -81,6 +82,7 @@ python3 -m http.server 8080                            # serve the site; there i
 | Lingering spells | `js/spells.js` (the list, shapes, snapping), `js/spellOps.js` (writes), `js/spellArt.js` (pictures), `js/render/spellLayer.js`, `js/ui/spellPanel.js`, `js/tools/spellTool.js` (placing one; shares `js/tools/hold.js` with placing an NPC) |
 | Attacks, effects, sounds | `js/attack.js`, `js/area.js`, `js/tools/attackTool.js`, `js/knockback.js`, `js/pushOps.js`, `js/hp.js` and `js/damageOps.js` (typed damage), `js/fx/`, `js/fx/sounds.js` (playing them), `js/fx/recordings.js` (the list of recordings), `js/fx/stretch.js` (fitting them to a shot's flight) |
 | Health to set on D&D Beyond after a battle | `js/healthReminder.js`, `js/ui/healthReminder.js` |
+| Light spreading into revealed squares | `js/spread.js` (where from, how far), `js/spreadPlay.js` (playing it), `drawSpread` in `js/render/fogLayer.js` |
 | Prepared reveals | `js/reveals.js`, `js/revealOps.js`, `js/ui/revealPanel.js` (the DM's list), `js/tools/revealTool.js` (painting one; shares `js/tools/brush.js` with fog), `js/render/revealLayer.js` |
 | The DM's private pins | `js/pins.js`, `js/pinOps.js`, `js/ui/pinPanel.js` (list and note), `js/render/pinLayer.js`, `js/tools/pinTool.js` (placing, dragging) |
 | A room's light, weather, ambience and music | `js/atmosphere.js` (the choices and strengths), `js/light.js` (where walls stop torchlight), `js/render/atmosphereLayer.js` (light and weather), `js/tools/torchTool.js` (placing torches), `js/fx/ambience.js` (loops), `js/ui/atmospherePanel.js` |

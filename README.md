@@ -65,6 +65,12 @@ to click, step by step.
   change at once; **Cancel** (or Esc) drops the changes, as does leaving or
   reloading the page. Ctrl/⌘+Z takes back the last stroke, or, after
   **Finished**, the whole change.
+- Light spreads into what you reveal (with **Finished** or a prepared reveal) on the players' screens, over one to
+  five seconds. It comes in through every gap in the wall between what they saw and the new squares. A wall
+  without a gap: from the middle of the shared side. No wall: from all of the shared sides. Fog in between:
+  from the middle of the new squares, in a circle. Walls inside the new area hold it up, NPCs show once it gets to them, and
+  the view widens with it. Your own screen changes at once, as does hiding, and it is skipped for someone
+  whose device asks for reduced motion.
 - Tint squares (🎨 or **T**, DM only): colour squares grey, green, blue, brown, sand, red, purple or dark, with
   the same brush as fog. The map stays visible through the colour. Each square gets a slightly
   different shade, with specks and grit, so an area looks like stone, grass or water instead of
@@ -76,7 +82,7 @@ to click, step by step.
   *Place …* in the strip at the bottom to put NPCs in it. Drag a waiting NPC to move it, click it to
   change its size or take it out. **Save** keeps it with the room. While the panel is open, your map shows
   what is ready in gold. **Reveal** opens the squares and puts the NPCs on the map, at full
-  health, for everyone at the same moment; Ctrl/⌘+Z takes it all back and it is ready again.
+  health, for everyone at the same moment (players see the light get to them); Ctrl/⌘+Z takes it all back and it is ready again.
   Until then nothing of it reaches the players, not even NPCs waiting on squares they can
   already see. The panel also lists the other rooms that have something ready. In a locked room, players see it
   once you unlock the tab. NPCs that arrive in the middle of a battle are not in the turn order,
