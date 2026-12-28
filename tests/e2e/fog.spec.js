@@ -1,7 +1,7 @@
 // Fog as players meet it: hidden map looks like no map, the view reaches only
 // as far as the revealed squares, and changes arrive when the DM is finished.
 import { test, expect } from '@playwright/test';
-import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, mapPoint, dragMap, agree, MAP, dbRead, dbPut } from './helpers.js';
+import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, mapPoint, dragMap, agree, lightSettled, MAP, dbRead, dbPut } from './helpers.js';
 
 const block = (c0, r0, c1, r1) => {
   const cells = {};
@@ -22,10 +22,11 @@ const wheel = (page, dy) => page.locator('#viewport').evaluate((el, deltaY) => {
 const zoomOut = page => wheel(page, 100);
 
 // Is every pixel of the window, apart from the given boxes, the page's background?
-async function onlyBackground(page, except = []) {
+// slack: levels of 255 it may be off by, for a picture the browser has scaled.
+async function onlyBackground(page, except = [], slack = 0) {
   await page.addStyleTag({ content: '#rail, #topbar, #tabs, #side, .toast, .hint { visibility: hidden !important; }' });
   const shot = (await page.screenshot()).toString('base64');
-  return page.evaluate(async ({ shot, except }) => {
+  return page.evaluate(async ({ shot, except, slack }) => {
     const img = new Image();
     img.src = `data:image/png;base64,${shot}`;
     await img.decode();
@@ -37,10 +38,10 @@ async function onlyBackground(page, except = []) {
     for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
       if (except.some(b => x >= b.x - 1 && x <= b.x + b.w + 1 && y >= b.y - 1 && y <= b.y + b.h + 1)) continue;
       const i = (y * c.width + x) * 4;
-      if ([0, 1, 2].some(n => d[i + n] !== bg[n])) return `pixel ${x},${y} is ${d.slice(i, i + 3)}`;
+      if ([0, 1, 2].some(n => Math.abs(d[i + n] - bg[n]) > slack)) return `pixel ${x},${y} is ${d.slice(i, i + 3)}`;
     }
     return true;
-  }, { shot, except });
+  }, { shot, except, slack });
 }
 
 test('fog: a player sees only the revealed part, as large as it grows, once the DM is finished', async ({ browser }) => {
@@ -121,7 +122,7 @@ test('fog: a player sees only the revealed part, as large as it grows, once the 
   await player.waitForTimeout(300);
   expect((await inView(player)).left).toBeCloseTo(held.left, 1);
   await zoomOut(player);
-  expect((await inView(player)).right).toBeCloseTo(20, 1);
+  await expect.poll(async () => (await inView(player)).right).toBeCloseTo(20, 1); // it widens with the light
 
   // Cancel, agreed to: nothing was sent
   await dm.keyboard.press('f');
@@ -151,6 +152,7 @@ test('fog: a player sees only the revealed part, as large as it grows, once the 
   await dbPut(`campaigns/${cid}/maps/${mapId}/grid/visible`, true);
   await dbPut(fogPath, { ...block(0, 0, 1, 1), ...block(21, 13, 23, 15) }); // two far corners of the map
   await expect.poll(async () => (await inView(player)).left < 0).toBe(true);
+  await lightSettled(player);
   // and off the map a player is told the same as on hidden map
   for (const p of [await mapPoint(player, ...middle(10, 8)), { x: 30, y: 500 }]) {
     await player.mouse.click(p.x, p.y, { button: 'right' });
@@ -165,6 +167,18 @@ test('fog: a player sees only the revealed part, as large as it grows, once the 
     open.push({ x: p.x, y: p.y, w: q.x - p.x, h: q.y - p.y });
   }
   expect(await onlyBackground(player, open)).toBe(true);
+  // At any zoom: a large picture seen small is where its edge would show.
+  await player.setViewportSize({ width: 700, height: 420 });
+  await dbPut(fogPath, block(8, 5, 9, 6));
+  await expect.poll(() => player.evaluate(async () => (await import('/js/campaign.js')).ctx.revealed.size)).toBe(4);
+  await lightSettled(player);
+  for (const zoom of [0.23, 0.261, 0.287, 0.313]) {
+    await player.locator('#world').evaluate((el, z) => { el.style.transform = `translate(100.3px, 60.6px) scale(${z})`; }, zoom);
+    const c = MAP.cell * zoom;
+    expect(await onlyBackground(player, [{ x: 100.3 + 8 * c, y: 60.6 + 5 * c, w: 2 * c, h: 2 * c }], 1)).toBe(true);
+  }
+  await player.setViewportSize({ width: 1280, height: 720 });
+  await dbPut(fogPath, { ...block(0, 0, 1, 1), ...block(21, 13, 23, 15) });
 
   // ---- nothing revealed: an empty window ----
   await dm.keyboard.press('f');
