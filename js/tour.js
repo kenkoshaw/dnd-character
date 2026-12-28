@@ -132,6 +132,7 @@ export const DM_STEPS = [
   { id: 'pins', chapter: 'Extras', title: 'Your own notes', text: 'Pin traps, loot and secrets to the map. Players never see them.', target: rail('Private pins') },
   { id: 'handouts', chapter: 'Extras', title: 'Letters and pictures', text: 'Put a letter, a portrait or a title card on every player’s screen.', target: rail('Handouts') },
   { id: 'mood', chapter: 'Extras', title: 'Set the mood', text: 'Darkness, torches, rain, ambience and music, for each room.', target: rail('Atmosphere') },
+  { id: 'sounds', chapter: 'Extras', title: 'Sounds on cue', text: 'Treasure found, a monster roars: play a sound for everyone.', target: rail('Table sounds') },
   { id: 'rooms', chapter: 'Extras', title: 'More maps', text: 'Add a room here. It starts locked: right-click its tab to unlock it when the party gets there.', target: '#tabs .add' },
   { id: 'end', chapter: 'Extras', title: 'That’s everything', text: 'Every shortcut is behind this button, and so is this tutorial if you want it again.', target: top('Shortcuts') },
 ];

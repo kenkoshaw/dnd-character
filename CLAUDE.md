@@ -83,6 +83,7 @@ python3 -m http.server 8080                            # serve the site; there i
 | Conditions on tokens | `js/conditions.js` (list and countdown), `js/conditionOps.js` (writes), `js/conditionArt.js` (look), `js/ui/conditionList.js` |
 | Lingering spells | `js/spells.js` (the list, shapes, snapping), `js/spellOps.js` (writes), `js/spellArt.js` (pictures), `js/render/spellLayer.js`, `js/ui/spellPanel.js`, `js/tools/spellTool.js` (placing one; shares `js/tools/hold.js` with placing an NPC) |
 | Attacks, effects, sounds | `js/attack.js`, `js/area.js`, `js/tools/attackTool.js`, `js/knockback.js`, `js/pushOps.js`, `js/hp.js` and `js/damageOps.js` (typed damage), `js/fx/`, `js/fx/sounds.js` (playing them), `js/fx/recordings.js` (the list of recordings), `js/fx/stretch.js` (fitting them to a shot's flight) |
+| The new-area sound, and the DM's sounds for the table | `js/newArea.js` (when each browser plays it), `js/dmSounds.js` (the list, and whose press counts), `js/ui/soundPanel.js` |
 | Health to set on D&D Beyond after a battle | `js/healthReminder.js`, `js/ui/healthReminder.js` |
 | Light spreading into revealed squares | `js/spread.js` (where from, how far), `js/spreadPlay.js` (playing it), `drawSpread` in `js/render/fogLayer.js` |
 | Prepared reveals | `js/reveals.js`, `js/revealOps.js`, `js/ui/revealPanel.js` (the DM's list), `js/tools/revealTool.js` (painting one; shares `js/tools/brush.js` with fog), `js/render/revealLayer.js` |
@@ -115,7 +116,7 @@ campaigns/<cid>/
   shownHandout                  the one on the players' screens: id, at
   battle                        phase, initiative, order, turn, characters' health as the turns began
   drags/<sessionId>             live drags and rulers, removed on release
-  fx/<id>                       attack (with the typed damage), death and ping events, removed after seconds
+  fx/<id>                       attack (with the typed damage), death, ping and table sound events, removed after seconds
 ```
 
 - `database.rules.json` decides who may write what. A new path or a new kind of write usually needs a rule and a case in `tests/rules/rules.test.js`.

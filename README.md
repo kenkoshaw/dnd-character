@@ -280,6 +280,11 @@ to click, step by step.
   and water have their own sound for landing, in place of the hit sound.
   A character's move has footsteps for as long as it takes, once it is let go;
   NPCs move silently, and so does whoever is pushed.
+- New-area sound: heard once when the DM shows something new, fog cleared or a prepared reveal
+  in the room you are looking at, or a room unlocked. A player who came out of a portal in the
+  dark hears it when they can see. Work in a locked room is silent until you unlock it.
+- Table sounds (📯 or **D**, DM only): Treasure, Monster roar and Large monster roar. A click plays
+  it for everyone in the campaign, whichever room they are in.
 - Knockback: an attack marked "push 10 ft" moves its target straight away from
   the attacker (an area attack moves everyone it hits), until a wall, the map edge or another token stops it. Against
   a wall it goes as far as it fits, even part of a square. The

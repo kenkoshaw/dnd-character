@@ -52,6 +52,8 @@ export const RECORDED = Object.freeze({
   'board/death-large': sound('death', [0.8]),
   'board/ping': sound('ping', [0.9]),
   'board/running': sound('thunk', [0.6], 'move'),
+  'board/new-area': sound('magic', [5]),
+  'board/treasure': sound('magic', [6]),
 });
 
 // A sound's versions, as [{ file, volume }]: file without the folder sounds/ and .mp3.
