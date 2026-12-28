@@ -14,6 +14,8 @@ import { createPingLayer } from './render/pingLayer.js';
 import { createRail } from './ui/rail.js';
 import { showDmPanel } from './ui/dmPanel.js';
 import { createBattlePanel } from './ui/battlePanel.js';
+import { createHandoutView } from './ui/handoutView.js';
+import { createHandoutPanel } from './ui/handoutPanel.js';
 import { startBattle, askEndBattle } from './battleOps.js';
 import { charKey } from './battle.js';
 import { createFogTool } from './tools/fogTool.js';
@@ -411,6 +413,13 @@ function startUi(root, role) {
     toolCleanups.push(monsterTool.bindTokenMenus(viewport));
     const open = () => rail.togglePopover('monsters', () => monsterTool.showPopover());
     rail.button('👾', { name: 'NPCs', text: 'Add an NPC, place one on the map, or give it attacks.', keys: key('M', 'NPCs', open) }, open);
+  }
+
+  const handoutView = createHandoutView(rail);
+  toolCleanups.push(handoutView.dispose);
+  if (isDm) {
+    const handouts = createHandoutPanel(rail, handoutView).toggle;
+    rail.button('📜', { name: 'Handouts', text: "Put a letter, a portrait or a title card on every player's screen.", keys: key('H', 'Handouts', handouts) }, handouts);
   }
 
   const openBoard = who => toggleBoard(rail, who, openMonsters);

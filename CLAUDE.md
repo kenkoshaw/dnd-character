@@ -69,6 +69,7 @@ python3 -m http.server 8080                            # serve the site; there i
 | Movement and undo | `js/moves.js`, `js/ui/moveHere.js`, `js/walls.js`, `js/geometry.js` |
 | Attack effects: the list and defaults, the drawings, playing them | `js/fx/catalogue.js`, `js/fx/melee.js` and `js/fx/ranged.js` (brushes in `svgKit.js`), `js/fx/paintMagic.js` (brushes in `kit.js`), `js/fx/paintSupport.js` (buffs and debuffs), `js/fx/stage.js`, `js/fx/effects.js` |
 | Attacks, effects, sounds | `js/attack.js`, `js/area.js`, `js/tools/attackTool.js`, `js/knockback.js`, `js/pushOps.js`, `js/hp.js` and `js/damageOps.js` (typed damage), `js/fx/`, `js/fx/sounds.js` (playing them), `js/fx/recordings.js` (the list of recordings), `js/fx/stretch.js` (fitting them to a shot's flight) |
+| Handouts | `js/handouts.js`, `js/handoutOps.js`, `js/ui/handoutPanel.js` (the DM's list and form), `js/ui/handoutView.js` (on screen) |
 | D&D Beyond | `js/ddb.js` (maths), `js/ddbSync.js` (network), `workers/ddb-proxy/` |
 
 ## Database
@@ -82,6 +83,9 @@ campaigns/<cid>/
   rooms/<mapId>                 tab: name, unlocked, order
   maps/<mapId>                  image, grid, startTile, fog, walls, monsters
   monsterLibrary/<id>           NPC kinds
+  handouts/<id>                 what the DM prepared: kind, title, text, thumb
+  handoutImages/<id>            its full picture
+  shownHandout                  the one on the players' screens: id, at
   battle                        phase, initiative, order, turn
   drags/<sessionId>             live drags and rulers, removed on release
   fx/<id>                       attack (with the typed damage), death and ping events, removed after seconds
