@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Map grid and wall finder</title>
+<meta name="claude:search" content="A test page that finds the printed grid and the black walls on a battle map picture. Drop in a map, or pick a sample, and it draws the grid in blue, walls in red and doors or windows in orange over the picture. Drag a box to use one floor of a sheet. Runs in the browser with plain script.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1b1a18);--ink:light-dark(#15130f,#f1ede4);--soft:light-dark(#efece5,#2b2926);--line:light-dark(#15130f,#f1ede4);--grid:#0089e0;--wall:#e5231f;--door:#e88a00}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif}
+main{max-width:1240px;margin:auto;padding:20px 16px 40px;display:grid;gap:14px}
+h1{margin:0;font-size:32px;line-height:1.05}
+p{margin:0;max-width:70ch}
+.row{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.row.tight{gap:8px}
+button,.file{font:inherit;color:var(--ink);background:var(--soft);border:2px solid transparent;border-radius:6px;min-height:44px;padding:8px 14px;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--line)}
+.file{background:var(--ink);color:var(--bg)}
+.file input{position:absolute;opacity:0;width:1px}
+button:focus-visible,.file:focus-within,input:focus-visible{outline:3px solid var(--grid);outline-offset:2px}
+label.on{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+label.on input{width:20px;height:20px;accent-color:var(--c)}
+label.on i{width:22px;height:5px;background:var(--c)}
+#stage{position:relative;background:#fff;border:2px solid var(--line);touch-action:pan-y;user-select:none;line-height:0;justify-self:start;max-width:100%}
+#stage canvas{max-width:100%;max-height:82vh;cursor:crosshair}
+#box{position:absolute;border:2px dashed #15130f;background:#0089e022;display:none;pointer-events:none}
+#stage.drop{outline:5px solid var(--grid)}
+#said{font-size:18px}#warn{border-left:0;background:#ffd34d;color:#15130f;padding:10px 14px;border-radius:6px}
+#warn:empty,#numbers:empty{display:none}#numbers{font-variant-numeric:tabular-nums}
+</style></head><body><main>
+<h1>Map grid and wall finder</h1>
+<div class="row tight"><label class="file" for="pick">Try your own map<input id="pick" type="file" accept="image/*"></label><span class="row tight" id="samples"></span></div>
+<p id="said" role="status">Reading the picture…</p><p id="warn"></p>
+<div class="row">
+<label class="on" style="--c:var(--grid)"><input type="checkbox" id="showGrid" checked><i></i>Grid</label>
+<label class="on" style="--c:var(--wall)"><input type="checkbox" id="showWalls" checked><i></i>Walls</label>
+<label class="on" style="--c:var(--door)"><input type="checkbox" id="showDoors" checked><i></i>Doors and windows</label>
+<button id="whole" hidden>Use the whole picture</button>
+</div>
+<div id="stage"><canvas id="map" width="900" height="600"></canvas><div id="box"></div></div>
+<p>Drag a box on the picture to use only that part, such as one floor of a sheet.</p>
+<p id="numbers"></p>
+</main>
+<script type="module">
+import { toGray, detectGrid, detectWalls, gridsDisagree } from './detect.js';
+// [button, picture, the part to use as shares of its width and height]
+const SAMPLES = [['Example map', '../../examples/map.png', [0, 0, 1, 1]]];
+const $ = id => document.getElementById(id), LONG = 1600, WHOLE = [0, 0, 1, 1];
+let img = null, part = WHOLE, base = null, found = null, turn = 0;
+
+const tick = () => new Promise(r => setTimeout(r, 30));
+function cut(max) {
+  const [x, y, w, h] = part, W = img.naturalWidth, H = img.naturalHeight, s = Math.min(1, max / Math.max(W * w, H * h));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(W * w * s)); c.height = Math.max(1, Math.round(H * h * s));
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(img, x * W, y * H, w * W, h * H, 0, 0, c.width, c.height);
+  return c;
+}
+const pixels = c => toGray(c.getContext('2d').getImageData(0, 0, c.width, c.height));
+
+function draw() {
+  const c = $('map'); c.width = base.width; c.height = base.height;
+  const g = c.getContext('2d');
+  g.drawImage(base, 0, 0);
+  if (!found) return;
+  const { cellPx: s, offX, offY } = found.grid, scale = Math.max(1, c.width / 900);
+  if ($('showGrid').checked) {
+    g.strokeStyle = '#0089e0'; g.lineWidth = 1.3 * scale; g.globalAlpha = 0.75; g.beginPath();
+    for (let x = offX; x < c.width; x += s) { g.moveTo(x, 0); g.lineTo(x, c.height); }
+    for (let y = offY; y < c.height; y += s) { g.moveTo(0, y); g.lineTo(c.width, y); }
+    g.stroke();
+  }
+  const lines = (keys, colour) => {
+    g.strokeStyle = colour; g.lineWidth = s * 0.14; g.lineCap = 'round'; g.globalAlpha = 0.8; g.beginPath();
+    for (const k of keys) {
+      const [t, a, b] = k.split('_'), x = offX + a * s, y = offY + b * s;
+      g.moveTo(x, y); g.lineTo(t === 'h' ? x + s : x, t === 'h' ? y : y + s);
+    }
+    g.stroke();
+  };
+  if ($('showWalls').checked) lines(found.walls, '#e5231f');
+  if ($('showDoors').checked) lines(found.openings, '#e88a00');
+  g.globalAlpha = 1;
+}
+
+async function run() {
+  const mine = ++turn;
+  found = null; base = cut(LONG); draw();
+  $('whole').hidden = part === WHOLE;
+  $('said').textContent = 'Looking for the grid…'; $('warn').textContent = ''; $('numbers').textContent = '';
+  await tick(); if (mine !== turn) return;
+  if (Math.min(base.width, base.height) < 100) { $('said').textContent = 'That part is too small to read. Drag a bigger box.'; return; }
+  const t = performance.now(), gray = pixels(base), grid = detectGrid(gray);
+  if (!grid.sure) { $('said').textContent = 'No grid found that I would trust. You would line this one up by hand.'; $('numbers').textContent = `Certainty ${grid.score.toFixed(1)}; 5 or more counts as found.`; return; }
+  const w = detectWalls(gray, grid), ms = Math.round(performance.now() - t);
+  found = { grid, walls: w.walls, openings: w.openings }; draw();
+  $('said').textContent = `Grid found: squares of ${grid.cellPx.toFixed(1)} pixels. ` + (w.why ? 'Walls not tried: the picture is too dark for black walls to stand out.'
+    : `Walls on ${w.walls.size} sides of squares, and ${w.openings.size} that look like doors or windows.`);
+  $('numbers').textContent = `Certainty ${grid.score.toFixed(1)}; 5 or more counts as found. Took ${(ms / 1000).toFixed(1)} seconds in this browser.`;
+  await tick(); if (mine !== turn) return;
+  const small = pixels(cut(1000)), g2 = detectGrid(small);
+  if (mine === turn && g2.sure && gridsDisagree(small, g2)) $('warn').textContent = 'Parts of this picture sit on grids that don’t meet, so one grid can’t fit it all. Drag a box round one floor.';
+}
+
+async function load(src, at = WHOLE) {
+  const i = new Image(); i.src = src;
+  try { await i.decode(); } catch { $('said').textContent = 'That file could not be opened as a picture.'; return; }
+  img = i; part = at; run();
+}
+const press = b => document.querySelectorAll('#samples button').forEach(x => x.setAttribute('aria-pressed', x === b));
+const own = f => { if (f) { press(null); load(URL.createObjectURL(f)); } };
+for (const [name, src, at] of SAMPLES) {
+  const b = document.createElement('button'); b.textContent = name;
+  b.onclick = () => { press(b); load(src, at); };
+  $('samples').append(b);
+}
+$('pick').onchange = e => own(e.target.files[0]);
+$('whole').onclick = () => { press(null); part = WHOLE; run(); };
+for (const id of ['showGrid', 'showWalls', 'showDoors']) $(id).onchange = () => base && draw();
+addEventListener('dragover', e => { e.preventDefault(); $('stage').classList.add('drop'); });
+addEventListener('dragleave', () => $('stage').classList.remove('drop'));
+addEventListener('drop', e => { e.preventDefault(); $('stage').classList.remove('drop'); own(e.dataTransfer.files[0]); });
+
+const map = $('map'), box = $('box');
+map.onpointerdown = e => {
+  if (!img || e.button) return;
+  map.setPointerCapture(e.pointerId);
+  const r = map.getBoundingClientRect(), at = v => [Math.min(1, Math.max(0, (v.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (v.clientY - r.top) / r.height))];
+  const a = at(e); let b = a;
+  map.onpointermove = v => {
+    b = at(v);
+    box.style.cssText = `display:block;left:${Math.min(a[0], b[0]) * r.width}px;top:${Math.min(a[1], b[1]) * r.height}px;width:${Math.abs(a[0] - b[0]) * r.width}px;height:${Math.abs(a[1] - b[1]) * r.height}px`;
+  };
+  const end = ok => {
+    map.onpointermove = map.onpointerup = map.onpointercancel = null; box.style.display = 'none';
+    const w = Math.abs(a[0] - b[0]), h = Math.abs(a[1] - b[1]);
+    if (!ok || w * r.width < 20 || h * r.height < 20) return;
+    part = [part[0] + Math.min(a[0], b[0]) * part[2], part[1] + Math.min(a[1], b[1]) * part[3], w * part[2], h * part[3]];
+    press(null); run();
+  };
+  map.onpointerup = () => end(true); map.onpointercancel = () => end(false);
+};
+$('samples').firstChild.click();
+</script></body></html>
