@@ -2,11 +2,13 @@ import { firebaseConfig } from './config.js';
 import * as store from './store.js';
 import { showAuthScreen } from './ui/authScreen.js';
 import { showLobby } from './ui/lobby.js';
+import { watchForUpdates } from './ui/updateNotice.js';
 
 // ?emu on localhost = local test mode against the Firebase emulators.
 const emulator = ['localhost', '127.0.0.1'].includes(location.hostname)
   && new URLSearchParams(location.search).has('emu');
 store.init(firebaseConfig, { emulator });
+watchForUpdates();
 
 let user; // undefined until Firebase Auth reports; then {uid, name, email} or null
 let closeScreen = null; // tears down the lobby's or the campaign's subscriptions

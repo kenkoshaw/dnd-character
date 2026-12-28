@@ -82,6 +82,7 @@ python3 -m http.server 8080                            # serve the site; there i
 | A room's light, weather, ambience and music | `js/atmosphere.js` (the choices and strengths), `js/light.js` (where walls stop torchlight), `js/render/atmosphereLayer.js` (light and weather), `js/tools/torchTool.js` (placing torches), `js/fx/ambience.js` (loops), `js/ui/atmospherePanel.js` |
 | Tinted squares | `js/tints.js` (the colours and shades), `js/tools/tintTool.js` (painting; shares `js/tools/brush.js` with fog), `js/render/tintLayer.js` |
 | Handouts | `js/handouts.js`, `js/handoutOps.js`, `js/ui/handoutPanel.js` (the DM's list and form), `js/ui/handoutView.js` (on screen) |
+| "New version, click to reload" | `js/version.js` (which release runs, what to fetch), `js/ui/updateNotice.js` |
 | D&D Beyond | `js/ddb.js` (maths), `js/ddbSync.js` (network), `workers/ddb-proxy/` |
 
 ## Database
