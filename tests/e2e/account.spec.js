@@ -62,3 +62,25 @@ test('account: rename, then delete with everything in it', async ({ browser }) =
   await expect(player.locator('#lbChars .lobby-item', { hasText: 'Thorn' })).toContainText('Free');
   expect(errors).toEqual([]);
 });
+
+test('account opened before the lobby has loaded: never a wrong count', async ({ browser }) => {
+  const page = await (await browser.newContext()).newPage();
+  await signUp(page, 'Early Bird');
+  await createCharacter(page, 'Wren');
+  await createCampaign(page, 'Nest');
+  // Opens the window the moment its button exists, and notes each text it shows.
+  await page.addInitScript(() => {
+    window.__said = [];
+    new MutationObserver(() => {
+      if (!document.querySelector('.danger-zone')) document.querySelector('#lbAccount')?.click();
+      const text = document.querySelector('.danger-zone .help')?.textContent.replace(/\s+/g, ' ');
+      if (text && text !== window.__said.at(-1)) window.__said.push(text);
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await page.goto('/?emu&early#/');
+  await expect(page.locator('.modal')).toContainText('your 1 character');
+  await expect(page.locator('.modal')).toContainText('the 1 campaign you run');
+  const said = await page.evaluate(() => window.__said);
+  expect(said[0]).toContain('your characters and the campaigns you run');
+  expect(said.join()).not.toMatch(/\b0 (characters|campaigns)/);
+});
