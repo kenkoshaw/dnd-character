@@ -63,7 +63,7 @@ python3 -m http.server 8080                            # serve the site; there i
 - Lining up the grid holds `ctx.calibration`: no tool is on and nothing else can be pressed. Anything new that is stored by square must be added to `bySquare` in `js/regrid.js`, or it moves when the grid changes.
 - Private pins live in `pins/<mapId>`, never under `maps/`, for the same reason. Only the DM's browser reads them, and nothing about them goes to `fx`, `drags` or a player's screen.
 - Conditions are shown, never enforced. Nobody writes when one counts down: what is left is worked out from the battle's round (`roundsLeft` in `js/conditions.js`).
-- Lingering spells are shown, never enforced, and count down as conditions do. They are drawn under the fog and cut off at the map's edge, and a player's panel leaves out one that is wholly under fog (`onOpenGround` in `js/spells.js`).
+- Lingering spells are placed by the DM only (on screen; the database rules don't enforce it), shown, never enforced, and count down as conditions do. They are drawn under the fog and cut off at the map's edge, and a player's window leaves out one that is wholly under fog (`onOpenGround` in `js/spells.js`).
 - The campaign owner's browser carries out knockback too, because only the campaign's owner may move monsters in the database.
 - Read `docs/ddb-calculations.md` before changing `js/ddb.js`. When a sheet's numbers differ from the board's, add the rule there too.
 
@@ -103,9 +103,9 @@ users/<uid>                     profile, the list of campaigns they run, and sav
 characters/<charId>             name, picture, sheet data, owner, campaign
 campaigns/<cid>/
   meta                          name, owner (the DM), ownerName, autoDeath (false: NPCs stay at 0 health)
-  characters/<charId>           place on the board: owner, room, positions, hidden, conditions, dark, and the player's lingering spells
+  characters/<charId>           place on the board: owner, room, positions, hidden, conditions, dark, and lingering spells from when players could place them
   rooms/<mapId>                 tab: name, unlocked, order, atmosphere
-  maps/<mapId>                  image, grid, startTile, fog, tints, walls, portals, monsters, and the DM's lingering spells
+  maps/<mapId>                  image, grid, startTile, fog, tints, walls, portals, monsters, and lingering spells
   monsterLibrary/<id>           NPC kinds
   reveals/<mapId>/<id>          prepared reveals: name, squares, waiting NPCs
   pins/<mapId>/<id>             the DM's private pins: kind, title, text, place, the NPC it is stuck to
