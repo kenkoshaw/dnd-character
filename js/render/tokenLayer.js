@@ -13,6 +13,9 @@ import { effective, tokenImage, hpText } from '../ddb.js';
 import { resumeHit } from '../fx/effects.js';
 import { playMoveSound } from '../fx/sounds.js';
 import { eventPushes, playableEvent, FX_MAX_AGE_MS } from '../attack.js';
+import { conditionsOf } from '../conditionOps.js';
+import { leftText } from '../conditions.js';
+import { conditionsSvg, conditionClasses } from '../conditionArt.js';
 import { drift, driftAt, driftMs, driftDone, DRIFT_EASING } from '../drift.js';
 
 const THROTTLE_MS = 100;
@@ -178,6 +181,17 @@ export function createTokenLayer(worldEl) {
     if (ring && ch.ddb?.hp) ring.outerHTML = ringOf(ch);
   }
 
+  // Draws a token's conditions on it → what the tooltip says about them.
+  function dressToken(el, who) {
+    const active = conditionsOf(who);
+    if (!active.length) return '';
+    el.classList.add(...conditionClasses(active));
+    // Redraws are frequent: every loop carries on as if it had always been playing.
+    el.style.setProperty('--since', `${-Math.round(performance.now())}ms`);
+    el.insertAdjacentHTML('beforeend', conditionsSvg(active));
+    return active.map(c => `<div class="tip-cond">${[c.label, leftText(c.left)].filter(Boolean).join(' · ')}</div>`).join('');
+  }
+
   // ---- characters ----
   function renderCharacters(chars) {
     // The dragged element must stay ATTACHED — even a detach+reappend drops
@@ -206,7 +220,8 @@ export function createTokenLayer(worldEl) {
       el.dataset.charId = id;
       el.style.cssText = `width:${size}px;height:${size}px;left:${pos.x - size / 2}px;top:${pos.y - size / 2}px`;
       el.innerHTML = `<img src="${esc(tokenImage(ch))}" draggable="false">${linked ? ringOf(ch) : ''}`;
-      el.tipHtml = () => `${esc(ch.name)}${linked ? ` · ${esc(hpText(eff))}` : ''}`;
+      const conditions = dressToken(el, { kind: 'char', id });
+      el.tipHtml = () => `${esc(ch.name)}${linked ? ` · ${esc(hpText(eff))}` : ''}${conditions}`;
       el.addEventListener('mouseenter', () => showTip(el));
       el.addEventListener('mouseleave', hideTipSoon);
       resumeHit(el, `char:${id}`); // a rebuild must not cut a running hit shake short
@@ -264,10 +279,11 @@ export function createTokenLayer(worldEl) {
       el.dataset.monsterId = id;
       el.style.cssText = `width:${side}px;height:${side}px;left:${m.x - side / 2}px;top:${m.y - side / 2}px`;
       el.innerHTML = `<img src="${esc(lib.imageB64)}" draggable="false">${enemyRingSvg(m.hpVisible ? m.hp : null)}`;
+      const conditions = dressToken(el, { kind: 'monster', id });
       el.tipHtml = () => {
-        if (!(isDm || m.hpVisible)) return esc(lib.label);
+        if (!(isDm || m.hpVisible)) return esc(lib.label) + conditions;
         const pct = Math.max(0, Math.min(100, (m.hp.cur / m.hp.max) * 100));
-        return `${esc(lib.label)} · ${esc(m.hp.cur)}/${esc(m.hp.max)}<div class="hpbar"><div style="width:${pct}%"></div></div>`;
+        return `${esc(lib.label)} · ${esc(m.hp.cur)}/${esc(m.hp.max)}<div class="hpbar"><div style="width:${pct}%"></div></div>${conditions}`;
       };
       el.addEventListener('mouseenter', () => showTip(el));
       el.addEventListener('mouseleave', hideTipSoon);

@@ -17,6 +17,7 @@ import { createBattlePanel } from './ui/battlePanel.js';
 import { createHandoutView } from './ui/handoutView.js';
 import { createHandoutPanel } from './ui/handoutPanel.js';
 import { startBattle, askEndBattle } from './battleOps.js';
+import { endedText } from './conditionOps.js';
 import { charKey } from './battle.js';
 import { createFogTool } from './tools/fogTool.js';
 import { revealedArea } from './fogLogic.js';
@@ -155,7 +156,7 @@ export function enterCampaign(root, cid, meta) {
   // (Ctrl+Z only ever takes back this turn's moves) and re-marks whose turn it is.
   ctx.battle = null;
   ctx.unsubs.push(store.sub(`campaigns/${cid}/battle`, b => {
-    const before = ctx.battle?.turn?.n ?? null;
+    const was = ctx.battle, before = was?.turn?.n ?? null;
     ctx.battle = b;
     ctx.battlePanel?.render();
     const now = b?.turn?.n ?? null;
@@ -163,7 +164,10 @@ export function enterCampaign(root, cid, meta) {
     if (ctx.role?.kind === 'char') resetMoves();
     ctx.layers.tokens.renderCharacters(ctx.characters);
     ctx.layers.tokens.renderMonsters(ctx.monsterData, ctx.monsterLib);
-    if (now !== null && ctx.role?.kind === 'char' && b.turn.key === charKey(ctx.role.charId)) toast('Your turn!');
+    ctx.tokenBoard?.refresh(); // conditions count down
+    const mine = now !== null && ctx.role?.kind === 'char' && b.turn.key === charKey(ctx.role.charId);
+    const news = [was && endedText(was, b), mine && 'Your turn!'].filter(Boolean).join(' ');
+    if (news) toast(news);
   }));
 
   // Reconnect banner (Firebase buffers writes while offline and replays them).

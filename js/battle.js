@@ -2,6 +2,7 @@
 // logic; battleOps.js does the reading and writing.
 //
 // campaigns/<cid>/battle = {
+//   id,                            tells one battle from the next (conditions.js)
 //   mapId,                         the room the fight is in
 //   phase: 'initiative' | 'turns',
 //   init: { chars: {<charId>: n}, monsters: {<libRef>: n} },   typed-in rolls

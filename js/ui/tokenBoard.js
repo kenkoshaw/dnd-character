@@ -17,10 +17,12 @@ import { typedAmount } from '../hp.js';
 import { changeMonsterHp, killMonster } from '../monsterOps.js';
 import { walkSpeed } from '../battle.js';
 import { showCharacterPanel } from './characterPanel.js';
+import { createConditionList } from './conditionList.js';
 
 const SECTIONS = [['A', 'Actions'], ['BA', 'Bonus Actions'], ['R', 'Reactions'], ['S', 'Other']];
 const ALSO = 'Dash, Disengage, Dodge, Help, Hide, Ready, Search, Use an Object';
 const MASK = '***';
+const CONDITIONS_HERE = '<div data-conditions></div>'; // conditionList.js goes here
 const SIZES = [[0.5, '¼ square'], [1, '1×1'], [2, '2×2']];
 
 const boardName = who => `board:${who.kind}:${who.id}`;
@@ -60,10 +62,12 @@ function open(rail, who, openMonsters) {
     p.appendChild(el);
     let drawn = '';
     popup = createSkillPopup(skillHost(el, who));
+    const conditions = createConditionList(who);
     const refresh = () => {
       const data = find(who);
       if (!data) { rail.closePopover('right'); return; }
       if (size && data.size !== size.saved) trySize(null); // saved, here or in the token's menu
+      conditions.refresh();
       const field = document.activeElement;
       // Not under someone's fingers, nor over something typed and not used yet.
       if ((el.contains(field) && field.matches('input, select'))
@@ -72,6 +76,7 @@ function open(rail, who, openMonsters) {
       if (html === drawn) return;
       const wasOpen = el.querySelector('details')?.open;
       el.innerHTML = drawn = html;
+      el.querySelector('[data-conditions]').replaceWith(conditions.el);
       if (wasOpen) el.querySelector('details').open = true;
       bind(rail, el, who, openMonsters, trySize);
       popup.refresh();
@@ -116,6 +121,7 @@ function characterHtml(who, ch) {
     ${linked ? hpBar(eff.hpCur, eff.hpMax) : ''}
     ${stats([linked && ['Health', hpText(eff)], ['Walk', `${linked ? eff.walk ?? ch.speed : ch.speed} ft`],
       linked && eff.jumpLong !== null && ['Jump', `${eff.jumpLong} ft long · ${eff.jumpHigh} ft high`]])}
+    ${CONDITIONS_HERE}
     ${SECTIONS.map(section).join('')}
     ${linked ? `<div class="help">From D&D Beyond · synced ${esc(ago(d.syncedAt))}</div>` : ''}
     ${isDm() ? '<button data-b="place">Move to…</button>' : ''}
@@ -133,6 +139,7 @@ function monsterHtml(m) {
   if (!isDm()) {
     return `${top}${m.hpVisible ? hpBar(m.hp.cur, m.hp.max) : ''}
       ${stats([['Health', m.hpVisible ? hp : MASK], ['Armour class', MASK], ['Walk', MASK]])}
+      ${CONDITIONS_HERE}
       <label>Actions</label><ul class="card-attacks"><li>${MASK}</li></ul>`;
   }
   return `${top}${hpBar(m.hp.cur, m.hp.max)}
@@ -140,6 +147,7 @@ function monsterHtml(m) {
     <div class="hp-change"><input id="mbAmount" inputmode="numeric" placeholder="Points" aria-label="Points of damage or healing">
       <button data-b="damage">Damage</button><button data-b="heal">Heal</button></div>
     <label class="check"><input id="mbVis" type="checkbox" ${m.hpVisible ? 'checked' : ''}> Players see its health</label>
+    ${CONDITIONS_HERE}
     <label>Actions</label>${cards(monsterSkills(lib))}
     <button data-b="attacks">Edit attacks</button>
     <details><summary>Edit details</summary>

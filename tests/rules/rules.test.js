@@ -287,6 +287,14 @@ describe('database.rules.json', { skip }, () => {
     await allowed(bob.patch('campaigns/c1/characters/b1', { room: 'm1', 'positions/m1': { x: 30, y: 40 } }));
     await allowed(alice.multi(joinUpdate(A, 'a1', 'c1', NOW)));
     await denied(alice.set('campaigns/c1/characters/b1/positions/m1', { x: 0, y: 0 }));
+    // conditions: your own character's; the DM anyone's
+    await allowed(bob.patch('campaigns/c1/characters/b1/conditions', { prone: true, stunned: { rounds: 2 } }));
+    await denied(alice.patch('campaigns/c1/characters/b1/conditions', { prone: true }));
+    await denied(bob.patch('campaigns/c1/maps/m1/monsters/g1/conditions', { prone: true }));
+    await allowed(dm.multi({
+      'campaigns/c1/characters/b1/conditions/stunned/clock': { battle: 'x', round: 1, i: 0 },
+      'campaigns/c1/maps/m1/monsters/g1/conditions/prone': true,
+    }));
     await denied(alice.del('campaigns/c1/characters/b1'));
     await allowed(dm.set('campaigns/c1/characters/b1/positions/m1', { x: 50, y: 50 }), 'the DM moves anyone');
     await denied(bob.set('campaigns/c1/characters/b1/owner', A));

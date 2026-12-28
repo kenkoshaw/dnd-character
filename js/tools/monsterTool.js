@@ -208,7 +208,7 @@ export function createMonsterTool(rail, getLib, stopAim) {
           { ...m,
             x: Math.max(0, Math.min(ctx.mapSize.w, m.x + ctx.grid.cellPx / 2)),
             y: Math.max(0, Math.min(ctx.mapSize.h, m.y + ctx.grid.cellPx / 2)),
-            hp: { cur: maxHp, max: maxHp } });
+            hp: { cur: maxHp, max: maxHp }, conditions: null });
       }
       if (a === 'kill') killMonster(id).catch(err => toast(err.message));
       if (a === 'delete') store.del(base);
