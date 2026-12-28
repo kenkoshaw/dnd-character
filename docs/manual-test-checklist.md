@@ -75,6 +75,9 @@
 - [ ] Fog is a session: while it is on, the other tools, tabs, top bar and panels are dimmed and do nothing, by mouse
       or key; the player sees no change until **Finished**, then all of it at once; **Cancel** or Esc asks first when
       something changed; Ctrl/⌘+Z after Finished brings the old fog back in both windows
+- [ ] Light spreading into a reveal, in the player's window: from each gap in the wall (two gaps, two lights); a closed wall → from
+      the middle of the shared side; no walls → from all shared sides; fog between → a circle from the middle. NPCs and
+      torches show when it gets to them; the view widens smoothly, also when zoomed in; the DM's window changes at once; a reload shows it all lit
 - [ ] Player view: hidden squares are the page's background with no trace of the map's edge or grid; zooming out stops at
       the revealed part plus an empty border of a set size, and panning stops at that border; revealing another room widens it; with everything hidden the window is
       empty and stays so when zooming; the DM still sees and pans the whole map

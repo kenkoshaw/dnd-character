@@ -32,6 +32,7 @@ import { createPinPanel } from './ui/pinPanel.js';
 import { createFogTool } from './tools/fogTool.js';
 import { createTintTool } from './tools/tintTool.js';
 import { revealedArea } from './fogLogic.js';
+import { createSpreadPlay } from './spreadPlay.js';
 import { cleanTints } from './tints.js';
 import { cellOf, cellKey } from './geometry.js';
 import { createWallTool } from './tools/wallTool.js';
@@ -101,6 +102,15 @@ export function enterCampaign(root, cid, meta) {
   ctx.layers.overlay = createOverlayLayer(ctx.world.el);
   ctx.layers.fx = createFxLayer(ctx.world.el);
   ctx.layers.pings = createPingLayer(ctx.world.el);
+  // Light that spreads into newly revealed squares, on a player's screen.
+  ctx.spread = createSpreadPlay({
+    onReached: open => { ctx.revealed = open; refreshRevealed(); },
+    onFrame: () => {
+      if (ctx.spread.now()) ctx.layers.fog.drawSpread(); else ctx.layers.fog.draw();
+      refreshArea();
+    },
+  });
+  ctx.unsubs.push(ctx.spread.reset);
   ctx.world.registerHandler(e => ctx.layers.tokens.dragHandler(e));
   // Board records merged with each member's character doc (accounts.js).
   // ctx.board: the raw board records (null until loaded) — who is a member.
@@ -236,6 +246,7 @@ export function enterCampaign(root, cid, meta) {
     if (mapId && ctx.role?.kind === 'dm') localStorage.setItem(`vtt_view_${cid}`, mapId);
     unsubMap?.();
     unsubMap = null;
+    ctx.spread.reset();
     ctx.grid = null; // no snapping/rendering against the old map's grid while the new map loads
     ctx.tints = {};
     ctx.layers.tint.draw();
@@ -257,11 +268,14 @@ export function enterCampaign(root, cid, meta) {
       ctx.grid = map.grid;
       ctx.mapSize = { w: map.image.w, h: map.image.h };
       ctx.startTile = map.startTile || null;
-      ctx.revealed = new Set(Object.keys(map.fog || {}));
+      ctx.walls = new Set(Object.keys(map.walls || {}));
+      ctx.revealed = ctx.spread.next({
+        room: mapId, revealed: new Set(Object.keys(map.fog || {})), walls: ctx.walls, grid: ctx.grid,
+        mapW: map.image.w, mapH: map.image.h, animate: ctx.role?.kind === 'char',
+      });
       ctx.layers.fog.draw();
       ctx.tints = cleanTints(map.tints);
       ctx.layers.tint.draw(); // skips itself unless the tints or the grid changed
-      ctx.walls = new Set(Object.keys(map.walls || {}));
       ctx.layers.walls.render(); // skips itself unless walls, room, grid or role changed
       ctx.monsterData = map.monsters || {};
       ctx.layers.tokens.renderMonsters(ctx.monsterData, ctx.monsterLib);
@@ -306,7 +320,7 @@ export function closeCampaign() {
   document.querySelectorAll('.tooltip, .banner, .claim-banner, .ctx-menu')
     .forEach(el => el.remove());
   Object.assign(ctx, { cid: null, role: null, meta: null, rail: null, tabBar: null, characters: {}, board: null,
-    chooseView: null, setView: null, fogSession: null, onDragUpdate: null, refreshRolePopup: null, openBoard: null, tokenBoard: null, revealPanel: null, pins: null, spellPanel: null });
+    spread: null, chooseView: null, setView: null, fogSession: null, onDragUpdate: null, refreshRolePopup: null, openBoard: null, tokenBoard: null, revealPanel: null, pins: null, spellPanel: null });
 }
 
 // Campaigns made before accounts have no owner: any signed-in user may
@@ -339,7 +353,7 @@ function refreshArea(options) {
   const { w, h } = ctx.mapSize;
   const area = !ctx.viewMapId || !(w > 0) ? null
     : ctx.role?.kind === 'dm' ? { x: 0, y: 0, w, h }
-    : revealedArea(ctx.revealed, ctx.grid, w, h);
+    : ctx.spread?.area() || revealedArea(ctx.revealed, ctx.grid, w, h);
   ctx.hasView = Boolean(area);
   ctx.world.el.style.visibility = area ? '' : 'hidden';
   ctx.world.setArea(area, options);
@@ -351,11 +365,21 @@ function refreshSpells() {
   ctx.spellPanel?.refresh();
 }
 
+// Light has reached more squares: what stands or burns on them shows.
+function refreshRevealed() {
+  ctx.layers.tokens.renderMonsters(ctx.monsterData, ctx.monsterLib);
+  ctx.layers.atmosphere.refresh();
+  refreshSpells();
+  ctx.battlePanel?.render();
+  ctx.tokenBoard?.refresh();
+}
+
 // Fog wash (DM 50% vs the page's colour for players) and monster culling render from ctx.role,
 // so every role change must repaint them or the previous role's view lingers.
 function refreshRoleViews() {
   ctx.followedRoom = undefined; // a new role starts on its own character's room
   resetMoves(); // undo only ever covers this role's own moves
+  ctx.revealed = ctx.spread?.finish() || ctx.revealed; // no light still spreading for the last role
   ctx.chooseView?.(); // players never keep a locked room the DM was viewing
   ctx.layers?.fog?.draw();
   refreshArea();
