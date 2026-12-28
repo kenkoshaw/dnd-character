@@ -285,6 +285,15 @@ button { cursor: pointer; }
 #battle button { padding: 6px 10px; border-radius: 6px; border: 0; background: #3a3a44; color: #ddd; margin: 4px 4px 0 0; }
 #battle button.primary { background: #4a72b0; color: #fff; }
 #battle button:disabled { opacity: .5; cursor: default; }
+#healthReminder { flex: none; background: #26262eee; border: 1px solid #c9a24e; border-radius: 10px; padding: 12px; font-size: 13px; }
+#healthReminder[hidden] { display: none; }
+#healthReminder h3 { font-size: 14px; margin-bottom: 8px; }
+#healthReminder p { margin: 0 0 6px; }
+#healthReminder .health-to-set { font-size: 15px; }
+#healthReminder .health-to-set b { font-size: 24px; }
+#healthReminder .help { font-size: 12px; color: #9aa; }
+#healthReminder button, #healthReminder .button { display: inline-block; padding: 6px 10px; border-radius: 6px; border: 0; background: #3a3a44; color: #ddd; margin: 4px 4px 0 0; font: inherit; text-decoration: none; }
+#healthReminder button.primary { background: #4a72b0; color: #fff; }
 .token.turn { box-shadow: 0 0 0 3px #ffd23c, 0 0 14px 5px rgba(255, 210, 60, .7); }
 .mon-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
 .mon-row { display: flex; align-items: center; gap: 6px; }
