@@ -15,6 +15,7 @@ import { createPingLayer } from './render/pingLayer.js';
 import { createRail } from './ui/rail.js';
 import { showDmPanel } from './ui/dmPanel.js';
 import { createBattlePanel } from './ui/battlePanel.js';
+import { createHealthReminder } from './ui/healthReminder.js';
 import { createHandoutView } from './ui/handoutView.js';
 import { createHandoutPanel } from './ui/handoutPanel.js';
 import { createAtmospherePanel, showAmbienceVolume } from './ui/atmospherePanel.js';
@@ -102,6 +103,7 @@ export function enterCampaign(root, cid, meta) {
     ctx.layers.tokens.renderCharacters(ctx.characters);
     ctx.refreshRolePopup?.();
     ctx.battlePanel?.render();
+    ctx.healthReminder?.refresh();
     ctx.tokenBoard?.refresh();
   }));
   ctx.unsubs.push(store.sub(`campaigns/${cid}/meta`, m => {
@@ -499,6 +501,11 @@ function startUi(root, role) {
   ctx.battlePanel = battlePanel;
   toolCleanups.push(() => { battlePanel.dispose(); if (ctx.battlePanel === battlePanel) ctx.battlePanel = null; });
   battlePanel.render();
+  if (!isDm) {
+    const healthReminder = createHealthReminder(role.charId);
+    ctx.healthReminder = healthReminder;
+    toolCleanups.push(() => { healthReminder.dispose(); if (ctx.healthReminder === healthReminder) ctx.healthReminder = null; });
+  }
 }
 
 export function toast(msg) {

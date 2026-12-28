@@ -9,6 +9,7 @@
 //   order: [{ key, name, init }],  set when the DM begins the turns
 //   turn: { n, i, round, key, charId?, used, dashed, confirmed,
 //           moved?: {<monsterId>: ft} },   on a monster kind's turn, per token
+//   health: {<charId>: {…}},       as the turns began (healthReminder.js)
 // }
 // A combatant's key is 'c:<charId>' or 'm:<libRef>': every monster of one
 // kind shares a turn. turn.n counts turns from 1 and never repeats.

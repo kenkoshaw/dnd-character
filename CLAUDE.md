@@ -72,6 +72,7 @@ python3 -m http.server 8080                            # serve the site; there i
 | Attack effects: the list and defaults, the drawings, playing them | `js/fx/catalogue.js`, `js/fx/melee.js` and `js/fx/ranged.js` (brushes in `svgKit.js`), `js/fx/paintMagic.js` (brushes in `kit.js`), `js/fx/paintSupport.js` (buffs and debuffs), `js/fx/stage.js`, `js/fx/effects.js` |
 | Conditions on tokens | `js/conditions.js` (list and countdown), `js/conditionOps.js` (writes), `js/conditionArt.js` (look), `js/ui/conditionList.js` |
 | Attacks, effects, sounds | `js/attack.js`, `js/area.js`, `js/tools/attackTool.js`, `js/knockback.js`, `js/pushOps.js`, `js/hp.js` and `js/damageOps.js` (typed damage), `js/fx/`, `js/fx/sounds.js` (playing them), `js/fx/recordings.js` (the list of recordings), `js/fx/stretch.js` (fitting them to a shot's flight) |
+| Health to set on D&D Beyond after a battle | `js/healthReminder.js`, `js/ui/healthReminder.js` |
 | Prepared reveals | `js/reveals.js`, `js/revealOps.js`, `js/ui/revealPanel.js` (the DM's list), `js/tools/revealTool.js` (painting one; shares `js/tools/brush.js` with fog), `js/render/revealLayer.js` |
 | A room's light, weather, ambience and music | `js/atmosphere.js` (the choices), `js/render/atmosphereLayer.js` (light and weather), `js/fx/ambience.js` (loops), `js/ui/atmospherePanel.js` |
 | Handouts | `js/handouts.js`, `js/handoutOps.js`, `js/ui/handoutPanel.js` (the DM's list and form), `js/ui/handoutView.js` (on screen) |
@@ -92,7 +93,7 @@ campaigns/<cid>/
   handouts/<id>                 what the DM prepared: kind, title, text, thumb
   handoutImages/<id>            its full picture
   shownHandout                  the one on the players' screens: id, at
-  battle                        phase, initiative, order, turn
+  battle                        phase, initiative, order, turn, characters' health as the turns began
   drags/<sessionId>             live drags and rulers, removed on release
   fx/<id>                       attack (with the typed damage), death and ping events, removed after seconds
 ```
