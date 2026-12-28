@@ -5,6 +5,7 @@ import { runSetup } from './ui/setupWizard.js';
 import { createWorld } from './world.js';
 import { createMapLayer } from './render/mapLayer.js';
 import { createGridLayer } from './render/gridLayer.js';
+import { createTintLayer } from './render/tintLayer.js';
 import { createTokenLayer } from './render/tokenLayer.js';
 import { createFogLayer } from './render/fogLayer.js';
 import { createOverlayLayer } from './render/overlayLayer.js';
@@ -28,7 +29,9 @@ import { charKey } from './battle.js';
 import { createRevealPanel } from './ui/revealPanel.js';
 import { createPinPanel } from './ui/pinPanel.js';
 import { createFogTool } from './tools/fogTool.js';
+import { createTintTool } from './tools/tintTool.js';
 import { revealedArea } from './fogLogic.js';
+import { cleanTints } from './tints.js';
 import { cellOf, cellKey } from './geometry.js';
 import { createWallTool } from './tools/wallTool.js';
 import { createPingTool } from './tools/pingTool.js';
@@ -53,7 +56,7 @@ import { setLegacyCheck } from './paths.js';
 export const ctx = {
   cid: null, role: null, // {kind:'dm'} | {kind:'char', charId}
   uid: null, meta: null, // signed-in user; campaigns/<cid>/meta (DM = meta.owner)
-  grid: null, revealed: new Set(), walls: new Set(), viewMapId: null, mapSize: { w: 0, h: 0 },
+  grid: null, revealed: new Set(), tints: {}, walls: new Set(), viewMapId: null, mapSize: { w: 0, h: 0 },
   characters: {},
   rooms: [], roomIndex: null, legacyActiveId: null, // see the Rooms block in enterCampaign
 };
@@ -87,6 +90,7 @@ export function enterCampaign(root, cid, meta) {
     grid: createGridLayer(ctx.world.el),
     // later tasks append: monsters, fog, characters, overlay (this order)
   };
+  ctx.layers.tint = createTintLayer(ctx.world.el, ctx.world.el.querySelector('#gridCanvas')); // on the picture, under all else
   ctx.layers.tokens = createTokenLayer(ctx.world.el);
   ctx.layers.fog = createFogLayer(ctx.world.el, ctx.layers.tokens.charsEl);
   ctx.layers.atmosphere = createAtmosphereLayer(ctx.world.el, ctx.world.el.querySelector('#fogCanvas')); // under the fog
@@ -231,6 +235,8 @@ export function enterCampaign(root, cid, meta) {
     unsubMap?.();
     unsubMap = null;
     ctx.grid = null; // no snapping/rendering against the old map's grid while the new map loads
+    ctx.tints = {};
+    ctx.layers.tint.draw();
     ctx.walls = new Set();
     ctx.mapSpells = {};
     refreshSpells();
@@ -251,6 +257,8 @@ export function enterCampaign(root, cid, meta) {
       ctx.startTile = map.startTile || null;
       ctx.revealed = new Set(Object.keys(map.fog || {}));
       ctx.layers.fog.draw();
+      ctx.tints = cleanTints(map.tints);
+      ctx.layers.tint.draw(); // skips itself unless the tints or the grid changed
       ctx.walls = new Set(Object.keys(map.walls || {}));
       ctx.layers.walls.render(); // skips itself unless walls, room, grid or role changed
       ctx.monsterData = map.monsters || {};
@@ -434,6 +442,12 @@ function startUi(root, role) {
     tool('fog', '☁', 'F', 'Fog of war', 'Press or drag to hide squares; hold Ctrl (⌘) to reveal them. Players see nothing change until you press Finished. '
       + 'Scroll, swipe with two fingers, or press [ and ] to change the brush size. Pinch or Ctrl+scroll zooms; hold Space and drag to look around.',
     fogTool.pointerHandler, fogTool.start);
+    const tintTool = createTintTool(rail, viewport);
+    toolCleanups.push(tintTool.dispose);
+    rail.onToolChange(t => { if (t !== 'tint') tintTool.drop(); });
+    tool('tint', '🎨', 'T', 'Tint squares', 'Press or drag to colour squares: water, grass, stone. The map stays visible through it. Hold Ctrl (⌘) to rub out. '
+      + 'Players see it when you press Finished. The brush sizes as for fog.',
+    tintTool.pointerHandler, tintTool.start);
     const wallTool = createWallTool(rail, viewport);
     toolCleanups.push(wallTool.dispose);
     rail.onToolChange(t => { if (t !== 'wall') ctx.layers.walls.hidePreview(); });
@@ -511,8 +525,8 @@ function startUi(root, role) {
   key('P', 'Ping where the mouse is', pingTool.pingAtMouse);
   const shortcuts = () => rail.togglePopover('shortcuts', () => rail.showPopover(p => {
     p.innerHTML = shortcutsHtml(keys, [
-      ...(isDm ? [['[ ]', 'Brush smaller or bigger'], ['Ctrl/⌘', 'Reveal fog or erase walls (hold)'], ['Ctrl/⌘ Z', 'While painting: undo the last stroke']] : []),
-      ['Click', 'A token: open its board'], ['Ctrl/⌘ Z', isDm ? 'Undo your last move, kill, fog change, reveal or deleted pin' : 'Undo your last move'], ['Arrows', 'Move the map'], ['Space', 'Drag the map with any tool (hold)'],
+      ...(isDm ? [['[ ]', 'Brush smaller or bigger'], ['Ctrl/⌘', 'Reveal fog, erase walls or rub out a tint (hold)'], ['Ctrl/⌘ Z', 'While painting: undo the last stroke']] : []),
+      ['Click', 'A token: open its board'], ['Ctrl/⌘ Z', isDm ? 'Undo your last move, kill, fog change, tint, reveal or deleted pin' : 'Undo your last move'], ['Arrows', 'Move the map'], ['Space', 'Drag the map with any tool (hold)'],
       ['Esc', 'Put the tool away, close the panel'],
     ]);
   }, { side: 'right', name: 'shortcuts' }));
