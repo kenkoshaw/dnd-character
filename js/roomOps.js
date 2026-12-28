@@ -36,6 +36,12 @@ export async function createRoom(cid, canvas, name, { unlocked }) {
 export const setRoomUnlocked = (cid, id, unlocked) =>
   store.patch(`campaigns/${cid}/rooms/${id}`, { unlocked });
 
+// a: from cleanAtmosphere (atmosphere.js); an empty one leaves nothing stored
+export async function setRoomAtmosphere(cid, id, a) {
+  await ensureRoomIndex(cid);
+  await store.write(`campaigns/${cid}/rooms/${id}/atmosphere`, a);
+}
+
 export const renameRoom = (cid, id, name) =>
   store.patch(`campaigns/${cid}`, { [`rooms/${id}/name`]: name, [`maps/${id}/name`]: name });
 
