@@ -59,7 +59,7 @@
       off-turn tokens are locked; a fogged monster kind reads "Hidden enemy" for players
 - [ ] Battle: the DM places any character at any time (Move here, Move to…), but a monster moves only on its kind's turn, up to its walk speed per token (Dash doubles it); Next turn skips a monster kind with no
       tokens left, a new round starts after the last in the order, End battle frees everyone
-- [ ] Tabs: DM rename, reorder by drag, delete (characters move to another open room)
+- [ ] Tabs: DM rename, reorder by drag, delete (asks once, nothing to type; characters move to another open room)
 - [ ] Old campaign (made before rooms) opens with its map as the only open room
 - [ ] Grid visible toggle + color/opacity sync to the player window
 - [ ] In a battle, pull a token further than its movement, press Dash, then drag it again at once: it moves on the first try (Windows too)
