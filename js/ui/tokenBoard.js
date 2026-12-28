@@ -100,7 +100,7 @@ const cards = (skills, keys) => `<div class="skills">${skills.map(s => {
   const key = keys?.get(s.key)?.toUpperCase();
   return `<button class="skill" data-key="${esc(s.key)}" aria-label="${esc(attackText(s, false))}"${key ? ` aria-keyshortcuts="${esc(key)}"` : ''}><img src="${effectIcon(s.effect, s.color)}" alt=""><span>${esc(s.name)}</span>${key ? `<kbd>${esc(key)}</kbd>` : ''}</button>`;
 }).join('')}</div>`;
-const KEYS_HELP = '<div class="help keys-help">Press a key to fire towards the mouse.</div>';
+const KEYS_HELP = '<div class="help keys-help">Tap a key to fire towards the mouse, or hold it to aim first.</div>';
 
 // ---- characters ----
 
