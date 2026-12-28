@@ -12,11 +12,11 @@ const cleric = fixture('cleric2024'); // hand-built: exercises rules no real tes
 const pick = (list, ...keys) => list.map(a => Object.fromEntries(keys.map(k => [k, a[k]])));
 
 test('parseCharacterId accepts sheet URLs and bare ids, rejects junk', () => {
-  assert.equal(parseCharacterId('https://www.dndbeyond.com/characters/103738151'), '103738151');
-  assert.equal(parseCharacterId('dndbeyond.com/characters/103738151/abc123'), '103738151');
-  assert.equal(parseCharacterId('https://www.dndbeyond.com/characters/103738151/builder'), '103738151');
-  assert.equal(parseCharacterId('https://www.dndbeyond.com/profile/someone/characters/103738151'), '103738151');
-  assert.equal(parseCharacterId(' 103738151 '), '103738151');
+  assert.equal(parseCharacterId('https://www.dndbeyond.com/characters/1234'), '1234');
+  assert.equal(parseCharacterId('dndbeyond.com/characters/1234/abc123'), '1234');
+  assert.equal(parseCharacterId('https://www.dndbeyond.com/characters/1234/builder'), '1234');
+  assert.equal(parseCharacterId('https://www.dndbeyond.com/profile/someone/characters/1234'), '1234');
+  assert.equal(parseCharacterId(' 1234 '), '1234');
   assert.equal(parseCharacterId('https://example.com/characters/1'), null);
   assert.equal(parseCharacterId('seth'), null);
   assert.equal(parseCharacterId(''), null);
@@ -94,8 +94,8 @@ test('ago', () => {
 test('syncUpdates: writes the summary, keeps player choices, re-derives speed', () => {
   const prev = { walk: 30, overrides: { jumpLong: 10 }, hiddenAttacks: { 'u-1': true, 'w-gone': true } };
   const summary = summarize(seth);
-  const u = syncUpdates(prev, summary, '103738151', 1000);
-  assert.equal(u['ddb/id'], '103738151');
+  const u = syncUpdates(prev, summary, '1234', 1000);
+  assert.equal(u['ddb/id'], '1234');
   assert.equal(u['ddb/syncedAt'], 1000);
   assert.equal(u['ddb/walk'], 35);
   assert.equal(u.speed, 35);
@@ -123,9 +123,9 @@ test('overrideUpdates: set, clear back to synced, ignore junk', () => {
 });
 
 test('avatarUrl: D&D Beyond portraits only, asked for at 300 px', () => {
-  const url = 'https://www.dndbeyond.com/avatars/60546/345/1581111423-103738151.jpeg?width=150&height=150&fit=crop&quality=95&auto=webp';
+  const url = 'https://www.dndbeyond.com/avatars/1/2/1700000000-1234.jpeg?width=150&height=150&fit=crop&quality=95&auto=webp';
   assert.equal(avatarUrl({ decorations: { avatarUrl: url } }),
-    'https://www.dndbeyond.com/avatars/60546/345/1581111423-103738151.jpeg?width=300&height=300&fit=crop&quality=95&auto=webp');
+    'https://www.dndbeyond.com/avatars/1/2/1700000000-1234.jpeg?width=300&height=300&fit=crop&quality=95&auto=webp');
   assert.equal(avatarUrl({ decorations: { avatarUrl: null } }), null);
   assert.equal(avatarUrl({}), null);
   assert.equal(avatarUrl({ decorations: { avatarUrl: 'https://evil.example/avatars/1.png' } }), null);

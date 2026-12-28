@@ -65,11 +65,11 @@ const cleric = fixture('cleric2024'); // hand-built: exercises rules no real tes
 const pick = (list, ...keys) => list.map(a => Object.fromEntries(keys.map(k => [k, a[k]])));
 
 test('parseCharacterId accepts sheet URLs and bare ids, rejects junk', () => {
-  assert.equal(parseCharacterId('https://www.dndbeyond.com/characters/103738151'), '103738151');
-  assert.equal(parseCharacterId('dndbeyond.com/characters/103738151/abc123'), '103738151');
-  assert.equal(parseCharacterId('https://www.dndbeyond.com/characters/103738151/builder'), '103738151');
-  assert.equal(parseCharacterId('https://www.dndbeyond.com/profile/someone/characters/103738151'), '103738151');
-  assert.equal(parseCharacterId(' 103738151 '), '103738151');
+  assert.equal(parseCharacterId('https://www.dndbeyond.com/characters/1234'), '1234');
+  assert.equal(parseCharacterId('dndbeyond.com/characters/1234/abc123'), '1234');
+  assert.equal(parseCharacterId('https://www.dndbeyond.com/characters/1234/builder'), '1234');
+  assert.equal(parseCharacterId('https://www.dndbeyond.com/profile/someone/characters/1234'), '1234');
+  assert.equal(parseCharacterId(' 1234 '), '1234');
   assert.equal(parseCharacterId('https://example.com/characters/1'), null);
   assert.equal(parseCharacterId('seth'), null);
   assert.equal(parseCharacterId(''), null);
@@ -146,8 +146,8 @@ test('ago', () => {
 test('syncUpdates: writes the summary, keeps player choices, re-derives speed', () => {
   const prev = { walk: 30, overrides: { jumpLong: 10 }, hiddenAttacks: { 'u-1': true, 'w-gone': true } };
   const summary = summarize(seth);
-  const u = syncUpdates(prev, summary, '103738151', 1000);
-  assert.equal(u['ddb/id'], '103738151');
+  const u = syncUpdates(prev, summary, '1234', 1000);
+  assert.equal(u['ddb/id'], '1234');
   assert.equal(u['ddb/syncedAt'], 1000);
   assert.equal(u['ddb/walk'], 35);
   assert.equal(u.speed, 35);
@@ -528,15 +528,15 @@ const call = (path, origin, method = 'GET') =>
   worker.fetch(new Request(`https://ddb-proxy.example.workers.dev${path}`, { method, headers: origin ? { Origin: origin } : {} }));
 
 test('passes a character lookup through with CORS for our site', async () => {
-  const res = await call('/character/103738151', 'https://kenkoshaw.github.io');
+  const res = await call('/character/1234', 'https://kenkoshaw.github.io');
   assert.equal(res.status, 200);
   assert.equal(res.headers.get('Access-Control-Allow-Origin'), 'https://kenkoshaw.github.io');
   assert.equal(await res.text(), '{"success":true}');
-  assert.deepEqual(upstreamCalls, ['https://character-service.dndbeyond.com/character/v5/character/103738151']);
+  assert.deepEqual(upstreamCalls, ['https://character-service.dndbeyond.com/character/v5/character/1234']);
 });
 
 test('other origins get the data but no CORS header, so their browsers block it', async () => {
-  const res = await call('/character/103738151', 'https://evil.example');
+  const res = await call('/character/1234', 'https://evil.example');
   assert.equal(res.headers.get('Access-Control-Allow-Origin'), null);
 });
 
@@ -629,7 +629,7 @@ The free Cloudflare plan is enough (100,000 requests a day).
 4. Check it from a terminal (use a real public character id):
 
    ```bash
-   curl -s -o /dev/null -w "%{http_code}\n" -H "Origin: https://kenkoshaw.github.io" https://ddb-proxy.<your-account>.workers.dev/character/103738151
+   curl -s -o /dev/null -w "%{http_code}\n" -H "Origin: https://kenkoshaw.github.io" https://ddb-proxy.<your-account>.workers.dev/character/<character-id>
    ```
 
    Expected: `200`.
@@ -730,7 +730,7 @@ npx wrangler dev --config workers/ddb-proxy/wrangler.toml --port 8787
 Temporarily set `ddbProxyUrl = 'http://localhost:8787'` in `js/config.js` (do **not** commit this). Start the `vtt` preview, open `http://localhost:8080`, open the browser console and run:
 
 ```js
-await fetch('http://localhost:8787/character/103738151').then(r => r.status);
+await fetch('http://localhost:8787/character/1234').then(r => r.status);
 ```
 
 Expected: `200`. (The full sync is exercised through the UI in Task 6.)
@@ -946,7 +946,7 @@ function bindDdb(rail, p, charId, ch) {
 
 - [ ] **Step 3: Manual verify** with the local Worker from Task 4 Step 3 running and `ddbProxyUrl = 'http://localhost:8787'` set locally (not committed). Two windows: player (character) and DM.
 
-1. Player → 🧝 panel shows a "D&D Beyond" section with a link box. Paste `https://www.dndbeyond.com/characters/103738151` → **Link**. Expected: "Synced ✓" toast; the panel shows "Linked to "Seth" · synced just now", HP 38/38, four override boxes with placeholders 35 / 8 / 2 / 38, ring colour, and Seth's attacks with ranges (Acupuncture Needle · 20/60 ft · action, Kung Fu jab · 5 ft · bonus action, …). The walk speed box at the top is gone.
+1. Player → 🧝 panel shows a "D&D Beyond" section with a link box. Paste `https://www.dndbeyond.com/characters/1234` → **Link**. Expected: "Synced ✓" toast; the panel shows "Linked to "Seth" · synced just now", HP 38/38, four override boxes with placeholders 35 / 8 / 2 / 38, ring colour, and Seth's attacks with ranges (Acupuncture Needle · 20/60 ft · action, Kung Fu jab · 5 ft · bonus action, …). The walk speed box at the top is gone.
 2. Both windows: ring on Seth's token; tooltip "… · 38/38 HP · walk 35 ft · jump 8 ft / 2 ft".
 3. Drag the token: the ruler turns red past 35 ft.
 4. Type `40` in Walk → the label shows "(manual)"; the ruler now turns red past 40 ft. Press **Resync**: the 40 stays. Clear the box: back to 35.

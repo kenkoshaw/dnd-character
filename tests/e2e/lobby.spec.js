@@ -20,7 +20,7 @@ test('new character: sync fills the form in, changes stick; skip starts blank', 
   await page.locator('#ncDdb').fill('not a link');
   await page.locator('#ncSync').click();
   await expect(page.locator('#ncErr')).toContainText("doesn't look like");
-  await page.locator('#ncDdb').fill('https://www.dndbeyond.com/characters/103738151');
+  await page.locator('#ncDdb').fill('https://www.dndbeyond.com/characters/1234');
   await page.locator('#ncSync').click();
   await expect(page.locator('#ncSpeed')).toHaveValue('35');
   await expect(page.locator('#ncHp')).toHaveValue('38');
@@ -33,7 +33,7 @@ test('new character: sync fills the form in, changes stick; skip starts blank', 
   await expect(page.locator('.modal')).toHaveCount(0); // closes once everything is saved
   const [synced] = await charactersOf(page);
   expect(synced.speed).toBe(40);
-  expect(synced.ddb.id).toBe('103738151');
+  expect(synced.ddb.id).toBe('1234');
   expect(synced.ddb.walk).toBe(35);
   expect(synced.ddb.overrides).toEqual({ walk: 40 }); // a resync keeps the change
   expect(synced.ddb.hp.max).toBe(38);
@@ -63,7 +63,7 @@ test('a synced character\'s board shows each attack\'s dice and bonus', async ({
   await signUp(dm, 'Dana DM');
   await signUp(player, 'Pat Player');
   await player.locator('#lbNew').click();
-  await player.locator('#ncDdb').fill('103738151');
+  await player.locator('#ncDdb').fill('1234');
   await player.locator('#ncSync').click();
   await player.locator('#ncCreate').click();
   await expect(player.locator('#lbChars .lobby-item')).toHaveCount(1);

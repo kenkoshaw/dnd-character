@@ -20,7 +20,7 @@ The free Cloudflare plan is enough (100,000 requests a day).
 4. Check it from a terminal (use a real public character id):
 
    ```bash
-   curl -s -o /dev/null -w "%{http_code}\n" -H "Origin: https://kenkoshaw.github.io" https://ddb-proxy.<your-account>.workers.dev/character/103738151
+   curl -s -o /dev/null -w "%{http_code}\n" -H "Origin: https://kenkoshaw.github.io" https://ddb-proxy.<your-account>.workers.dev/character/<character-id>
    ```
 
    Expected: `200`.
