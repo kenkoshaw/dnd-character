@@ -98,10 +98,3 @@ export function calibrate(p1, p2, nx, ny) {
   const mod = v => ((v % cellPx) + cellPx) % cellPx;
   return { cellPx, offX: mod(p1.x), offY: mod(p1.y) };
 }
-
-// Players may only move within revealed cells (token center decides).
-// Returns the proposed point if its cell is revealed, else lastValid.
-export function clampToRevealed(x, y, lastValid, grid, revealedSet) {
-  const c = cellOf(x, y, grid);
-  return revealedSet.has(cellKey(c.col, c.row)) ? { x, y } : { x: lastValid.x, y: lastValid.y };
-}

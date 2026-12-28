@@ -81,7 +81,8 @@ with HP tracking, live token movement with distance rulers.
   the party gets there; players only see unlocked tabs. Right-click or
   Ctrl+click (⌘ on Mac) a revealed square → **Move here** moves your character,
   even into another room. Ctrl/⌘+Z undoes your own last move.
-- Players: drag your token (only within revealed squares — the label shows
+- Players: drag your token (only through revealed squares: fog stops it as a wall does, and
+  **Move here** is the way to the far side; squares touching only at a corner don't join — the label shows
   distance in feet, 5 ft per square including diagonals, and turns red past your walk speed).
 - While a token is being dragged, only the Dungeon Master sees it move, with its distance line.
   The other players see nothing until it is let go; then it drifts to its new place in a

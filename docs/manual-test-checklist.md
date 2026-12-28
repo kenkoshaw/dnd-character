@@ -63,7 +63,7 @@
 - [ ] Old campaign (made before rooms) opens with its map as the only open room
 - [ ] Grid visible toggle + color/opacity sync to the player window
 - [ ] In a battle, pull a token further than its movement, press Dash, then drag it again at once: it moves on the first try (Windows too)
-- [ ] Player drag: live in the DM window with its distance line, blocked by fog; another player sees no line and no
+- [ ] Player drag: live in the DM window with its distance line, blocked by fog however fast the drag (Move here still reaches the far side); another player sees no line and no
       movement until it is let go, then the token drifts straight to its new place
 - [ ] DM drags an NPC: players see no line and no movement until it is let go, then it drifts there; into fog it drifts under
       the fog and is gone; Move here, undo and pushes drift too; alt-tab mid-drag sends the token back to where it was
