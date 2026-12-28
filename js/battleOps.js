@@ -8,6 +8,7 @@ import { cellOf, cellKey } from './geometry.js';
 import { newId } from './accounts.js';
 import { startCountdowns } from './conditionOps.js';
 import { startHealth } from './healthReminder.js';
+import { startSpellCountdowns } from './spellOps.js';
 import {
   combatants, battleOrder, turnFor, nextTurn, parseKey, playerMove, monsterMove, walkSpeed,
 } from './battle.js';
@@ -68,15 +69,16 @@ export async function askEndBattle() {
 }
 
 // From initiative to turns: fixes the order and starts round 1, and with it the
-// countdowns of conditions given a number of rounds beforehand. Everyone's health
-// is kept, to tell afterwards whose changed.
+// countdowns of conditions and lingering spells given a number of rounds beforehand.
+// Everyone's health is kept, to tell afterwards whose changed.
 export function beginTurns() {
   const order = battleOrder(fighters(), ctx.battle);
   if (!order.length) return Promise.reject(new Error('Nobody is in this room to fight.'));
   const begun = { phase: 'turns', order, turn: turnFor(order, 0, 1, 1), health: startHealth(ctx.characters) };
+  const battle = { ...ctx.battle, ...begun };
   return store.patch(`campaigns/${ctx.cid}`, {
     ...Object.fromEntries(Object.entries(begun).map(([k, v]) => [`battle/${k}`, v])),
-    ...startCountdowns({ ...ctx.battle, ...begun }),
+    ...startCountdowns(battle), ...startSpellCountdowns(battle),
   });
 }
 

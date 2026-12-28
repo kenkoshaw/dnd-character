@@ -62,6 +62,7 @@ export async function deleteRoom(cid, id) {
   const updates = { [`maps/${id}`]: null, [`rooms/${id}`]: null, [`reveals/${id}`]: null };
   for (const c of Object.keys(chars || {})) {
     if (chars[c].positions?.[id]) updates[`characters/${c}/positions/${id}`] = null;
+    for (const [s, spell] of Object.entries(chars[c].spells || {})) if (spell?.room === id) updates[`characters/${c}/spells/${s}`] = null;
   }
   if (inRoom.length) {
     if (!target) throw new Error('Unlock another room first: the characters in this one need somewhere to go.');

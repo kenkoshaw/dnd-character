@@ -75,6 +75,46 @@ button { cursor: pointer; }
   .token.is-frightened img, .cond-turn, .cond-rise, .cond-doze, .cond-spark { animation: none; }
   .cond-star { animation: none; offset-distance: calc(17% + var(--n) * 33%); }
 }
+/* lingering spells (spellLayer.js), under the fog and cut off at the map's edge */
+#spells { width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
+.spell { position: absolute; transition: left .4s ease-out, top .4s ease-out; animation: spell-in .7s ease-out; }
+.spell.ending { opacity: 0; transition: opacity .6s; }
+.spell > div { position: absolute; inset: 0; overflow: hidden; border-radius: calc(var(--cell) * .12); }
+.spell.circle > div { border-radius: 50%; }
+.spell.wall > div { border-radius: calc(var(--cell) * .4); }
+.spell:not(.wall) > div::after { content: ''; position: absolute; inset: 0; border-radius: inherit; border: calc(var(--cell) * .05) solid var(--edge, #fff); opacity: .75; } /* who stands in it must be plain to see */
+.spell canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.spell > b { position: absolute; left: 50%; top: calc(var(--cell) * .12); translate: -50% 0; font-size: calc(var(--cell) * .3); color: #fff; text-shadow: 0 0 .2em #000, 0 0 .3em #000, 0 0 .5em #000; white-space: nowrap; }
+.spell[data-look=web] { --edge: #eef1f8; }
+.spell[data-look=fire] { --edge: #ff8a2a; }
+.spell[data-look=fog] { --edge: #dfe4ec; }
+.spell[data-look=dark] { --edge: #7a58b8; }
+.spell[data-look=poison] { --edge: #b9cf4a; }
+.spell[data-look=thorns] { --edge: #86a650; }
+.spell[data-look=ice] { --edge: #c4ebff; }
+.spell[data-look=grease] { --edge: #b08a44; }
+.spell[data-look=light] { --edge: #f2f6ff; }
+.spell[data-look=magic] { --edge: #b394f2; }
+.spell:is([data-look=fog], [data-look=dark], [data-look=poison]) canvas { inset: -12%; width: 124%; height: 124%; animation: spell-drift 19s ease-in-out infinite alternate; }
+.spell:is([data-look=fog], [data-look=dark], [data-look=poison]) canvas + canvas { animation-duration: 13s; animation-direction: alternate-reverse; }
+.spell[data-look=fire] canvas { animation: spell-flicker .9s ease-in-out infinite alternate; }
+.spell[data-look=fire] canvas + canvas { animation-duration: .57s; animation-direction: alternate-reverse; }
+.spell:is([data-look=ice], [data-look=light], [data-look=grease], [data-look=magic]) canvas + canvas { animation: spell-glow 2.8s ease-in-out infinite alternate; }
+.spell:is([data-look=fog], [data-look=dark], [data-look=poison]) canvas { opacity: .8; }
+.for-dm .spell:is([data-look=fog], [data-look=dark], [data-look=poison]) canvas { opacity: .5; }
+@keyframes spell-in { from { opacity: 0; scale: .7; } }
+@keyframes spell-drift { from { transform: translate(-7%, -4%); } to { transform: translate(7%, 5%); } }
+@keyframes spell-flicker { from { opacity: .55; transform: scale(1, .94); } to { opacity: 1; transform: scale(1.01, 1.05); } }
+@keyframes spell-glow { from { opacity: .4; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .spell, .spell canvas { animation: none !important; transition: none; } }
+.spell-outline { pointer-events: none; z-index: 11; border: calc(3 * var(--px)) solid #ffd23f; background: rgba(255, 210, 63, .2); }
+.spell-outline.circle { border-radius: 50%; }
+.spell-outline.wall { border-radius: 999px; }
+.spell-outline b { position: absolute; left: 50%; bottom: 100%; translate: -50% 0; font-size: calc(16 * var(--px)); color: #fff; text-shadow: 0 0 .3em #000, 0 0 .3em #000; white-space: nowrap; }
+.popover #spHere li { flex-wrap: wrap; }
+.popover #spHere select { margin: 0; }
+.spell-icon { font-size: 20px; line-height: 1.2; }
+.cond-grid button > span { font-size: 18px; }
 /* a room's light and weather (atmosphereLayer.js), under the fog. --cell: one square of the map */
 .atmosphere-weather, .atmosphere-light { width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
 .atmosphere-weather { container-type: size; }
