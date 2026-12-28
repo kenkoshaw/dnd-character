@@ -336,3 +336,36 @@ body:has(#toolopts) .toast { bottom: 76px; }
 .dying { position: absolute; }
 .dying img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 .dying span { position: absolute; inset: 0; display: grid; place-items: center; line-height: 1; }
+/* handouts: the DM's panel, the strip on the right, and the sheet on screen (handoutView.js) */
+.popover textarea { width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid #444; background: #1a1a20; color: #eee; font: inherit; font-size: 13px; resize: vertical; }
+.mon-open i { width: 36px; height: 36px; flex: none; display: grid; place-items: center; font-style: normal; font-size: 20px; }
+.handout-pic { display: flex; align-items: center; gap: 8px; }
+.handout-pic img { width: 48px; height: 48px; flex: none; object-fit: cover; border-radius: 6px; }
+.handout-pic input { min-width: 0; }
+.handout-pic [hidden], #handoutBar[hidden] { display: none; }
+#handoutBar { flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 12px; border: 1px solid #c9a24e; border-radius: 10px; background: #26262eee; font-size: 13px; }
+#handoutBar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#handoutBar small { display: block; font-size: 11px; color: #9aa; }
+#handoutBar button { padding: 6px 10px; border-radius: 6px; border: 0; background: #3a3a44; color: #ddd; }
+#handoutBar button.primary { background: #4a72b0; color: #fff; }
+.modal-backdrop.handout { z-index: 90; padding: 24px; background: rgba(8, 7, 10, .86); animation: handout-in .5s ease-out; } /* under any question */
+.handout-sheet { max-width: min(880px, 100%); max-height: 100%; overflow-y: auto; outline: none; text-align: center; font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; overflow-wrap: anywhere; }
+.handout-sheet p { white-space: pre-wrap; line-height: 1.6; }
+.handout-sheet img { max-width: 100%; }
+.modal-backdrop .handout-close { position: fixed; top: 14px; right: 14px; padding: 9px 14px; border: 1px solid #55555f; border-radius: 9px; background: #22222a; color: #eee; font-size: 14px; }
+.handout.letter .handout-sheet { width: 620px; padding: 44px 52px; border-radius: 3px; text-align: left; color: #33230f; background: radial-gradient(ellipse at center, #f3e4bf 55%, #d9bf8a); box-shadow: 0 12px 50px #000, inset 0 0 50px rgba(110, 70, 20, .35); }
+.handout.letter h2 { margin-bottom: 18px; font-size: 26px; text-align: center; }
+.handout.letter p { font-size: 18px; }
+.handout.letter img { display: block; max-height: 60vh; margin: 0 auto 18px; }
+.handout.picture img { display: block; max-height: 68vh; margin: 0 auto; border: 2px solid #c9a24e; border-radius: 6px; box-shadow: 0 8px 50px #000; }
+.handout.picture h2 { margin-top: 16px; font-size: 32px; color: #f4e3b8; }
+.handout.picture p { margin-top: 6px; font-size: 17px; color: #cfc6b2; }
+.modal-backdrop.handout.title { padding: 0; background: #08070a; animation: title-card var(--title-card) ease-in-out both; }
+.handout.title .handout-sheet { padding: 24px; }
+.handout.title img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .4; }
+.handout.title :is(h2, p) { position: relative; text-shadow: 0 2px 18px #000; }
+.handout.title h2 { font-size: clamp(36px, 7vw, 84px); line-height: 1.15; letter-spacing: .04em; color: #f4e3b8; }
+.handout.title p { margin-top: 18px; font-size: clamp(17px, 2.2vw, 26px); font-style: italic; color: #cfc6b2; }
+@keyframes handout-in { from { opacity: 0; } }
+@keyframes title-card { 0%, 100% { opacity: 0; } 14%, 86% { opacity: 1; } }
+@media (max-width: 760px) { .modal-backdrop.handout { padding: 60px 10px 10px; } .handout.letter .handout-sheet { padding: 26px 22px; } }

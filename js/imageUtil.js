@@ -19,14 +19,14 @@ function loadImage(file) {
   });
 }
 
-function encode(img, maxSide, type, quality) {
+function encode(img, maxSide, type, quality, background = '#fff') {
   // img: an <img> (naturalWidth) or a <canvas> (width), e.g. a cropped room
   const { w, h } = fitDimensions(img.naturalWidth ?? img.width, img.naturalHeight ?? img.height, maxSide);
   const canvas = document.createElement('canvas');
   canvas.width = w; canvas.height = h;
   const g = canvas.getContext('2d');
   if (type === 'image/jpeg') { // JPEG has no alpha; canvas flattens to black by default
-    g.fillStyle = '#fff';
+    g.fillStyle = background;
     g.fillRect(0, 0, w, h);
   }
   g.drawImage(img, 0, 0, w, h);
@@ -45,10 +45,26 @@ export async function processMapCanvas(canvas) {
 }
 
 function compressMap(src) {
-  const attempts = [[3000, 0.85], [3000, 0.7], [2048, 0.7], [1600, 0.6]];
+  const out = compress(src, [[3000, 0.85], [3000, 0.7], [2048, 0.7], [1600, 0.6]], 2_800_000);
+  if (!out) throw new Error('Could not compress map under 2 MB.');
+  return out;
+}
+
+// The first [longest side, quality] that fits in `limit` characters, or null.
+function compress(src, attempts, limit, background) {
   for (const [maxSide, q] of attempts) {
-    const out = encode(src, maxSide, 'image/jpeg', q);
-    if (out.b64.length <= 2_800_000) return out;
+    const out = encode(src, maxSide, 'image/jpeg', q, background);
+    if (out.b64.length <= limit) return out;
   }
-  throw new Error('Could not compress map under 2 MB.');
+  return null;
+}
+
+// A handout's picture for the whole screen, with a small one for the DM's list.
+// See-through parts take the colour of the dark screen it is shown on.
+export async function processHandoutImage(file) {
+  if (file.size > MAX_SOURCE_BYTES) throw new Error('Image larger than 8 MB — please resize it first.');
+  const img = await loadImage(file);
+  const out = compress(img, [[1600, 0.85], [1600, 0.7], [1200, 0.7], [1000, 0.6]], 1_200_000, '#14141a');
+  if (!out) throw new Error('Could not make this picture small enough. Try another one.');
+  return { image: out.b64, thumb: encode(img, 120, 'image/jpeg', 0.7, '#14141a').b64 };
 }
