@@ -56,6 +56,7 @@ python3 -m http.server 8080                            # serve the site; there i
 - Fog is painted in a session (`ctx.fogSession`). Players get it all at once when the DM presses **Finished**.
 - A prepared reveal lives in `reveals/<mapId>`, never under `maps/` (every player's browser loads that). Only the DM's browser reads it. While one is being painted it holds `ctx.fogSession`, like the fog tool.
 - Conditions are shown, never enforced. Nobody writes when one counts down: what is left is worked out from the battle's round (`roundsLeft` in `js/conditions.js`).
+- Lingering spells are shown, never enforced, and count down as conditions do. They are drawn under the fog and cut off at the map's edge, and a player's panel leaves out one that is wholly under fog (`onOpenGround` in `js/spells.js`).
 - The campaign owner's browser carries out knockback too, because only the campaign's owner may move monsters in the database.
 - Read `docs/ddb-calculations.md` before changing `js/ddb.js`. When a sheet's numbers differ from the board's, add the rule there too.
 
@@ -71,6 +72,7 @@ python3 -m http.server 8080                            # serve the site; there i
 | Movement and undo | `js/moves.js`, `js/ui/moveHere.js`, `js/walls.js`, `js/geometry.js` |
 | Attack effects: the list and defaults, the drawings, playing them | `js/fx/catalogue.js`, `js/fx/melee.js` and `js/fx/ranged.js` (brushes in `svgKit.js`), `js/fx/paintMagic.js` (brushes in `kit.js`), `js/fx/paintSupport.js` (buffs and debuffs), `js/fx/stage.js`, `js/fx/effects.js` |
 | Conditions on tokens | `js/conditions.js` (list and countdown), `js/conditionOps.js` (writes), `js/conditionArt.js` (look), `js/ui/conditionList.js` |
+| Lingering spells | `js/spells.js` (the list, shapes, snapping), `js/spellOps.js` (writes), `js/spellArt.js` (pictures), `js/render/spellLayer.js`, `js/ui/spellPanel.js`, `js/tools/spellTool.js` (placing one; shares `js/tools/hold.js` with placing an NPC) |
 | Attacks, effects, sounds | `js/attack.js`, `js/area.js`, `js/tools/attackTool.js`, `js/knockback.js`, `js/pushOps.js`, `js/hp.js` and `js/damageOps.js` (typed damage), `js/fx/`, `js/fx/sounds.js` (playing them), `js/fx/recordings.js` (the list of recordings), `js/fx/stretch.js` (fitting them to a shot's flight) |
 | Prepared reveals | `js/reveals.js`, `js/revealOps.js`, `js/ui/revealPanel.js` (the DM's list), `js/tools/revealTool.js` (painting one; shares `js/tools/brush.js` with fog), `js/render/revealLayer.js` |
 | A room's light, weather, ambience and music | `js/atmosphere.js` (the choices), `js/render/atmosphereLayer.js` (light and weather), `js/fx/ambience.js` (loops), `js/ui/atmospherePanel.js` |
@@ -84,9 +86,9 @@ users/<uid>                     profile, the list of campaigns they run, and sav
 characters/<charId>             name, picture, sheet data, owner, campaign
 campaigns/<cid>/
   meta                          name, owner (the DM), ownerName, autoDeath (false: NPCs stay at 0 health)
-  characters/<charId>           place on the board: owner, room, positions, hidden, conditions
+  characters/<charId>           place on the board: owner, room, positions, hidden, conditions, and the player's lingering spells
   rooms/<mapId>                 tab: name, unlocked, order, atmosphere
-  maps/<mapId>                  image, grid, startTile, fog, walls, monsters
+  maps/<mapId>                  image, grid, startTile, fog, walls, monsters, and the DM's lingering spells
   monsterLibrary/<id>           NPC kinds
   reveals/<mapId>/<id>          prepared reveals: name, squares, waiting NPCs
   handouts/<id>                 what the DM prepared: kind, title, text, thumb

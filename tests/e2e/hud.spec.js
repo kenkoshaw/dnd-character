@@ -13,8 +13,8 @@ test('hud: hints on hover, hotkeys, one tool at a time, panels on the right', as
   await joinCampaign(player, link, 'Thorn');
 
   // who sees what
-  await expect(dm.locator('#rail button')).toHaveCount(8);     // move, fog, walls, ruler, monsters, prepared reveals, handouts, atmosphere
-  await expect(player.locator('#rail button')).toHaveCount(2); // move, ruler
+  await expect(dm.locator('#rail button')).toHaveCount(9);     // move, fog, walls, ruler, lingering spells, monsters, prepared reveals, handouts, atmosphere
+  await expect(player.locator('#rail button')).toHaveCount(3); // move, ruler, lingering spells
   await expect(player.getByRole('button', { name: /battle/i })).toHaveCount(0);
 
   // a hint on hover, gone on click and on leaving
