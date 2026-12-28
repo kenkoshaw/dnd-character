@@ -1,7 +1,7 @@
 // DM-only. Press/drag colours squares; Ctrl/⌘+press/drag, or Rub out, takes the
 // colour off. Like the fog tool it is a session (ctx.fogSession): only this
-// window shows the painting, and everything else is out of reach until Finished
-// sends it to the players or Cancel drops it.
+// window shows the painting, until Finished sends it to the players or Cancel
+// drops it. Another tool or panel asks which first (rail.leave).
 import { allCellKeys } from '../fogLogic.js';
 import { TINTS, paintTint, unpaintTint, tintUpdates } from '../tints.js';
 import { createBrush } from './brush.js';
@@ -13,7 +13,7 @@ import { askConfirm } from '../ui/ask.js';
 const RUB = 'rub';
 
 export function createTintTool(rail, viewport) {
-  let session = null; // { mapId, before, tints, onMap, strokes, stopStroke, undo, cancel, drop }
+  let session = null; // { mapId, before, tints, onMap, strokes, stopStroke, undo, cancel, and what rail.leave needs }
   let picked = TINTS[0].id; // or RUB
   const active = () => Boolean(session) && rail === ctx.rail && ctx.grid;
   const rubs = ctrl => ctrl || picked === RUB;
@@ -52,11 +52,12 @@ export function createTintTool(rail, viewport) {
       mapId: ctx.viewMapId, before: ctx.tints, tints: { ...ctx.tints },
       onMap: new Set(allCellKeys(ctx.grid, ctx.mapSize.w, ctx.mapSize.h)),
       strokes: [], stopStroke: null,
-      undo, cancel, drop,
+      undo, cancel, finish, drop, changed,
+      question: "Your colour changes aren't saved yet. The players see them once you save.",
     };
     ctx.fogSession = session;
     document.querySelector('.ctx-menu')?.remove();
-    rail.lock(true);
+    rail.lock(true, { tools: false });
     showOptions();
   }
 
@@ -87,10 +88,12 @@ export function createTintTool(rail, viewport) {
     toast('Players see the new colours now. Ctrl+Z (⌘Z) undoes it.');
   }
 
+  const changed = () => Object.keys(tintUpdates(session.before, session.tints)).length > 0;
+
   async function cancel() {
     const own = session;
     if (!own) return;
-    if (Object.keys(tintUpdates(own.before, own.tints)).length
+    if (changed()
       && !await askConfirm('Throw away these colour changes? Players keep what they see now.', { ok: 'Throw away', danger: true })) return;
     if (session === own) end();
   }

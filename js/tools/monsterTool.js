@@ -22,7 +22,7 @@ const fieldsHtml = lib => `
 export function createMonsterTool(rail, getLib, stopAim) {
   const library = () => getLib() || {};
   const libPath = libId => `campaigns/${ctx.cid}/monsterLibrary/${libId}`;
-  const panel = build => rail.showPopover(build, { side: 'right', name: 'monsters' });
+  const panel = (build, work) => rail.showPopover(build, { side: 'right', name: 'monsters', work: work && { ofRoom: false, ...work } });
 
   // libId: open straight at that kind (the token board's "Edit attacks")
   function showPopover(libId) {
@@ -77,26 +77,28 @@ export function createMonsterTool(rail, getLib, stopAim) {
     return { label, defaultMaxHp: maxHp, ac: number('#monAc'), speed: number('#monSpeed') };
   }
 
-  const backButton = p => { p.querySelector('#monBack').onclick = listView; };
+  const backButton = p => { p.querySelector('#monBack').onclick = () => rail.leave(listView); };
+  const edited = (p, sel) => [...p.querySelectorAll(sel)].some(i => i.value !== i.defaultValue);
+  const FIELDS = '#monLabel, #monHp, #monAc, #monSpeed';
 
   function newView() {
+    let changed, add; // set once the form is there
     panel(p => {
       p.innerHTML = `<button id="monBack">← NPCs</button><h3 class="mon-title">New NPC</h3>
         ${fieldsHtml(null)}
         <button class="primary" id="monAdd">Add to library</button>`;
       backButton(p);
       const picture = bindPicture(p);
-      p.querySelector('#monAdd').onclick = async () => {
-        if (!picture()) { toast('It needs a picture.'); return; }
+      changed = () => Boolean(picture()) || edited(p, FIELDS);
+      add = async () => {
+        if (!picture()) { toast('It needs a picture.'); return false; }
         const fields = readFields(p);
-        if (!fields) return;
-        const libId = crypto.randomUUID().replaceAll('-', '');
-        try {
-          await store.write(libPath(libId), { imageB64: picture(), ...fields });
-          listView();
-        } catch (e) { toast(e.message); }
+        if (!fields) return false;
+        await store.write(libPath(crypto.randomUUID().replaceAll('-', '')), { imageB64: picture(), ...fields });
+        return true;
       };
-    });
+      p.querySelector('#monAdd').onclick = () => add().then(ok => { if (ok) listView(); }, e => toast(e.message));
+    }, { question: "This NPC isn't in your library yet.", changed: () => changed(), finish: () => add() });
   }
 
   // One kind: its details (Save writes them) and its attacks
@@ -105,6 +107,7 @@ export function createMonsterTool(rail, getLib, stopAim) {
     const lib = library()[libId];
     if (!lib) { listView(); return; }
     const base = `${libPath(libId)}/attacks`;
+    let changed, save; // set once the form is there
     panel(p => {
       p.innerHTML = `<button id="monBack">← NPCs</button><h3 class="mon-title">${esc(lib.label)}</h3>
         ${fieldsHtml(lib)}
@@ -114,15 +117,14 @@ export function createMonsterTool(rail, getLib, stopAim) {
       backButton(p);
       const picture = bindPicture(p);
       p.querySelector('#monPlace').onclick = () => place(libId);
-      p.querySelector('#monSave').onclick = async () => {
+      const saveDetails = async () => {
         const fields = readFields(p);
-        if (!fields) return;
-        try {
-          await store.patch(libPath(libId), { ...fields, ...(picture() ? { imageB64: picture() } : {}) });
-          toast('Saved.');
-          listView();
-        } catch (e) { toast(e.message); }
+        if (!fields) return false;
+        await store.patch(libPath(libId), { ...fields, ...(picture() ? { imageB64: picture() } : {}) });
+        toast('Saved.');
+        return true;
       };
+      p.querySelector('#monSave').onclick = () => saveDetails().then(ok => { if (ok) listView(); }, e => toast(e.message));
       // Drawn apart from the details, so adding or removing an attack keeps
       // what is typed there and not yet saved.
       const box = p.querySelector('#monAttacks');
@@ -142,15 +144,29 @@ export function createMonsterTool(rail, getLib, stopAim) {
         box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => attempt(store.del(`${base}/${b.dataset.rm}`)));
         box.querySelector('#atkArea').onchange = e => { box.querySelector('#atkSize').hidden = e.target.value === 'none'; };
         box.querySelector('#atkAdd').onclick = () => {
-          const q = sel => box.querySelector(sel).value;
-          const attack = cleanMonsterAttack({ name: q('#atkName'), range: q('#atkRange'), long: q('#atkLong'), effect: q('#atkFx'), push: q('#atkPush'), area: { shape: q('#atkArea'), size: q('#atkSize') } });
-          if (q('#atkArea') !== 'none' && !attack?.area) { toast('The area needs a size of at least 5 ft, and the attack a name and a range.'); return; }
-          if (!attack) { toast('Attack needs a name and a range of at least 5 ft.'); return; }
-          attempt(store.write(`${base}/${newAttackKey()}`, attack));
+          const attack = typedAttack();
+          if (attack) attempt(store.write(`${base}/${newAttackKey()}`, attack));
         };
       };
+      // The attack form, or null (with a toast) when something is missing.
+      const typedAttack = () => {
+        const q = sel => box.querySelector(sel).value;
+        const attack = cleanMonsterAttack({ name: q('#atkName'), range: q('#atkRange'), long: q('#atkLong'), effect: q('#atkFx'), push: q('#atkPush'), area: { shape: q('#atkArea'), size: q('#atkSize') } });
+        if (q('#atkArea') !== 'none' && !attack?.area) { toast('The area needs a size of at least 5 ft, and the attack a name and a range.'); return null; }
+        if (!attack) { toast('Attack needs a name and a range of at least 5 ft.'); return null; }
+        return attack;
+      };
       drawAttacks();
-    });
+      const details = () => Boolean(picture()) || edited(p, FIELDS), newAttack = () => edited(box, '#atkName, #atkRange, #atkLong, #atkPush');
+      changed = () => details() || newAttack();
+      save = async () => {
+        const attack = newAttack() ? typedAttack() : null;
+        if (newAttack() && !attack) return false;
+        if (details() && !await saveDetails()) return false;
+        if (attack) await store.write(`${base}/${newAttackKey()}`, attack);
+        return true;
+      };
+    }, { question: `Your changes to ${lib.label} aren't saved yet.`, changed: () => changed(), finish: () => save() });
   }
 
   // The token goes on the pointer; a click on the map puts one there, in the

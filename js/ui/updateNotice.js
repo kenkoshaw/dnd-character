@@ -59,8 +59,8 @@ function show(live) {
 }
 
 async function reload(button) {
-  // The tools are locked while fog, tints or a prepared reveal is being painted.
-  if (document.querySelector('#rail[inert]')
+  // The tabs and panels are locked while fog, tints or a prepared reveal is being painted.
+  if (document.querySelector('#side[inert]')
     && !await askConfirm('What you are painting is not saved yet. Reload and lose it?', { ok: 'Reload', danger: true })) return;
   button.disabled = true;
   button.textContent = 'Fetching the new version…';

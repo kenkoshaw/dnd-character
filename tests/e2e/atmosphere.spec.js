@@ -36,8 +36,9 @@ test('the DM tries an atmosphere out, and the players get it on Save', async ({ 
   await expect(weather(player)).toBeHidden();
   expect(await heard(player)).toEqual({ sound: null, music: null });
 
-  // closing without saving puts the old look back
+  // closing without saving asks first, then puts the old look back
   await dm.keyboard.press('a');
+  await dm.locator('.ask [data-ask=other]').click();
   await expect(light(dm)).toBeHidden();
   await expect.poll(() => heard(dm)).toEqual({ sound: null, music: null });
 
@@ -107,6 +108,7 @@ test('each person sets the volume, mute covers it, and leaving the board stops i
   await pick(dm, 'Wonder');
   await expect.poll(() => heard(dm)).toEqual({ sound: 'cave', music: 'wonder' });
   await dm.getByRole('button', { name: 'Lobby' }).click();
+  await dm.locator('.ask [data-ask=other]').click();
   await expect(dm.locator('.lobby')).toBeVisible();
   await dm.waitForTimeout(500);
   expect(await heard(dm)).toEqual({ sound: null, music: null });
@@ -125,6 +127,7 @@ test('each room has its own, and what a player sees gives nothing away about hid
   await dm.keyboard.press('a');
   await pick(dm, 'Snow');
   await dm.locator('.tab', { hasText: 'Cellar' }).click();
+  await dm.locator('.ask [data-ask=other]').click();
   await expect(weather(dm)).toHaveAttribute('data-weather', 'mist');
   await expect(dm.locator('.popover h3')).toHaveText('Atmosphere: Cellar');
   await expect(dm.locator('[data-key=weather][data-id=mist]')).toHaveAttribute('aria-pressed', 'true');

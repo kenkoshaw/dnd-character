@@ -79,8 +79,8 @@
 - [ ] Fog: one fast drag across the map paints an unbroken line (no skipped squares), also diagonally
 - [ ] Fog: press/drag hides; Ctrl/⌘+press reveals (green preview); brush up to 15×15;
       Mac Ctrl+click no context menu; Ctrl/⌘+Z takes back one stroke, *Reveal all* or *Hide all*
-- [ ] Fog is a session: while it is on, the other tools, tabs, top bar and panels are dimmed and do nothing, by mouse
-      or key; the player sees no change until **Finished**, then all of it at once; **Cancel** or Esc asks first when
+- [ ] Fog is a session: while it is on, the tabs and panels are dimmed and do nothing; another tool, by mouse
+      or key, asks to save when something changed; the player sees no change until **Finished**, then all of it at once; **Cancel** or Esc asks first when
       something changed; Ctrl/⌘+Z after Finished brings the old fog back in both windows
 - [ ] Light spreading into a reveal, in the player's window: from each gap in the wall (two gaps, two lights); a closed wall → from
       the middle of the shared side; no walls → from all shared sides; fog between → a circle from the middle. NPCs and
@@ -92,6 +92,7 @@
       under fog don't show
 - [ ] Fog brush size: slider, mouse wheel, two fingers, `[` `]` → the yellow square changes size while you do it and the zoom stays; pinch and Ctrl+wheel zoom; Space+drag and arrow keys move the map
 - [ ] HUD: tools left, battle/settings/sound/lobby top right, panels right; a hint shows on hover and goes on click; every key in the ? list works, none while typing or in a dialog; with any tool but Move on, tokens can't be dragged
+- [ ] One thing at a time: Walls on, open Atmosphere → Walls is off, and the other way round; same for every tool and panel, by button and key. With unsaved fog, tints, reveal, atmosphere, handout or NPC details: **Save** saves and switches, **Don't save** drops it and switches, **Stay** (or Esc) changes nothing
 - [ ] Every question (delete, unlink, rename, end battle) is the app's own dialog, never a browser pop-up; Esc cancels
 - [ ] DM: panning stops at a border round the map, the same size on every side and at any zoom; zoom-out stops when the map and its border fit; window resize re-clamps
 - [ ] Character tokens nearly fill a square; ruler counts diagonals as 5 ft
@@ -165,7 +166,7 @@
 - [ ] Handouts, as a player: ✕ Close or Esc closes it, **Look** (right) opens it again, a reload keeps it closed; it goes when the DM presses **Put away**; a damage box that was open stays on top
 - [ ] Prepared reveals (🚪 or E, DM): paint squares, place two kinds of NPC, one of them on a square players already see; save. The player's window shows no change; **Reveal** shows squares and NPCs together; Ctrl/⌘+Z hides them and the reveal is back in the list
 - [ ] Prepared reveals: Ctrl/⌘ rubs out, Ctrl/⌘+Z undoes one step, the brush sizes as for fog; a waiting NPC can be dragged, sized and removed, also by finger; Cancel asks when something changed; closing the panel takes the gold off the map; a deleted room takes its reveals with it
-- [ ] Atmosphere (🌙 or A, DM): each map light, weather, ambience and music shows and plays for you at once, and for the players after **Save**; its bar makes it weaker or stronger, and at 0 it is gone; closing the panel or changing tab without saving brings the old one back; each room keeps its own
+- [ ] Atmosphere (🌙 or A, DM): each map light, weather, ambience and music shows and plays for you at once, and for the players after **Save**; its bar makes it weaker or stronger, and at 0 it is gone; closing the panel, changing tab or taking a tool without saving asks first; each room keeps its own
 - [ ] Torchlight (with Darkness or Moonlight on): the characters' torches go on and off together; placed ones go on or off with a click, move with a drag and go with a right-click while the panel is open; one under fog lights when its square is revealed (Finished, or a prepared reveal), and players never see a mark for one; the bar changes how far they all reach; no light gets through a wall, also while a character is dragged along it
 - [ ] Atmosphere, as a player: hidden squares stay the page's colour with every light and weather; 🎵 has a volume each for ambience and music, for you only, and 🔇 silences both; the loops have no gap or click where they start again; the map still pans and zooms smoothly on the slowest computer at the table, and in Safari, with several torches lit
 - [ ] Tutorial: a new account's first campaign starts it at the picture, and it reaches the extras by doing what it says; a player who joins gets the shorter one; Skip tutorial ends it for good, a reload doesn't; ? → Show me the tutorial starts it again

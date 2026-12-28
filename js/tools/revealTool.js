@@ -1,7 +1,7 @@
 // DM-only. Getting a prepared reveal ready: paint the squares it opens, and
 // place the NPCs that come with it. Like the fog tool it is a session
-// (ctx.fogSession): everything else is out of reach until Save or Cancel, and
-// only this window shows it.
+// (ctx.fogSession): only this window shows it, and another tool or panel asks
+// to save it first (rail.leave).
 import { squareCentre } from '../geometry.js';
 import { paint, unpaint, allCellKeys } from '../fogLogic.js';
 import { insideMap } from '../walls.js';
@@ -122,11 +122,12 @@ export function createRevealTool(rail, viewport, layer, onClosed) {
       name: reveal?.name ?? '', cells: new Set(Object.keys(reveal?.cells ?? {})), npcs: { ...reveal?.npcs },
       onMap: new Set(allCellKeys(ctx.grid, ctx.mapSize.w, ctx.mapSize.h)),
       placing: null, picked: null, steps: [], stopStroke: null,
-      undo, cancel, drop,
+      undo, cancel, finish, drop, changed,
+      question: "This prepared reveal isn't saved yet.",
     };
     ctx.fogSession = session;
     document.querySelector('.ctx-menu')?.remove();
-    rail.lock(true);
+    rail.lock(true, { tools: false });
     showOptions();
     redraw();
   }
@@ -142,26 +143,29 @@ export function createRevealTool(rail, viewport, layer, onClosed) {
   }
   function drop() { if (session) end(); }
 
-  async function finish() {
+  // → false when something is missing: it stays open then
+  function finish() {
     const own = session;
-    if (!own) return;
+    if (!own) return false;
     own.stopStroke?.();
     const { reveal, error } = cleanReveal({ ...own, name: typedName() });
-    if (error) { toast(error); return; }
+    if (error) { toast(error); return false; }
     const hidden = stillHidden(reveal, ctx.revealed, ctx.grid).length;
     end();
     onClosed();
-    try {
-      await saveReveal(own.mapId, own.id, reveal, own.at);
+    saveReveal(own.mapId, own.id, reveal, own.at).then(() => {
       toast(hidden ? `Saved. ${hidden === 1 ? 'One NPC stands' : `${hidden} NPCs stand`} outside the squares, so players won't see ${hidden === 1 ? 'it' : 'them'}.`
         : 'Saved. Players see nothing until you press Reveal.');
-    } catch (err) { toast(err.message); }
+    }).catch(err => toast(err.message));
+    return true;
   }
+
+  const changed = () => session.steps.length > 0 || typedName() !== session.name;
 
   async function cancel() {
     const own = session;
     if (!own) return;
-    if ((own.steps.length || typedName() !== own.name)
+    if (changed()
       && !await askConfirm('Throw away these changes?', { ok: 'Throw away', danger: true })) return;
     if (session === own) { end(); onClosed(); }
   }

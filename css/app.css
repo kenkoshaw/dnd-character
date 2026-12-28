@@ -353,8 +353,8 @@ button { cursor: pointer; }
 #toolopts .tints { display: flex; align-items: center; gap: 6px; }
 #toolopts [data-tint] { min-width: 28px; height: 28px; }
 #toolopts [data-tint][aria-pressed=true] { outline: 2px solid #fff; outline-offset: 1px; }
-#rail[inert], #topbar[inert], #tabs[inert], #side[inert] { opacity: .35; } /* fog, a tint or a prepared reveal is being painted: finish that first */
-#rail[inert] { z-index: 47; } /* a low window: the strip at the bottom goes over it */
+#rail[inert], #topbar[inert], #tabs[inert], #side[inert] { opacity: .35; } /* squares are being painted (the tools stay in reach, and ask to save), or the grid lined up: finish that first */
+body:has(#toolopts) #rail { z-index: 47; } /* a low window: the strip at the bottom goes over it */
 .hint { position: fixed; max-width: 260px; background: #14141a; border: 1px solid #3a3a44; border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.45; z-index: 400; pointer-events: none; }
 .hint b { font-size: 13px; }
 .hint p { margin-top: 4px; color: #b8b8c4; }

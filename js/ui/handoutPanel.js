@@ -44,6 +44,7 @@ export function createHandoutPanel(rail, view) {
   // id and h: the one to change, or null for a new one
   function editView(id, h) {
     let picture; // {image, thumb} chosen here, null: taken off, undefined: as it was
+    let fields, atFirst, finish; // set once the form is there
     rail.showPopover(p => {
       p.innerHTML = `<button id="hoBack">← Handouts</button><h3 class="mon-title">${id ? 'Edit handout' : 'New handout'}</h3>
         <label for="hoKind">Kind</label><select id="hoKind">${KINDS.map(k =>
@@ -70,7 +71,7 @@ export function createHandoutPanel(rail, view) {
       drawPicture();
       drawKind();
       $('#hoKind').onchange = drawKind;
-      $('#hoBack').onclick = listView;
+      $('#hoBack').onclick = () => rail.leave(listView);
       $('#hoNoPic').onclick = () => { picture = null; drawPicture(); };
 
       const buttons = ['#hoShow', '#hoSave', '#hoLook', '#hoDelete'].map($).filter(Boolean);
@@ -89,13 +90,19 @@ export function createHandoutPanel(rail, view) {
         if (error) toast(error);
         return handout || null;
       };
-      const save = then => busy(async () => {
+      const write = async () => {
         const handout = typed();
-        if (!handout) return;
-        const key = await saveHandout(id, handout, picture, h);
+        return handout && saveHandout(id, handout, picture, h); // → its key
+      };
+      const save = then => busy(async () => {
+        const key = await write();
+        if (!key) return;
         await then?.(key);
         if (p.isConnected) listView();
       });
+      fields = () => JSON.stringify(['#hoKind', '#hoTitle', '#hoText'].map(sel => $(sel).value));
+      atFirst = fields();
+      finish = async () => Boolean(await write());
       $('#hoSave').onclick = () => save();
       $('#hoShow').onclick = () => save(showHandout);
       $('#hoLook').onclick = () => busy(async () => {
@@ -106,7 +113,12 @@ export function createHandoutPanel(rail, view) {
         if (!await askConfirm(`Delete "${h.title}"?`, { ok: 'Delete', danger: true })) return;
         busy(async () => { await deleteHandout(id, view.shownId() === id); if (p.isConnected) listView(); });
       };
-    }, { side: 'right', name: 'handouts' });
+    }, { side: 'right', name: 'handouts', work: {
+      ofRoom: false,
+      question: "This handout isn't saved yet.",
+      changed: () => picture !== undefined || fields() !== atFirst,
+      finish: () => finish(),
+    } });
   }
 
   return { toggle: () => rail.togglePopover('handouts', listView) };
