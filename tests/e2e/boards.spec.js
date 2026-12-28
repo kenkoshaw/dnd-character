@@ -146,10 +146,14 @@ test('a 20/60 attack: 20 ft is not a minimum, and past it the label says disadv.
   await click(dm, 16, 6);
   await expect(dagger).toHaveAttribute('aria-label', 'Dagger · 20/60 ft');
   await dagger.click();
-  await pointAt(13, 6);
-  await expect(label).toHaveText('Dagger · 15 ft');
-  await pointAt(16, 12);
-  await expect(label).toHaveText('Dagger · 30 ft · disadv.');
+  await pointAt(15, 6); // only the direction counts: Thorn, past the other goblin
+  await expect(label).toHaveText('Dagger · 40 ft · disadv.');
+  await expect(ring).toBeVisible();
+  await pointAt(16, 7); // nobody there: as far as the map goes
+  const reach = await dm.locator('#aim line').evaluateAll(lines => Math.max(...lines.map(l => Number(l.getAttribute('y2')))));
+  expect(reach).toBeGreaterThan(centre(16, 11).y);
+  expect(reach).toBeLessThanOrEqual(MAP.h + 1);
+  await expect(ring).toHaveCount(0);
   await dm.keyboard.press('Escape');
 
   // right beside the target: it aims and fires

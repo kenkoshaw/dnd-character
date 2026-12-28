@@ -1,10 +1,9 @@
-// The keys of actions: hold to aim, let go to fire, and giving one another key.
+// The keys of actions: pressing one fires towards the mouse; and giving one another key.
 import { test, expect } from '@playwright/test';
 import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, mapPoint, clickMap, MAP, dbRead, dbPut } from './helpers.js';
 
 const centre = (col, row) => [(col + 0.5) * MAP.cell, (row + 0.5) * MAP.cell];
 const DOT = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
-const HOLD = 350; // longer than a tap
 
 // Thorn at square 8,6 (Unarmed Strike, Shove), a goblin beside it at 9,6 (Bite, Spit, Shove).
 async function table(browser, name) {
@@ -39,74 +38,82 @@ async function table(browser, name) {
   return { dm, player, errors, cid, mapId, charId, point, shots, keys };
 }
 
-const hold = async (page, key, ms = HOLD) => { await page.keyboard.down(key); await page.waitForTimeout(ms); await page.keyboard.up(key); };
+test('a key fires at once towards the mouse, however near or far, and once however long it is held', async ({ browser }) => {
+  const { dm, player, errors, cid, point, shots, keys } = await table(browser, 'Press keys');
+  const last = async () => Object.values(await dbRead(`campaigns/${cid}/fx`) || {}).sort((a, b) => a.at - b.at).at(-1);
+  const at = async (page, x, y) => { const p = await mapPoint(page, x, y); await page.mouse.move(p.x, p.y); };
+  const [x, y] = centre(8, 6);
 
-test('hold a key to aim and let go to fire; a tap, Esc, a right-click or leaving the window fires nothing', async ({ browser }) => {
-  const { dm, player, errors, point, shots, keys } = await table(browser, 'Hold keys');
-  const aim = player.locator('#aim');
-  await point(player, 9, 6);
-
-  // the board needn't be open; the line shows at once, without moving the mouse
-  await player.keyboard.down('q');
-  await expect(aim.locator('text')).toHaveText('Unarmed Strike · 5 ft');
-  await expect(aim.locator('g circle')).toBeVisible();
-  await player.waitForTimeout(HOLD);
-  expect(await shots(dm)).toBe(0);
-  await player.keyboard.up('q');
-  await expect(aim).toHaveCount(0);
+  // the board needn't be open; the mouse far past the goblin, or just beside the own token's middle
+  await point(player, 14, 6);
+  await player.keyboard.press('q');
   await expect.poll(() => shots(dm)).toBe(1);
-
-  // nothing of this fires
-  await hold(player, 'q', 20);
-  await expect(aim).toHaveCount(0);
+  expect(await last()).toMatchObject({ attackName: 'Unarmed Strike', targetId: 'g1' });
+  await expect(player.locator('#aim')).toHaveCount(0);
+  await at(player, x + 5, y);
   await player.keyboard.down('q');
-  await player.waitForTimeout(HOLD);
-  await player.keyboard.press('Escape');
-  await expect(aim).toHaveCount(0);
+  for (let i = 0; i < 5; i++) await player.keyboard.down('q'); // held: the keyboard repeats it
   await player.keyboard.up('q');
-  await player.keyboard.down('q');
-  await player.waitForTimeout(HOLD);
-  await player.mouse.click(5, 300, { button: 'right' });
-  await player.keyboard.up('q');
-  await point(player, 9, 6);
-  await player.keyboard.down('q');
-  await player.waitForTimeout(HOLD);
-  await player.evaluate(() => dispatchEvent(new Event('blur')));
-  await expect(aim).toHaveCount(0);
-  await player.keyboard.up('q');
-  // over a panel
+  await expect.poll(() => shots(dm)).toBe(2);
+  expect(await last()).toMatchObject({ targetId: 'g1' });
+  // the other way there is nobody
+  await at(player, x - 5, y);
+  await player.keyboard.press('q');
+  await expect.poll(() => shots(dm)).toBe(3);
+  const miss = await last();
+  expect(miss.targetId).toBeUndefined();
+  expect(miss.to.x).toBeCloseTo(x - MAP.cell, 0);
+  // over a panel the direction still counts, and the card aimed by a click gives way
   await player.keyboard.press('c');
   await expect(keys(player)).toHaveText(['Q', 'W']);
-  await player.keyboard.down('w');
-  await expect(player.locator('.skill.on')).toContainText('Shove');
-  await player.locator('.board h3').hover();
-  await player.waitForTimeout(HOLD);
-  await player.keyboard.up('w');
-  await expect(aim).toHaveCount(0);
-  await expect(player.locator('.skill.on')).toHaveCount(0);
-  // the ruler has no key any more
+  await player.locator('.board .skill', { hasText: 'Unarmed Strike' }).click();
+  await expect(player.locator('#aim')).toHaveCount(1);
+  await player.keyboard.press('q');
+  await expect.poll(() => shots(dm)).toBe(4);
+  await expect(player.locator('#aim')).toHaveCount(0);
+  await expect(player.locator('.skill-pop')).toHaveCount(0);
+  // the ruler has no key
   await player.keyboard.press('r');
   await expect(player.locator('#rail button[data-tool].active')).toHaveAttribute('data-tool', 'move');
-  await player.waitForTimeout(300);
-  expect(await shots(dm)).toBe(1);
 
-  // the DM: the NPC whose board is open, before a tool with the same key
+  // the DM: the NPC whose board is open, before a tool with the same key; no further than the map
   await dm.keyboard.press('w');
   await expect(dm.locator('#rail button[data-tool].active')).toHaveAttribute('data-tool', 'wall');
   await dm.keyboard.press('v');
   await clickMap(dm, ...centre(9, 6));
   await expect(keys(dm)).toHaveText(['Q', 'W', 'E']);
-  await point(dm, 8, 6);
-  await dm.keyboard.down('w');
-  await expect(dm.locator('#aim text')).toHaveText('Spit · 5 ft');
-  await dm.waitForTimeout(HOLD);
-  await dm.keyboard.up('w');
-  await expect.poll(() => shots(player)).toBe(2);
+  await dbPut(`campaigns/${cid}/monsterLibrary/gob/attacks/k2/range`, 600);
+  await expect(dm.locator('.board .skill', { hasText: 'Spit' })).toHaveAttribute('aria-label', /600 ft/);
+  await point(dm, 9, 7);
+  await dm.keyboard.press('w');
+  await expect.poll(() => shots(player)).toBe(5);
+  const spit = await last();
+  expect(spit.attackName).toBe('Spit');
+  expect(spit.to.y).toBeCloseTo(MAP.h, 0);
   await expect(dm.locator('#rail button[data-tool].active')).toHaveAttribute('data-tool', 'move');
   // a player sees no keys on an NPC's board
   await clickMap(player, ...centre(9, 6));
   await expect(player.locator('.board h3')).toHaveText('Goblin');
   await expect(keys(player)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('a placed area goes to the spot the mouse is on, and needs one', async ({ browser }) => {
+  const { dm, player, errors, cid, charId, shots, point } = await table(browser, 'Area keys');
+  await dbPut(`characters/${charId}/attackEdits/u-1`, { range: 60, long: null, area: { shape: 'circle', size: 10 } });
+  await player.keyboard.press('c');
+  await expect(player.locator('.board .skill').first()).toHaveAttribute('aria-label', /60 ft/);
+  await player.locator('.board h3').hover();
+  await player.keyboard.press('q');
+  await expect(player.locator('.toast', { hasText: 'Put the mouse where it should go' })).toBeVisible();
+  await expect(player.locator('#aim')).toHaveCount(0);
+  expect(await shots(dm)).toBe(0);
+  await point(player, 11, 4);
+  await player.keyboard.press('q');
+  await expect.poll(() => shots(dm)).toBe(1);
+  const [ev] = Object.values(await dbRead(`campaigns/${cid}/fx`));
+  expect(ev.to.x).toBeCloseTo(centre(11, 4)[0], 0);
+  expect(ev.to.y).toBeCloseTo(centre(11, 4)[1], 0);
   expect(errors).toEqual([]);
 });
 
@@ -134,10 +141,8 @@ test('an action gets another key: the two swap, it is kept, and Backspace undoes
   await player.reload();
   await expect(player.locator('.token.monster')).toHaveCount(1);
   await point(player, 9, 6);
-  await player.keyboard.down('k');
-  await expect(player.locator('#aim text')).toContainText('Shove');
-  await player.keyboard.press('Escape');
-  await player.keyboard.up('k');
+  await player.keyboard.press('k');
+  await expect.poll(async () => Object.values(await dbRead(`campaigns/${cid}/fx`) || {}).map(e => e.attackName)).toEqual(['Shove']);
   await player.keyboard.press('c');
   await change(player, 'Shove', 'Escape');
   await expect(keys(player)).toHaveText(['Q', 'K']);
@@ -145,7 +150,7 @@ test('an action gets another key: the two swap, it is kept, and Backspace undoes
   await expect(keys(player)).toHaveText(['Q', 'W']);
 
   // an NPC's too, its Shove included; editing an attack leaves its key
-  await clickMap(dm, ...centre(9, 6));
+  await clickMap(dm, ...centre(10, 6)); // where it was shoved
   await change(dm, 'Shove', 'g');
   await expect(keys(dm)).toHaveText(['Q', 'W', 'G']);
   await dm.mouse.click(300, 650);
@@ -159,31 +164,29 @@ test('an action gets another key: the two swap, it is kept, and Backspace undoes
   expect(errors).toEqual([]);
 });
 
-test('in a battle: the held key is not typed into the damage box, and every shot still asks', async ({ browser }) => {
+test('in a battle: a key asks for the damage first, and is not typed into the box', async ({ browser }) => {
   const { dm, player, errors, cid, mapId, charId, point, shots } = await table(browser, 'Battle keys');
   await dbPut(`campaigns/${cid}/battle`, {
     mapId, phase: 'turns', order: [{ key: `c:${charId}`, name: 'Thorn', init: 15 }, { key: 'm:gob', name: 'Goblin', init: 5 }],
     turn: { n: 1, i: 0, round: 1, key: `c:${charId}`, used: 0, dashed: false, confirmed: false, charId },
   });
   await expect(player.locator('#battle li.current')).toHaveText('Thorn15');
-  await point(player, 9, 6);
-  await hold(player, 'q');
+  await point(player, 14, 6);
   const box = player.locator('.modal input');
-  await expect(box).toBeFocused();
-  await expect(box).toHaveValue('');
-  await player.keyboard.press('q'); // no shot behind the question
-  await box.fill('2');
-  await player.keyboard.press('Enter');
-  await expect.poll(() => shots(dm)).toBe(1);
-  // a click fires too, and the key is still down
   await player.keyboard.down('q');
-  await player.waitForTimeout(HOLD);
-  await clickMap(player, ...centre(9, 6));
   await expect(box).toBeFocused();
   await player.keyboard.down('q'); // the keyboard repeats it
   await player.keyboard.up('q');
   await expect(box).toHaveValue('');
+  expect(await shots(dm)).toBe(0);
+  await expect(player.locator('#aim g circle')).toBeVisible(); // still shows who
+  await box.fill('2');
+  await player.keyboard.press('Enter');
+  await expect.poll(() => shots(dm)).toBe(1);
+  await player.keyboard.press('q');
+  await expect(box).toBeFocused();
   await player.keyboard.press('Escape');
+  await expect(player.locator('.modal')).toHaveCount(0);
   await player.waitForTimeout(300);
   expect(await shots(dm)).toBe(1);
   expect(errors).toEqual([]);

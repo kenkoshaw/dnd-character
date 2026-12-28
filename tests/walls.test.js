@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   edgeKey, parseEdgeKey, cornerPoint, snapCorner, wallKeysBetween, edgeSegment, bodyBlocked, slideTo, wallClearance, sameKeys,
-  segmentBlocked, cellInMap, insideMap, clampIntoMap, reachable, mapCellCount, castRay, pullAxis, pullEnd, nearestEdge,
+  segmentBlocked, cellInMap, insideMap, cutToPicture, reachable, mapCellCount, castRay, pullAxis, pullEnd, nearestEdge,
 } from '../js/walls.js';
 
 // Cell (col,row) spans x 10+50·col .. 60+50·col, y 20+50·row .. 70+50·row.
@@ -211,18 +211,31 @@ test('cellInMap matches insideMap square by square', () => {
   assert.equal(cellInMap(7, 6, grid, 400, 300), false);
 });
 
-test('clampIntoMap pulls a point back so that it is insideMap, and leaves good points alone', () => {
-  const W = 400, H = 300;
-  assert.deepEqual(clampIntoMap(100, 100, grid, W, H), { x: 100, y: 100 });
-  for (const [x, y] of [[-100, 100], [900, 100], [100, -100], [100, 900], [-50, -50], [9000, 9000], [405, 100], [100, 15]]) {
-    const p = clampIntoMap(x, y, grid, W, H);
-    assert.equal(insideMap(p.x, p.y, grid, W, H), true, `(${x}, ${y}) → (${p.x}, ${p.y})`);
-    assert.ok(p.x >= 0 && p.x < W && p.y >= 0 && p.y < H, `on the picture: (${p.x}, ${p.y})`);
+test('the edge of the map stops a drag exactly as fog does', () => {
+  const g = { cellPx: 100, offX: 0, offY: 0 }, map = { w: 400, h: 300 };
+  const fogged = (col, row) => col >= 0 && col < 4 && row >= 0 && row < 3; // the same ground, on a bigger map
+  const walls = new Set(['v_2_0']);
+  for (const from of [{ x: 350, y: 250 }, { x: 120, y: 50 }]) {
+    for (const to of [{ x: 900, y: 250 }, { x: 900, y: 120 }, { x: -500, y: 40 }, { x: 350, y: -80 }, { x: 700, y: 900 }, { x: 210, y: 260 }]) {
+      const edge = slideTo(from, to, 45, walls, g, null, map), fog = slideTo(from, to, 45, walls, g, fogged, { w: 2000, h: 2000 });
+      assert.ok(Math.hypot(edge.x - fog.x, edge.y - fog.y) < 1.5, JSON.stringify({ from, to, edge, fog }));
+      assert.ok(insideMap(edge.x, edge.y, g, map.w, map.h));
+    }
   }
-  const p = clampIntoMap(-100, 100, grid, W, H);
-  assert.equal(p.x, 32.5); // pulled to the nearest valid edge (the first square's left side), plus half a token (0.45 square)
-  assert.equal(p.y, 100);
-  assert.deepEqual(clampIntoMap(5, 5, grid, 20, 20), { x: 5, y: 5 }); // no square on a 20px map: unchanged
+  assert.deepEqual(slideTo({ x: 350, y: 50 }, { x: 900, y: 250 }, 45, new Set(), g, null, map), { x: 399, y: 250 }); // slides along it
+  // no further than the picture where it ends inside a square, nor into one it hardly reaches
+  assert.equal(slideTo({ x: 350, y: 50 }, { x: 900, y: 50 }, 45, new Set(), g, null, { w: 470, h: 300 }).x, 469);
+  assert.equal(slideTo({ x: 350, y: 50 }, { x: 900, y: 50 }, 45, new Set(), g, null, { w: 430, h: 300 }).x, 399);
+  // the DM can bring back a token that stands off the map
+  assert.equal(slideTo({ x: 700, y: 50 }, { x: 250, y: 50 }, 45, new Set(), g, null, map).x, 250);
+});
+
+test('cutToPicture: a line ends where it leaves the picture', () => {
+  const map = { w: 400, h: 300 }, from = { x: 200, y: 100 };
+  assert.deepEqual(cutToPicture(from, { x: 300, y: 200 }, map), { x: 300, y: 200 });
+  assert.deepEqual(cutToPicture(from, { x: 600, y: 200 }, map), { x: 400, y: 150 });
+  assert.deepEqual(cutToPicture(from, { x: 200, y: -100 }, map), { x: 200, y: 0 });
+  assert.deepEqual(cutToPicture(from, { x: 1000, y: 900 }, map), { x: 400, y: 300 });
 });
 
 // ---- reachable ----

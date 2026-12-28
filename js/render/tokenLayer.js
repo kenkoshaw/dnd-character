@@ -6,7 +6,7 @@ import { roomOf, moveUpdate } from '../rooms.js';
 import { recordMove } from '../moves.js';
 import { myMove, monsterMoveNow, spendMove } from '../battleOps.js';
 import { charKey, monsterKey, walkSpeed } from '../battle.js';
-import { insideMap, clampIntoMap, slideTo, wallClearance } from '../walls.js';
+import { slideTo, wallClearance } from '../walls.js';
 import { esc } from '../ui/esc.js';
 import { ringSvg, enemyRingSvg } from '../hpRing.js';
 import { effective, tokenImage, hpText } from '../ddb.js';
@@ -371,16 +371,10 @@ export function createTokenLayer(worldEl) {
         if (!begin()) { finish(true); return; }
       }
       let w = ctx.world.toWorld(ev);
-      if (!isDm) {
-        // Past the map edge: slide along the edge (a fast drag would otherwise
-        // stop a square or more short of it).
-        if (!insideMap(w.x, w.y, ctx.grid, ctx.mapSize.w, ctx.mapSize.h))
-          w = clampIntoMap(w.x, w.y, ctx.grid, ctx.mapSize.w, ctx.mapSize.h);
-      }
       // Walls stop the token's edge, the DM's monsters too. Fog stops a player's
-      // token: only Move here gets to the far side of it.
+      // token: only Move here gets to the far side of it. The map's edge is as fog.
       w = slideTo(last, w, wallClearance(parseFloat(el.style.width)), ctx.walls, ctx.grid,
-        isDm ? null : (col, row) => ctx.revealed.has(cellKey(col, row)));
+        isDm ? null : (col, row) => ctx.revealed.has(cellKey(col, row)), ctx.mapSize.w > 0 ? ctx.mapSize : null);
       // Out of movement: stay at the last point within it.
       if (feetLeft !== null && distanceFt(start, w, ctx.grid) > feetLeft) w = { x: last.x, y: last.y };
       last = w;
@@ -399,8 +393,6 @@ export function createTokenLayer(worldEl) {
       try { el.releasePointerCapture(e.pointerId); } catch {}
       el.classList.remove('dragging');
       const moved = !cancelled && moving;
-      // A drop off the map picture (the DM can drag there) is pulled back inside it.
-      if (moved && ctx.grid && ctx.mapSize.w > 0) last = clampIntoMap(last.x, last.y, ctx.grid, ctx.mapSize.w, ctx.mapSize.h);
       draggingId = null;
       if (moving) lastAt.set(key, { x: last.x, y: last.y }); // where I let go: no drift there
       stream.stop();

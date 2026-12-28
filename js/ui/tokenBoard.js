@@ -60,7 +60,6 @@ function open(rail, who, openMonsters) {
   rail.showPopover(p => {
     const el = document.createElement('div');
     el.className = 'board';
-    el.dataset.who = boardName(who);
     p.appendChild(el);
     let drawn = '';
     popup = createSkillPopup(skillHost(el, who));
@@ -101,7 +100,7 @@ const cards = (skills, keys) => `<div class="skills">${skills.map(s => {
   const key = keys?.get(s.key)?.toUpperCase();
   return `<button class="skill" data-key="${esc(s.key)}" aria-label="${esc(attackText(s, false))}"${key ? ` aria-keyshortcuts="${esc(key)}"` : ''}><img src="${effectIcon(s.effect, s.color)}" alt=""><span>${esc(s.name)}</span>${key ? `<kbd>${esc(key)}</kbd>` : ''}</button>`;
 }).join('')}</div>`;
-const KEYS_HELP = '<div class="help keys-help">Hold a key to aim, let go to fire.</div>';
+const KEYS_HELP = '<div class="help keys-help">Press a key to fire towards the mouse.</div>';
 
 // ---- characters ----
 
@@ -190,20 +189,17 @@ const inOrder = (who, data) => (who.kind === 'char'
   : monsterSkills(ctx.monsterLib[data.libRef]));
 const keysOf = (who, data) => actionKeys(inOrder(who, data).map(s => s.key), savedKeys(who, data));
 
-// An action's key went down: a player's own character's, board open or not, or
-// for the DM those of the NPC whose board is open. hold: attackTool.js.
-// → { fire, cancel }, or null when no action has this key.
-export function holdAction(key, hold) {
+// An action's key was pressed: a player's own character's, board open or not, or
+// for the DM one of the NPC whose board is open. shoot: attackTool.js.
+// → false when no action has this key.
+export function fireAction(key, shoot) {
   const who = ctx.role?.kind === 'char' ? { kind: 'char', id: ctx.role.charId } : isDm() && ctx.tokenBoard?.who;
   const data = who && (who.kind === 'monster' || isMine(who)) && find(who);
   const id = data && [...keysOf(who, data)].find(([, k]) => k === key)?.[0];
-  if (!id) return null;
-  const nothing = { fire() {}, cancel() {} };
-  if (document.querySelector('.skill-pop.editing')) return nothing; // it would lose what is being changed
-  const card = () => document.querySelector(`.board[data-who="${CSS.escape(boardName(who))}"] .skill[data-key="${CSS.escape(id)}"]`);
-  const aim = hold(who, inOrder(who, data).find(s => s.key === id), () => card()?.classList.remove('on'));
-  if (aim) card()?.classList.add('on');
-  return aim || nothing;
+  if (!id) return false;
+  // not over the form: it would lose what is being changed
+  if (!document.querySelector('.skill-pop.editing')) shoot(who, inOrder(who, data).find(s => s.key === id));
+  return true;
 }
 
 // What the skill popup needs to know about this board and may do with it.

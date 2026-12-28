@@ -100,7 +100,7 @@ to click, step by step.
   Ctrl+click (⌘ on Mac) a revealed square → **Move here** moves your character,
   even into another room. Ctrl/⌘+Z undoes your own last move.
 - Players: drag your token (only through revealed squares: fog stops it as a wall does, and
-  **Move here** is the way to the far side; squares touching only at a corner don't join — the label shows
+  **Move here** is the way to the far side; the edge of the map stops tokens and attacks just as fog does; squares touching only at a corner don't join — the label shows
   distance in feet, 5 ft per square including diagonals, and turns red past your walk speed).
 - While a token is being dragged, only the Dungeon Master sees it move, with its distance line.
   The other players see nothing until it is let go; then it drifts to its new place in a
@@ -208,10 +208,12 @@ to click, step by step.
   on D&D Beyond, then press **Resync**. The DM can resync anyone with ↻ in
   ⚙ Settings. Needs the one-off proxy setup in `docs/ddb-proxy-setup.md`.
 - Action keys: your actions have the keys **Q W E R T Y…** in the order of your
-  board (V, L, C and P are left out: they do something else). Hold a key to aim
-  with the mouse, let go to fire; your board needn't be open. A quick tap, Esc,
-  a right-click or leaving the window fires nothing. The DM's keys are those of
-  the NPC whose board is open, and go before a tool with the same letter.
+  board (V, L, C and P are left out: they do something else). Pressing one fires
+  at once in the direction of the mouse; your board needn't be open. Holding it
+  fires once. In a battle the damage is asked for first, as always, and Esc there
+  fires nothing. A placed area and healing go to the spot the mouse is on. The
+  DM's keys are those of the NPC whose board is open, and go before a tool with
+  the same letter.
   Each card shows its key. To give an action another, click its card, then
   **Change key**; if another action has that key, they swap. An NPC's keys hold for every one of its kind.
 - Skills: open your board (or, as the DM, a monster's). Each attack is a card
@@ -233,7 +235,9 @@ to click, step by step.
   hit (2 × 1d10). Where the sheet doesn't settle a bonus, only the dice show.
   Extras that depend on the moment (Sneak Attack, Rage, a higher spell slot) are
   never included. Press **Resync** once for a character linked before this existed. Attacks are added per NPC in
-  👾 NPCs (click one in the list to edit it). The
+  👾 NPCs (click one in the list to edit it). The mouse gives
+  the direction only: the line always runs as far as the attack reaches, or to
+  what it will hit. An area you place and healing go to the spot you point at. The
   line is solid to normal range and dashed to long range, counting 5 ft per
   square including diagonals. A weapon's "20/60" means 20 ft normally and up to
   60 ft with disadvantage; 20 is not a minimum, so closer targets are fine
