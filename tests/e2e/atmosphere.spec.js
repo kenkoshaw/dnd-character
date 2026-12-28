@@ -136,7 +136,7 @@ test('each room has its own, and what a player sees gives nothing away about hid
     await expect(light(player)).toHaveAttribute('data-light', atmosphere.light);
     await player.addStyleTag({ content: '#rail, #topbar, #tabs, #side, .toast, .hint { visibility: hidden !important; }' });
     await player.waitForTimeout(1800); // the light has changed over
-    const box = await player.locator('#fogCanvas').boundingBox();
+    const box = await player.locator('#mapImg').boundingBox();
     const shot = (await player.screenshot()).toString('base64');
     const wrong = await player.evaluate(async ({ shot, box }) => {
       const img = new Image();
@@ -145,9 +145,9 @@ test('each room has its own, and what a player sees gives nothing away about hid
       const c = new OffscreenCanvas(img.width, img.height), g = c.getContext('2d');
       g.drawImage(img, 0, 0);
       const d = g.getImageData(0, 0, img.width, img.height).data;
-      const zoom = box.width / 1204; // the fog reaches 2 px past the 1200 px picture
+      const zoom = box.width / 1200;
       // the open squares, and a few pixels for their softened edge
-      const open = { l: box.x + 402 * zoom - 4, t: box.y + 302 * zoom - 4, r: box.x + 502 * zoom + 4, b: box.y + 402 * zoom + 4 };
+      const open = { l: box.x + 400 * zoom - 4, t: box.y + 300 * zoom - 4, r: box.x + 500 * zoom + 4, b: box.y + 400 * zoom + 4 };
       let wrong = 0;
       for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) {
         if (x > open.l && x < open.r && y > open.t && y < open.b) continue;
