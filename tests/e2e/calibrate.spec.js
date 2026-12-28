@@ -141,3 +141,44 @@ test('the start tile is moved with its own tool: newcomers appear there, the oth
   expect([Math.floor((bram.x - offX) / cellPx), Math.floor((bram.y - offY) / cellPx)]).toEqual([14, 3]);
   expect(errors).toEqual([]);
 });
+
+test('the points take turns wherever the clicks are, and each can be dragged', async ({ page }) => {
+  await signUp(page, 'Dana DM');
+  await createCampaign(page, 'Turns');
+  await page.keyboard.press('g');
+  const spots = () => page.locator('.cal-marker').evaluateAll(all => all.map(m => [m.textContent, Math.round(parseFloat(m.style.left) / 50), Math.round(parseFloat(m.style.top) / 50)]));
+  const click = async (x, y) => { await clickMap(page, at(x), at(y)); return spots(); };
+  expect(await click(8, 4)).toEqual([['1', 8, 4]]);
+  expect(await click(18, 14)).toEqual([['1', 8, 4], ['2', 18, 14]]);
+  expect(await click(17, 13)).toEqual([['1', 17, 13], ['2', 18, 14]]); // next to point 2, yet it is point 1's turn
+  expect(await click(10, 6)).toEqual([['1', 17, 13], ['2', 10, 6]]);
+  await dragMap(page, { x: at(10), y: at(6) }, { x: at(12), y: at(9) }); // takes no turn
+  expect(await spots()).toEqual([['1', 17, 13], ['2', 12, 9]]);
+  expect(await click(12, 9)).toEqual([['1', 12, 9], ['2', 12, 9]]); // on top of point 2: a click all the same
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.cal-marker')).toHaveCount(0);
+});
+
+test('W A S D shift the grid pixel by pixel while fine-tuning, and start no tool', async ({ page }) => {
+  await signUp(page, 'Dana DM');
+  const maps = mapsOf(await createCampaign(page, 'Nudge'));
+  const saved = async () => Object.values(await dbRead(maps))[0].grid;
+  await dbPut(`${maps}/${Object.keys(await dbRead(maps))[0]}/grid`, { cellPx: 50, offX: 10, offY: 1, color: '#000000', opacity: 0.5, visible: false });
+  await expect.poll(() => page.evaluate(async () => (await import('/js/campaign.js')).ctx.grid.offX)).toBe(10);
+  await page.keyboard.press('g');
+  await page.keyboard.press('d'); // not in this step
+  await page.locator('#calSkip').click();
+  const offsets = () => page.evaluate(() => ['#tOffX', '#tOffY'].map(s => Number(document.querySelector(s).value)));
+  expect(await offsets()).toEqual([10, 1]);
+  await page.locator('#tVis').click(); // the keys go on working with a field in use
+  for (const k of ['d', 'd', 'd', 'a', 's']) await page.keyboard.press(k);
+  expect(await offsets()).toEqual([12, 2]);
+  for (let i = 0; i < 5; i++) await page.keyboard.down('w'); // held: it repeats, past the edge of a square
+  await page.keyboard.up('w');
+  expect(await offsets()).toEqual([12, 47]);
+  await expect(page.locator('#rail [data-tool].active')).toHaveAttribute('data-tool', 'move');
+  await page.locator('#calSave').click();
+  await expect.poll(saved).toMatchObject({ cellPx: 50, offX: 12, offY: 47, visible: true });
+  await page.keyboard.press('w'); // the tools have their keys back
+  await expect(page.locator('#rail [data-tool].active')).toHaveAttribute('data-tool', 'wall');
+});
