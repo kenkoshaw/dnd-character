@@ -190,11 +190,24 @@ export function advanceTo(p, q, clearance, walls, grid) {
   return { x: p.x + (q.x - p.x) * lo, y: p.y + (q.y - p.y) * lo };
 }
 
+// The furthest a token's centre gets on the straight line p→q through open
+// squares only, stopping just inside the last one. In a square that is not
+// open itself it stays put.
+function advanceOpen(p, q, grid, isOpen) {
+  const c = cellOf(p.x, p.y, grid);
+  if (!isOpen(c.col, c.row)) return p;
+  const hit = firstClosedT(p, q, grid, isOpen, 1, true);
+  if (hit === Infinity) return q;
+  const t = Math.max(0, hit - grid.cellPx / 100 / Math.hypot(q.x - p.x, q.y - p.y));
+  return { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t };
+}
+
 // Where a dragged token gets to on its way from `from` to `to`: as far as the
 // walls let it, then sliding along them, across and then down.
-// canStand(point) → boolean, optional: rules out a slide (fog, for players).
-export function slideTo(from, to, clearance, walls, grid, canStand = () => true) {
-  const step = (p, q) => { const r = advanceTo(p, q, clearance, walls, grid); return canStand(r) ? r : p; };
+// isOpen(col, row) → boolean, optional: squares that are not open stop it as
+// walls do, however fast the drag (fog, for players).
+export function slideTo(from, to, clearance, walls, grid, isOpen = null) {
+  const step = (p, q) => advanceTo(p, isOpen ? advanceOpen(p, q, grid, isOpen) : q, clearance, walls, grid);
   let at = step(from, to);
   at = step(at, { x: to.x, y: at.y });
   return step(at, { x: at.x, y: to.y });
@@ -288,8 +301,9 @@ export function reachable(fromCell, toCell, { walls, isOpen, inMap, maxCells = 4
 // looking only up to `limit`; Infinity when none. The square holding `from`
 // is the ray's own and is never checked. Grid traversal (Amanatides & Woo);
 // passing exactly through a corner moves diagonally and ignores the two
-// squares that only touch the corner point.
-function firstClosedT(from, to, grid, isOpen, limit) {
+// squares that only touch the corner point, unless `strict`: then one of them
+// must be open.
+function firstClosedT(from, to, grid, isOpen, limit, strict = false) {
   const s = grid.cellPx;
   const gx = (from.x - grid.offX) / s, gy = (from.y - grid.offY) / s;
   const dgx = (to.x - from.x) / s, dgy = (to.y - from.y) / s;
@@ -303,8 +317,10 @@ function firstClosedT(from, to, grid, isOpen, limit) {
   for (;;) {
     const t = Math.min(tx, ty);
     if (t > end) return Infinity;
-    if (Math.abs(tx - ty) <= 1e-12) { col += stepC; row += stepR; tx += dtx; ty += dty; }
-    else if (tx < ty) { col += stepC; tx += dtx; }
+    if (Math.abs(tx - ty) <= 1e-12) {
+      if (strict && !isOpen(col + stepC, row) && !isOpen(col, row + stepR)) return t;
+      col += stepC; row += stepR; tx += dtx; ty += dty;
+    } else if (tx < ty) { col += stepC; tx += dtx; }
     else { row += stepR; ty += dty; }
     if (!isOpen(col, row)) return t;
   }
