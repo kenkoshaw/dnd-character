@@ -5,7 +5,7 @@ import { tokenImage } from '../ddb.js';
 import { roleChoices, joinOptions, unownedIds, directRole } from '../accounts.js';
 import { createCampaignResolver, joinCampaign, claimCharacter } from '../accountOps.js';
 
-// onRole({ kind: 'dm' }) or onRole({ kind: 'char', charId })
+// onRole({ kind: 'dm' }) or onRole({ kind: 'char', charId }), with joined: true when they joined just now
 // The campaign's owner may be the Dungeon Master; everyone plays their own
 // characters on this board. Without one, the Join part lists the user's
 // characters (free ones can join) and, for campaigns made before accounts,
@@ -109,7 +109,7 @@ export function showRolePopup(root, cid, onRole, { auto = true, mayJoin = false 
     err.textContent = '';
     try {
       await joinCampaign(charId, cid);
-      choose({ kind: 'char', charId });
+      choose({ kind: 'char', charId, joined: true });
     } catch (e) {
       err.textContent = /permission/i.test(e.message)
         ? "Couldn't join: that character is in another campaign. Leave it there first."
