@@ -393,9 +393,13 @@ body:has(#toolopts) .update-notice { bottom: 76px; }
 #viewport.panning { cursor: grab; }
 /* a low window: the DM's tools stay on the screen, clear of the tabs */
 #rail { max-height: calc(100vh - 100px); overflow-y: auto; scrollbar-width: none; }
-@media (max-height: 640px) {
-  #rail { gap: 4px; padding: 8px 6px; }
-  #rail button { width: 34px; height: 34px; font-size: 15px; }
+@media (max-height: 760px) {
+  #rail { gap: 5px; padding: 8px 6px; }
+  #rail button { width: 36px; height: 36px; }
+}
+@media (max-height: 660px) {
+  #rail { gap: 3px; padding: 6px; }
+  #rail button { width: 31px; height: 31px; font-size: 15px; }
 }
 @media (max-width: 760px) {
   #tabs { top: 58px; right: 10px; }

@@ -1,0 +1,143 @@
+// Lining up the grid: with another tool on, and again on a map that is in use.
+import { test, expect } from '@playwright/test';
+import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, clickMap, dragMap, testMapPng, MAP, dbRead, dbPut } from './helpers.js';
+
+const at = n => n * MAP.cell;
+const mapsOf = link => `campaigns/${link.split('#/c/')[1]}/maps`;
+const points = async (page, a, b, across, down) => {
+  await clickMap(page, a[0], a[1]);
+  await clickMap(page, b[0], b[1]);
+  await expect(page.locator('.cal-marker')).toHaveCount(2);
+  await page.locator('#calOk').click();
+  await page.locator('#calNx').fill(String(across));
+  await page.locator('#calNy').fill(String(down));
+  await page.locator('#calGo').click();
+};
+
+for (const tool of ['wall', 'measure']) {
+  test(`a new room added with the ${tool} tool on can be lined up`, async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await signUp(page, 'Dana DM');
+    const maps = mapsOf(await createCampaign(page, 'Stuck'));
+    await page.locator(`#rail [data-tool=${tool}]`).click();
+    const chooser = page.waitForEvent('filechooser');
+    await page.locator('#tabs .add').click();
+    await (await chooser).setFiles({ name: 'cellar.png', mimeType: 'image/png', buffer: testMapPng() });
+    await page.locator('#rcCreate').click();
+    await expect(page.locator('.popover h3')).toHaveText('Calibrate grid');
+    await expect(page.locator('#toolopts')).toHaveCount(0); // the tool is put away
+
+    await dragMap(page, { x: 300, y: 300 }, { x: 420, y: 340 }); // looking around draws nothing
+    await points(page, [at(4), at(4)], [at(14), at(14)], 10, 10);
+    await page.locator('#tNext').click();
+    await clickMap(page, at(5.5), at(5.5));
+    await page.locator('#calSave').click();
+    await expect(page.locator('.popover')).toHaveCount(0);
+    const rooms = Object.values(await dbRead(maps));
+    expect(rooms).toHaveLength(2);
+    expect(rooms.filter(r => r.walls)).toEqual([]);
+    const cellar = rooms.find(r => r.startTile.col === 5);
+    expect(cellar.grid.cellPx).toBeCloseTo(MAP.cell, 0);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('the grid of a map in use is lined up again: everything keeps its place, and Ctrl+Z brings it back', async ({ browser }) => {
+  const { dm, player, errors } = await openTwo(browser);
+  await signUp(dm, 'Dana DM');
+  const link = await createCampaign(dm, 'Again');
+  const maps = mapsOf(link), id = Object.keys(await dbRead(maps))[0], room = `${maps}/${id}`;
+  await signUp(player, 'Pat Player');
+  await createCharacter(player, 'Thorn');
+  await joinCampaign(player, link, 'Thorn');
+
+  // The test picture's 50 px squares; the room below is 200..400 across and 200..400 down.
+  const grid = { cellPx: 50, offX: 0, offY: 0, color: '#000000', opacity: 0.5, visible: true };
+  const block = (from, to) => Object.fromEntries(from.flatMap(c => to.map(r => [`${c}_${r}`, true])));
+  const four = [4, 5, 6, 7];
+  await dbPut(`${room}/grid`, grid);
+  await dbPut(`${room}/fog`, block(four, four));
+  await dbPut(`${room}/tints`, { '4_4': 'blue', '5_4': 'blue', '4_5': 'blue', '5_5': 'blue' });
+  await dbPut(`${room}/walls`, Object.fromEntries(four.map(c => [`h_${c}_4`, true])));
+  const reveals = `${maps.replace('/maps', '/reveals')}/${id}`;
+  await dbPut(`${reveals}/r1`, { name: 'Ambush', at: 1, cells: block([10, 11], [4, 5]) });
+  const before = await dbRead(room);
+
+  // Esc and Cancel leave everything as it was, and the tools work again.
+  const open = () => dm.getByRole('button', { name: 'Calibrate grid' }).click();
+  for (const away of [() => dm.keyboard.press('Escape'), () => dm.locator('#calCancel').click()]) {
+    await open();
+    await expect(dm.locator('.popover h3')).toHaveText('Calibrate grid');
+    expect(await dm.locator('#rail').evaluate(el => el.inert)).toBe(true);
+    await away();
+    await expect(dm.locator('.popover')).toHaveCount(0);
+    expect(await dm.locator('#rail').evaluate(el => el.inert)).toBe(false);
+  }
+  expect(await dbRead(room)).toEqual(before);
+
+  // Twice as big: ten squares become five. A key opens it, whatever tool is on.
+  await dm.keyboard.press('w');
+  await dm.keyboard.press('g');
+  await expect(dm.locator('#rail [data-tool].active')).toHaveAttribute('data-tool', 'move');
+  await dm.keyboard.press('Control+z'); // not while the grid is being lined up
+  await points(dm, [at(4), at(4)], [at(14), at(14)], 5, 5);
+  await dm.locator('#tCell').fill('100');
+  for (const o of ['#tOffX', '#tOffY']) await dm.locator(o).fill('0');
+  await expect(dm.locator('.popover')).toContainText('keep their place'); // no start tile to choose: it has one
+  await dm.locator('#calSave').click();
+  await expect(dm.locator('.popover')).toHaveCount(0);
+  await expect.poll(async () => (await dbRead(room)).grid.cellPx).toBe(100);
+  const after = await dbRead(room);
+  expect(after.fog).toEqual(block([2, 3], [2, 3]));
+  expect(after.tints).toEqual({ '2_2': 'blue' });
+  expect(after.walls).toEqual({ h_2_2: true, h_3_2: true });
+  expect(after.startTile).toEqual({ col: 4, row: 3 });
+  expect((await dbRead(`${reveals}/r1`)).cells).toEqual({ '5_2': true });
+  await expect(player.locator('#characters .token')).toHaveCSS('width', '90px'); // 0.9 of a square, live
+
+  await dm.keyboard.press('Control+z');
+  await expect.poll(async () => (await dbRead(room)).grid.cellPx).toBe(50);
+  expect(await dbRead(room)).toEqual(before);
+  expect((await dbRead(`${reveals}/r1`)).cells).toEqual(block([10, 11], [4, 5]));
+  expect(errors).toEqual([]);
+});
+
+test('the start tile is moved with its own tool: newcomers appear there, the others stay', async ({ browser }) => {
+  const { dm, player, errors } = await openTwo(browser);
+  await signUp(dm, 'Dana DM');
+  const link = await createCampaign(dm, 'Start');
+  const maps = mapsOf(link), id = Object.keys(await dbRead(maps))[0], tile = async () => (await dbRead(`${maps}/${id}`)).startTile;
+  await signUp(player, 'Pat Player');
+  await createCharacter(player, 'Thorn');
+  await joinCampaign(player, link, 'Thorn');
+  const characters = async () => Object.values(await dbRead(`${maps.replace('/maps', '/characters')}`)).map(c => c.positions?.[id]);
+  await expect.poll(characters).toEqual([expect.objectContaining({ x: expect.any(Number) })]);
+  const [thorn] = await characters();
+
+  await dm.keyboard.press('x');
+  await expect(dm.locator('.start-tile')).toBeVisible();
+  await expect(player.locator('.start-tile')).toHaveCount(0);
+  await dragMap(dm, { x: at(8.5), y: at(6.5) }, { x: at(10), y: at(8) }); // over the token: looks around, moves nothing
+  expect(await tile()).toEqual({ col: 8, row: 6 });
+  await clickMap(dm, at(14.5), at(3.5));
+  await expect.poll(tile).toEqual({ col: 14, row: 3 });
+  await clickMap(dm, at(2.5), at(3.5));
+  await expect.poll(tile).toEqual({ col: 2, row: 3 });
+  await dm.keyboard.press('Control+z');
+  await expect.poll(tile).toEqual({ col: 14, row: 3 });
+  await dm.keyboard.press('Escape');
+  await expect(dm.locator('.start-tile')).toBeHidden();
+
+  const other = await (await browser.newContext()).newPage();
+  await signUp(other, 'Robin Player');
+  await createCharacter(other, 'Bram');
+  await joinCampaign(other, link, 'Bram', 2);
+  await expect.poll(async () => (await characters()).filter(Boolean).length).toBe(2);
+  const all = await characters();
+  expect(all).toContainEqual(thorn);
+  const { cellPx, offX, offY } = (await dbRead(`${maps}/${id}`)).grid;
+  const bram = all.find(p => p.x !== thorn.x);
+  expect([Math.floor((bram.x - offX) / cellPx), Math.floor((bram.y - offY) / cellPx)]).toEqual([14, 3]);
+  expect(errors).toEqual([]);
+});

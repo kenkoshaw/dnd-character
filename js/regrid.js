@@ -1,0 +1,104 @@
+// A room's grid changed: what is stored by square (fog, tints, walls, the
+// squares of prepared reveals) keeps its place on the picture and takes the new
+// squares there. Tokens, pins, torches and lingering spells are stored in map px,
+// so they stay where they are by themselves. Pure logic; the writes are in regridOps.js.
+import { cellOf, cellRect, parseCellKey, cellKey } from './geometry.js';
+import { allCellKeys } from './fogLogic.js';
+import { edgeKey, parseEdgeKey, cornerPoint, snapCorner } from './walls.js';
+
+// Are the squares the same? (Colour and opacity don't move anything.)
+export const sameSquares = (a, b) => ['cellPx', 'offX', 'offY'].every(k => a[k] === b[k]);
+
+// marks: {<cellKey>: value}; size: the map's {w, h}. Each new square takes what
+// was at its middle, or at the middle of the part of it that is on the map.
+export function regridCells(marks, from, to, size) {
+  const out = {};
+  for (const key of allCellKeys(to, size.w, size.h)) {
+    const { col, row } = parseCellKey(key), r = cellRect(col, row, to);
+    const mid = (a, len, end) => (Math.max(0, a) + Math.min(end, a + len)) / 2;
+    const old = cellOf(mid(r.x, r.w, size.w), mid(r.y, r.h, size.h), from);
+    const had = marks[cellKey(old.col, old.row)];
+    if (had) out[key] = had;
+  }
+  return out;
+}
+
+// One edge → the one new edge that is nearest to its place.
+export function moveEdge(key, from, to) {
+  const { kind, col, row } = parseEdgeKey(key), a = cornerPoint({ col, row }, from), across = kind === 'h';
+  const corner = snapCorner(a.x, a.y, to), half = from.cellPx / 2;
+  const cell = cellOf(a.x + (across ? half : 0), a.y + (across ? 0 : half), to);
+  return across ? edgeKey(kind, cell.col, corner.row) : edgeKey(kind, corner.col, cell.row);
+}
+
+// walls: {<edgeKey>: true}. Each straight stretch goes to the nearest corners of
+// the new grid as a whole, so walls that met still meet and no gap opens in one.
+export function regridWalls(walls, from, to) {
+  const lines = new Map(); // 'h_<row>' or 'v_<col>' → where along it there is a wall
+  for (const key of Object.keys(walls)) {
+    const e = parseEdgeKey(key);
+    if (!e) continue;
+    const [line, at] = e.kind === 'h' ? [`h_${e.row}`, e.col] : [`v_${e.col}`, e.row];
+    if (!lines.has(line)) lines.set(line, []);
+    lines.get(line).push(at);
+  }
+  const out = {};
+  for (const [line, places] of lines) {
+    const [kind, n] = line.split('_'), across = kind === 'h', along = across ? 'col' : 'row', side = across ? 'row' : 'col';
+    const corner = at => cornerPoint({ [along]: at, [side]: Number(n) }, from);
+    places.sort((a, b) => a - b);
+    for (let i = 0; i < places.length;) {
+      let end = i + 1;
+      while (end < places.length && places[end] === places[end - 1] + 1) end++;
+      const a = corner(places[i]), b = corner(places[end - 1] + 1);
+      const first = snapCorner(a.x, a.y, to), last = snapCorner(b.x, b.y, to);
+      if (first[along] === last[along]) { // too short for a new square: still a wall (a door)
+        const mid = places[(i + end - 1) >> 1];
+        out[moveEdge(across ? edgeKey(kind, mid, n) : edgeKey(kind, n, mid), from, to)] = true;
+      }
+      for (let at = first[along]; at < last[along]; at++) out[across ? edgeKey(kind, at, first.row) : edgeKey(kind, first.col, at)] = true;
+      i = end;
+    }
+  }
+  return out;
+}
+
+// A prepared reveal's squares: as other squares, but never none at all.
+function regridReveal(cells, from, to, size) {
+  const out = regridCells(cells, from, to, size);
+  if (Object.keys(out).length) return out;
+  return Object.fromEntries(Object.keys(cells).map(k => {
+    const { col, row } = parseCellKey(k), r = cellRect(col, row, from), c = cellOf(r.x + r.w / 2, r.y + r.h / 2, to);
+    return [cellKey(c.col, c.row), true];
+  }));
+}
+
+// What a room has stored by square → {<path from the campaign>: value or null}.
+// room: {fog, walls, tints, reveals}, as stored.
+export function bySquare(mapId, { fog, walls, tints, reveals }) {
+  const out = { [`maps/${mapId}/fog`]: fog ?? null, [`maps/${mapId}/walls`]: walls ?? null, [`maps/${mapId}/tints`]: tints ?? null };
+  for (const [id, r] of Object.entries(reveals || {})) if (r.cells) out[`reveals/${mapId}/${id}/cells`] = r.cells;
+  return out;
+}
+
+// The same places on another grid.
+export function regrid(stored, from, to, size) {
+  return Object.fromEntries(Object.entries(stored).map(([path, value]) => {
+    if (!value) return [path, null];
+    const moved = path.endsWith('/walls') ? regridWalls(value, from, to)
+      : path.endsWith('/cells') ? regridReveal(value, from, to, size) : regridCells(value, from, to, size);
+    return [path, Object.keys(moved).length ? moved : null];
+  }));
+}
+
+const flat = v => JSON.stringify(Object.entries(v || {}).sort(([a], [b]) => (a < b ? -1 : 1)));
+
+// Back to the grid of before. before, written: bySquare() then and as the change
+// wrote it; now: what is there today, on the grid `grid`. What nobody touched since
+// gets exactly what it had; what was drawn since goes along to the old squares.
+export function regridBack({ before, written, now, grid, old, size }) {
+  const back = regrid(now, grid, old, size);
+  for (const path of Object.keys(back))
+    if (path in written && flat(now[path]) === flat(written[path])) back[path] = before[path];
+  return back;
+}

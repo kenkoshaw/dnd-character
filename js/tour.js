@@ -124,6 +124,8 @@ export const DM_STEPS = [
     text: 'That’s all you need for a first game. Would you like a quick look at the extras?', choice: 'Show me the extras' },
 
   { id: 'walls', chapter: 'Extras', title: 'Walls', text: 'They stop tokens, attacks and torchlight. Only you see them. Click one again to take it down, like a door.', target: rail('Walls') },
+  { id: 'grid', chapter: 'Extras', title: 'Line up the grid again', text: 'Squares a little off? Redo them here at any time. Fog, walls and tokens keep their place.', target: rail('Calibrate grid') },
+  { id: 'startTile', chapter: 'Extras', title: 'Move the start', text: 'Choose another square where characters who join or come into this room appear.', target: rail('Start tile') },
   { id: 'tints', chapter: 'Extras', title: 'Colour the floor', text: 'Paint water, grass or stone onto a plain map.', target: rail('Tint squares') },
   { id: 'spells', chapter: 'Extras', title: 'Spells that stay', text: 'Put a web, a wall of fire or a cloud on the map until it ends.', target: rail('Lingering spells') },
   { id: 'reveals', chapter: 'Extras', title: 'Prepare an ambush', text: 'Get a room and its monsters ready before the game, then reveal it all with one click.', target: rail('Prepared reveals') },

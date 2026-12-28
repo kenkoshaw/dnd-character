@@ -35,6 +35,8 @@ import { revealedArea } from './fogLogic.js';
 import { createSpreadPlay } from './spreadPlay.js';
 import { cleanTints } from './tints.js';
 import { cellOf, cellKey } from './geometry.js';
+import { calibrateRoom } from './tools/calibrate.js';
+import { createStartTool } from './tools/startTool.js';
 import { createWallTool } from './tools/wallTool.js';
 import { createPingTool } from './tools/pingTool.js';
 import { createMonsterTool } from './tools/monsterTool.js';
@@ -242,6 +244,7 @@ export function enterCampaign(root, cid, meta) {
       ctx.fogSession.drop();
       toast('The room changed, so what you were painting is gone.');
     }
+    if (ctx.calibration && ctx.calibration.mapId !== mapId) ctx.calibration.drop(); // so was this one's
     ctx.viewMapId = mapId;
     if (mapId && ctx.role?.kind === 'dm') localStorage.setItem(`vtt_view_${cid}`, mapId);
     unsubMap?.();
@@ -261,6 +264,7 @@ export function enterCampaign(root, cid, meta) {
     ctx.tabBar?.render();
     ctx.revealPanel?.refresh();
     ctx.pins?.refresh();
+    ctx.startTool?.refresh();
     ctx.layers.atmosphere.refresh();
     if (!mapId) { ctx.layers.map.clear(); return; }
     unsubMap = store.sub(`campaigns/${cid}/maps/${mapId}`, map => {
@@ -284,12 +288,14 @@ export function enterCampaign(root, cid, meta) {
       refreshArea({ fit: ctx.fittedMap !== mapId }); // fit + center once per map switch
       ctx.fittedMap = mapId;
       ctx.layers.grid.draw(map.grid, map.image.w, map.image.h);
+      ctx.calibration?.redraw(); // the lines being tried out stay
       refreshSpells();
       ctx.layers.atmosphere.refresh(); // drawn to the size of the squares
       ctx.layers.tokens.renderCharacters(ctx.characters);
       ctx.battlePanel?.render(); // the line-up and hidden names depend on this room's monsters and fog
       ctx.revealPanel?.refresh();
       ctx.pins?.refresh();
+      ctx.startTool?.refresh();
       ctx.tokenBoard?.refresh();
     });
   }
@@ -489,6 +495,14 @@ function startUi(root, role) {
     tool('wall', '🧱', 'W', 'Walls', 'Click a side of a square to put up a wall, and again to take it down, like a door. '
       + 'Press on a corner and pull for a long wall; hold Ctrl (⌘) to erase along the line. Only you see walls; they stop tokens and attacks.',
     wallTool.pointerHandler, wallTool.showOptions);
+    const lineUp = () => calibrateRoom(rail, ctx.viewMapId).catch(err => toast(err.message));
+    rail.button('▦', { name: 'Calibrate grid', text: 'Line up the squares with your map again, after a change of mind or a wrong count. Fog, walls and tokens keep their place.', keys: key('G', 'Calibrate grid', lineUp) }, lineUp);
+    const startTool = createStartTool(rail);
+    ctx.startTool = startTool;
+    toolCleanups.push(() => { startTool.dispose(); if (ctx.startTool === startTool) ctx.startTool = null; });
+    rail.onToolChange(startTool.refresh);
+    tool('start', '🚩', 'X', 'Start tile', 'Click the square where characters who join or come into this room appear. Those already here stay where they are.',
+      startTool.pointerHandler, startTool.showOptions);
   }
   const measureTool = createMeasureTool(rail, viewport);
   tool('measure', '📏', null, 'Ruler', 'Press and drag on the map to measure a distance in feet. Everyone sees it while you drag.',
