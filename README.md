@@ -47,6 +47,16 @@ with HP tracking, live token movement with distance rulers.
   change at once; **Cancel** (or Esc) drops the changes, as does leaving or
   reloading the page. Ctrl/⌘+Z takes back the last stroke, or, after
   **Finished**, the whole change.
+- Prepared reveals (🚪 or **E**, DM only): get a room and its ambush ready before the session.
+  **New reveal**, then paint the squares it opens (hold Ctrl/⌘ to rub out), and pick
+  *Place …* in the strip at the bottom to put NPCs in it. Drag a waiting NPC to move it, click it to
+  change its size or take it out. **Save** keeps it with the room. While the panel is open, your map shows
+  what is ready in gold. **Reveal** opens the squares and puts the NPCs on the map, at full
+  health, for everyone at the same moment; Ctrl/⌘+Z takes it all back and it is ready again.
+  Until then nothing of it reaches the players, not even NPCs waiting on squares they can
+  already see. The panel also lists the other rooms that have something ready. In a locked room, players see it
+  once you unlock the tab. NPCs that arrive in the middle of a battle are not in the turn order,
+  unless their kind already is; they move freely.
 - What players see of a map: hidden squares look like the empty page, so they
   can't tell hidden map from no map. They can pan and zoom out only as far as
   the revealed squares reach (a box round all of them) plus an empty border, and
