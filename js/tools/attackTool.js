@@ -58,6 +58,7 @@ export function createAttackTool(rail) {
 
   function start(attacker, attack, onEnd = null) {
     if (rail !== ctx.rail || !attack || !attacker) return null;
+    if (ctx.inDark) { toast('Your character is in the dark.'); return null; } // an aim would show where
     const me = whereIs(attacker);
     const problem = aimProblem({ role: ctx.role, attacker, attackerMap: me?.mapId ?? null, viewMapId: ctx.viewMapId });
     if (problem || !ctx.grid) { toast(problem || 'No map to aim on yet.'); return null; }

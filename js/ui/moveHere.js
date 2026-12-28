@@ -109,6 +109,7 @@ export function bindMoveHere(viewport, rail) {
         : { ok: true, cost };
     };
     const check = () => {
+      if (!isDm && ctx.inDark) return { ok: false, reason: 'Your character is in the dark' };
       const allowed = canMoveHere({
         isDm, unlocked: Boolean(ctx.rooms.find(x => x.id === room)?.unlocked),
         revealed: ctx.revealed, key: cellKey(c.col, c.row), inMap, pathBlocked: wallInWay(),
