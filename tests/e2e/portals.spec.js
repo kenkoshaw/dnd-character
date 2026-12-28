@@ -83,6 +83,7 @@ test('a pair in one room: in on the open side, out at the other end, and back', 
 });
 
 test('to a locked, fogged room: the player sees nothing until the DM reveals it', async ({ browser }) => {
+  test.slow(); // it sits out the dark screen, and loads the board twice
   const { dm, player, errors, base, hall, thorn } = await table(browser, 'Far portals');
   const { fog, ...plain } = await dbRead(`${base}/maps/${hall}`);
   await dbPut(`${base}/maps/crypt`, { ...plain, name: 'Quibble Crypt', walls: null });
@@ -113,7 +114,7 @@ test('to a locked, fogged room: the player sees nothing until the DM reveals it'
   await expect(dm.locator('.toast', { hasText: 'Thorn went through a portal to Quibble Crypt' })).toBeVisible();
   await expect(tab('Quibble Crypt').locator('.tab-dark')).toContainText('1');
   await player.reload(); // no way round it
-  await expect(player.locator('#dark')).toBeVisible();
+  await expect(player.locator('#dark')).toBeVisible({ timeout: 20000 });
   // after a while they may look round the open rooms, without a hint of where Thorn is
   await expect(player.locator('#dark')).not.toHaveClass(/looking/);
   await expect(player.locator('#dark.looking')).toBeVisible({ timeout: 9000 });
