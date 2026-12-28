@@ -3,7 +3,7 @@
 // An attack is { key, name, range, long, ... } with range and long in feet;
 // a target circle is { kind: 'char'|'monster', id, x, y, r }.
 import { cellOf, cellKey } from './geometry.js';
-import { castRay } from './walls.js';
+import { castRay, cutToPicture } from './walls.js';
 import { placeArea, caughtInArea, cleanArea, direction, fromSelf, sameArea } from './area.js';
 import { roomOf } from './rooms.js';
 import { currentEffect, defaultEffect, effectScale, isBuff } from './fx/catalogue.js';
@@ -103,27 +103,29 @@ function toward(p, q, step) {
 
 // Where an aimed attack ends up.
 //   from       attacker centre
-//   pointer    world point the pointer is at
+//   pointer    world point the pointer is at: it gives the direction, not the distance
 //   attack     { range, long } feet
+//   toPointer  it goes to the pointer and no further, for one that is put on a spot
 //   extraCells how much bigger than one square the attacker is (see reachPx)
 //   walls, isOpen, targets   as castRay (isOpen omitted → fog ignored)
+//   mapSize    {w, h}, optional: it ends at the map's edge as at fog
 // → { end, landing, solidEnd, target: {kind, id} | null, stoppedBy, ft, longRange }
-//   end       the line's end: the pointer, held at the furthest reach, then
-//             cut short by a wall, fog or the first target
+//   end       the line's end: its furthest reach, cut short by a wall, fog or
+//             the first target
 //   landing   where the effect lands: on the target's body rather than its
 //             edge, else at end (a hair before a wall)
 //   solidEnd  where the solid part of the line stops (normal range); end is
 //             past it when the line also has a dashed part (long range)
 //   ft        distance shown: to the target's centre, else to the end
 //   longRange true when ft is past the normal range (needs a long range)
-export function computeAim({ from, pointer, attack, extraCells = 0, grid, walls, isOpen, targets = [] }) {
+export function computeAim({ from, pointer, attack, toPointer = false, extraCells = 0, grid, walls, isOpen, mapSize = null, targets = [] }) {
   const dx = pointer.x - from.x, dy = pointer.y - from.y;
   const len = Math.hypot(dx, dy);
   const range = Number(attack?.range) || 5;
   const furthest = reachPx(maxRangeFt(attack), dx, dy, grid.cellPx, extraCells);
   const normal = reachPx(range, dx, dy, grid.cellPx, extraCells);
-  const to = len > furthest ? { x: from.x + dx / len * furthest, y: from.y + dy / len * furthest } : { x: pointer.x, y: pointer.y };
-  const ray = castRay(from, to, { walls, grid, isOpen, targets });
+  const to = len > 0 && (!toPointer || len > furthest) ? { x: from.x + dx / len * furthest, y: from.y + dy / len * furthest } : { x: pointer.x, y: pointer.y };
+  const ray = castRay(from, mapSize ? cutToPicture(from, to, mapSize) : to, { walls, grid, isOpen, targets });
   const hit = ray.hitId === null ? null : targets.find(t => t.id === ray.hitId) || null;
   const landing = hit ? toward(ray.end, hit, grid.cellPx / 2) : ray.stoppedBy === 'wall' ? toward(ray.end, from, grid.cellPx / 25) : ray.end;
   const ft = distFt(from, hit || ray.end, grid.cellPx, extraCells);
@@ -145,13 +147,13 @@ export function computeAim({ from, pointer, attack, extraCells = 0, grid, walls,
 export function computeAreaAim({ targets, ...aim }) {
   const { from, pointer, attack, extraCells = 0, grid, walls } = aim, { area } = attack;
   if (!fromSelf(area)) {
-    const result = computeAim(aim);
+    const result = computeAim({ ...aim, toPointer: true });
     const place = placeArea(area, { from, at: result.landing, towards: pointer, extraCells, grid });
     return { ...result, place, caught: caughtInArea(place, { origin: result.landing, targets, walls, grid }) };
   }
   // Only the effect travels: to the far end, or just beside the attacker.
   const d = direction(from, pointer), len = grid.cellPx * (0.5 + extraCells + (area.shape === 'around' ? 0 : area.size / 5));
-  const result = computeAim({ ...aim, pointer: { x: from.x + d.x * len, y: from.y + d.y * len }, attack: { range: 2 * area.size + 10 } });
+  const result = computeAim({ ...aim, toPointer: true, pointer: { x: from.x + d.x * len, y: from.y + d.y * len }, attack: { range: 2 * area.size + 10 } });
   const place = placeArea(area, { from, towards: pointer, extraCells, grid });
   return { ...result, longRange: false, place, caught: caughtInArea(place, { origin: from, targets, walls, grid }) };
 }
@@ -162,7 +164,7 @@ export function computeHelpAim({ self, targets, ...aim }) {
   const { from, pointer } = aim;
   if (Math.hypot(pointer.x - self.x, pointer.y - self.y) <= self.r)
     return { end: from, landing: from, solidEnd: from, stoppedBy: 'target', target: { kind: self.kind, id: self.id }, ft: 0, longRange: false };
-  return computeAim({ ...aim, targets: inTheWay([], targets, pointer) });
+  return computeAim({ ...aim, toPointer: true, targets: inTheWay([], targets, pointer) });
 }
 
 // ---- what to play ----

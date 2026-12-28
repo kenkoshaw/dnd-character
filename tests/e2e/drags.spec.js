@@ -209,6 +209,14 @@ test('drags: fog stops a player, and Move here still reaches the far side', asyn
   await pull(dm, centre(9, 3), centre(14, 3));
   await dm.mouse.up();
   await expectAt(player, '[data-monster-id="g1"]', centre(14, 3));
+
+  // the edge of the map stops both as fog does, and they slide along it
+  await pull(player, far, { x: MAP.w + 60, y: centre(0, 4).y });
+  await player.mouse.up();
+  for (const page of [dm, player]) await expectAt(page, thorn, { x: MAP.w - 0.5, y: centre(0, 4).y });
+  await pull(dm, centre(14, 3), { x: centre(16, 0).x, y: -60 });
+  await dm.mouse.up();
+  for (const page of [dm, player]) await expectAt(page, '[data-monster-id="g1"]', { x: centre(16, 0).x, y: 0.5 });
   expect(errors).toEqual([]);
   for (const page of [dm, player]) await page.context().close();
 });

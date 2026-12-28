@@ -99,9 +99,29 @@ test('aimProblem: players only their own character, in the viewed room; DM only 
 
 // ---- aiming ----
 
-test('computeAim: pointer inside range, nothing in the way -> the line ends at the pointer', () => {
+test('computeAim: the mouse gives the direction only; the line runs its full reach', () => {
   const from = centre(0, 0);
-  const r = computeAim({ from, pointer: centre(3, 0), attack: { range: 30, long: null }, grid });
+  for (const attack of [{ range: 30, long: null }, { range: 20, long: 60 }]) {
+    const [near, far] = [{ x: from.x + 3, y: from.y + 1 }, { x: from.x + 3000, y: from.y + 1000 }].map(pointer => computeAim({ from, pointer, attack, grid }));
+    assert.ok(Math.hypot(near.end.x - far.end.x, near.end.y - far.end.y) < 0.01);
+    assert.equal(near.ft, attack.long || attack.range);
+  }
+  const foe = { kind: 'monster', id: 'm', ...centre(5, 0), r: 25 };
+  assert.equal(computeAim({ from, pointer: centre(1, 0), attack: { range: 30 }, grid, targets: [foe] }).target.id, 'm');
+});
+
+test('computeAim: the edge of the map ends it where fog would', () => {
+  const from = centre(0, 0), edge = grid.offX + 5 * grid.cellPx, size = { w: edge, h: 1000 };
+  const aim = more => computeAim({ from, pointer: centre(2, 1), attack: { range: 600 }, grid, ...more });
+  const map = aim({ mapSize: size }), fog = aim({ isOpen: col => col < 5 });
+  near(map.end.x, edge);
+  for (const at of ['end', 'landing']) for (const axis of ['x', 'y']) near(map[at][axis], fog[at][axis]);
+  assert.equal(map.ft, fog.ft);
+});
+
+test('computeAim toPointer: inside range, nothing in the way -> the line ends at the pointer', () => {
+  const from = centre(0, 0);
+  const r = computeAim({ from, pointer: centre(3, 0), toPointer: true, attack: { range: 30, long: null }, grid });
   assert.deepEqual(r.end, centre(3, 0));
   assert.equal(r.stoppedBy, 'range');
   assert.equal(r.target, null);
@@ -110,7 +130,7 @@ test('computeAim: pointer inside range, nothing in the way -> the line ends at t
   assert.deepEqual(r.solidEnd, r.end);
 });
 
-test('computeAim: the pointer is held at the longest reach; dashed part starts at the normal range', () => {
+test('computeAim: it ends at the longest reach; dashed part starts at the normal range', () => {
   const from = centre(0, 0);
   const attack = { range: 20, long: 60 };
   const far = computeAim({ from, pointer: { x: from.x + 5000, y: from.y }, attack, grid });
@@ -121,7 +141,7 @@ test('computeAim: the pointer is held at the longest reach; dashed part starts a
   const diag = computeAim({ from, pointer: { x: from.x + 5000, y: from.y + 5000 }, attack, grid });
   near(diag.end.x - from.x, 12 * 50, 'diagonal: 12 squares on each axis');
   near(diag.end.y - from.y, 12 * 50);
-  const inside = computeAim({ from, pointer: centre(3, 0), attack, grid });
+  const inside = computeAim({ from, pointer: centre(3, 0), toPointer: true, attack, grid });
   assert.equal(inside.longRange, false);
   assert.deepEqual(inside.solidEnd, inside.end);
 });

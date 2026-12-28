@@ -48,13 +48,14 @@ python3 -m http.server 8080                            # serve the site; there i
 
 - One square is 5 ft. Movement and attack range count 5 ft per square, diagonals included (`distanceFt`). The ruler tool measures the straight line to the nearest foot (`straightFt`).
 - An attack's area (`js/area.js`) comes from the attack, never from the effect that plays.
-- An action's key is held to aim and let go to fire (`js/ui/hotkeys.js`). It goes before a tool with the same key. A new key for a player's tool must be added to `TAKEN` in `js/actionKeys.js`.
+- An attack is aimed by direction: it always goes its full reach, or to what it hits. Only a placed area and healing go to the pointer (`toPointer` in `js/attack.js`).
+- An action's key fires it at once towards the mouse (`js/ui/hotkeys.js`). It goes before a tool with the same key. A new key for a player's tool must be added to `TAKEN` in `js/actionKeys.js`.
 - The board never rolls dice or works out damage. In a battle the attacker types what they rolled before the effect plays; outside one, attacks change no health.
 - The campaign owner's browser takes typed damage off (`js/damageOps.js`), because players may not write monsters or each other's characters. It claims the event first (`store.claim`), so that two open windows don't do it twice.
 - Walls block movement, attacks and torchlight. Only the DM sees them.
 - A portal's edge is also stored in `walls`, so whatever stops at walls needs to know nothing of portals. The browser that moves the token takes it through. A character that comes out where its player can't see has `dark: <room>` on its board record until it can (`createDarkWatch` in `js/portalOps.js`); meanwhile nothing on that player's screen may tell where it is.
 - A player must not be able to tell hidden map from no map: fog is the page's background colour, and their view reaches only as far as the revealed squares and a border of a set size on screen (`VIEW_BORDER` in `js/geometry.js`, `refreshArea` in `js/campaign.js`).
-- Fog stops a player's drag as a wall does, at any speed (`slideTo` in `js/walls.js`). **Move here** is the only way to revealed squares beyond it.
+- Fog stops a player's drag as a wall does, at any speed (`slideTo` in `js/walls.js`). The map's edge stops drags and attacks exactly as fog does, so that a player can't tell which it was. **Move here** is the only way to revealed squares beyond it.
 - A drag in progress is shown to the DM only (`setCarried` in `js/render/tokenLayer.js`): it streams to `drags`, and the token's position is written on release. A token whose position changes drifts there in a straight line (`js/drift.js`).
 - Fog is painted in a session (`ctx.fogSession`). Players get it all at once when the DM presses **Finished**.
 - Newly revealed squares light up gradually for players only (`js/spread.js`). Meanwhile their `ctx.revealed` holds just the squares the light has reached, so whatever asks it follows the light. Opening a room, hiding squares and the DM's own screen are at once.
@@ -93,7 +94,7 @@ python3 -m http.server 8080                            # serve the site; there i
 | Handouts | `js/handouts.js`, `js/handoutOps.js`, `js/ui/handoutPanel.js` (the DM's list and form), `js/ui/handoutView.js` (on screen) |
 | The tutorial's pop-ups | `js/tour.js` (the steps, and which comes next), `js/ui/tour.js` (showing and pointing), `examples/` (the pictures it offers) |
 | "New version, click to reload" | `js/version.js` (which release runs, what to fetch), `js/ui/updateNotice.js` |
-| Keys of actions | `js/actionKeys.js` (which action has which), `holdAction` in `js/ui/tokenBoard.js`, `hold` in `js/tools/attackTool.js` |
+| Keys of actions | `js/actionKeys.js` (which action has which), `fireAction` in `js/ui/tokenBoard.js`, `shoot` in `js/tools/attackTool.js` |
 | D&D Beyond | `js/ddb.js` (maths), `js/ddbSync.js` (network), `workers/ddb-proxy/` |
 
 ## Database

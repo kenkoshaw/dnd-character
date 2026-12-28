@@ -2,6 +2,7 @@ import * as store from '../store.js';
 import { sessionId } from '../session.js';
 import { ctx, toast, fallbackRoom } from '../campaign.js';
 import { cellKey } from '../geometry.js';
+import { cellInMap } from '../walls.js';
 import { roomOf } from '../rooms.js';
 import {
   aimProblem, computeAim, visibleMonsterTargets, characterTargets, inTheWay, computeAreaAim, computeHelpAim, helps, chosenEffect, chosenLook, characterLook, fxEvent, FX_LIFETIME_MS,
@@ -23,8 +24,8 @@ function outline({ circle: c, points }) {
 }
 
 // Aim mode. start(attacker, attack) (attacker {kind:'char'|'monster', id})
-// puts a line from the attacker to the pointer: solid to normal range,
-// dashed to long range, stopped by walls, fog (players) and the first
+// puts a line from the attacker towards the pointer, as far as it reaches: solid
+// to normal range, dashed to long range, stopped by walls, fog (players) and the first
 // target; an area attack (area.js) shows its area instead of stopping at
 // tokens, and one that helps (attack.js) goes to the friend under the pointer,
 // or yourself. Every token it would hit lights up. Click fires, Esc or right-click
@@ -32,16 +33,15 @@ function outline({ circle: c, points }) {
 // In a battle, whoever hits something types the points they rolled before it
 // fires (askRolled), on their turn or not, the DM for the NPCs.
 // start's onEnd runs once when the aim is over, fired or not; start returns a
-// function that cancels this aim, or null when it can't be aimed now. hold starts
-// one for as long as a key is down (ui/hotkeys.js).
+// function that cancels this aim, or null when it can't be aimed now. shoot
+// aims and fires in one go (an action's key, ui/hotkeys.js).
 export function createAttackTool(rail) {
   const viewport = document.querySelector('#viewport');
   let aim = null; // while aiming: everything below, dropped in end()
-  // Where the mouse is on the map, for an aim that starts with a key; null while away.
+  // Where the mouse is, on the map or a panel; null until it has moved.
   let mouse = null;
-  const track = e => { mouse = e.type === 'pointermove' && e.pointerType === 'mouse' ? { clientX: e.clientX, clientY: e.clientY } : null; };
-  viewport.addEventListener('pointermove', track, { passive: true });
-  viewport.addEventListener('pointerleave', track);
+  const track = e => { if (e.pointerType === 'mouse') mouse = { clientX: e.clientX, clientY: e.clientY }; };
+  addEventListener('pointermove', track, { passive: true, capture: true });
 
   // Where the attacker is now: {mapId, pos, extra} or null (gone or not on a map).
   // extra: squares a big token reaches beyond the usual one-square reach.
@@ -77,20 +77,19 @@ export function createAttackTool(rail) {
     return () => { if (aim === mine) end(); };
   }
 
-  // → { fire, cancel }, or null as start. fire: at what the mouse is on; on a
-  // panel or off the map it cancels. Neither does anything once the aim is over.
-  function hold(attacker, attack, onEnd) {
-    const cancel = start(attacker, attack, onEnd);
-    if (!cancel) return null;
-    const mine = aim;
-    if (mouse) { aim.last = mouse; draw(); }
-    return {
-      cancel,
-      fire() {
-        if (aim !== mine) return;
-        if (mouse && viewport.contains(document.elementFromPoint(mouse.clientX, mouse.clientY))) fire(mouse); else end();
-      },
-    };
+  // An action's key: fires at once, towards the mouse wherever it is. One that is
+  // put on a spot (an area, healing) needs the mouse on the map.
+  function shoot(attacker, attack) {
+    if (!start(attacker, attack)) return;
+    aim.last = mouse;
+    const onSpot = (attack.area && !fromSelf(attack.area)) || helps(attack, chosen().effect);
+    if (!mouse || (onSpot && !viewport.contains(document.elementFromPoint(mouse.clientX, mouse.clientY)))) {
+      end();
+      toast(onSpot ? 'Put the mouse where it should go, then press the key.' : 'Point with the mouse first, then press the key.');
+      return;
+    }
+    draw(); // it stays on the map while the damage is asked for
+    if (aim) fire(mouse);
   }
 
   function makeSvg() {
@@ -125,7 +124,9 @@ export function createAttackTool(rail) {
     const chars = others(characterTargets(ctx.characters, ctx.viewMapId, fallbackRoom(), ctx.grid));
     const aimed = {
       from: me.pos, pointer: p, attack: aim.attack, extraCells: me.extra, grid: ctx.grid, walls: ctx.walls,
-      isOpen: player ? (col, row) => ctx.revealed.has(cellKey(col, row)) : undefined, // the DM's monsters ignore fog
+      // The map's edge stops it as fog does; the DM's monsters ignore fog.
+      mapSize: ctx.mapSize,
+      isOpen: (col, row) => cellInMap(col, row, ctx.grid, ctx.mapSize.w, ctx.mapSize.h) && (!player || ctx.revealed.has(cellKey(col, row))),
     };
     const { effect, look } = chosen();
     const { area } = aim.attack, help = helps(aim.attack, effect);
@@ -167,7 +168,7 @@ export function createAttackTool(rail) {
   function draw() {
     if (!aim) return;
     aim.frame = 0;
-    const c = compute(ctx.world.toWorld(aim.last));
+    const p = ctx.world.toWorld(aim.last), c = compute(p);
     if (!c) { end(); return; }
     const { solid, dashed, area, hits, label } = aim.svg;
     const { me, result: r } = c;
@@ -185,7 +186,9 @@ export function createAttackTool(rail) {
     while (hits.childElementCount > lit.length) hits.lastChild.remove();
     while (hits.childElementCount < lit.length) hits.appendChild(document.createElementNS(NS, 'circle'));
     lit.forEach((t, i) => set(hits.children[i], { cx: t.x, cy: t.y, r: t.r + 5 / z, 'stroke-width': 4 / z, stroke: RING, fill: RING, 'fill-opacity': 0.28 }));
-    set(label, { x: r.end.x + 14 / z, y: r.end.y - 14 / z, 'font-size': 18 / z, 'stroke-width': 3 / z });
+    // By the pointer, unless the line stops before it: its far end may be off the screen.
+    const far = q => Math.hypot(q.x - me.pos.x, q.y - me.pos.y), at = far(p) < far(r.end) ? p : r.end;
+    set(label, { x: at.x + 14 / z, y: at.y - 14 / z, 'font-size': 18 / z, 'stroke-width': 3 / z });
     label.textContent = [
       attack.name, self ? '' : `${r.ft} ft`, areaText(attack.area), r.longRange ? 'disadv.' : '',
       attack.area ? `hits ${lit.length}` : '', c.push ? `push ${c.push} ft` : '',
@@ -298,9 +301,8 @@ export function createAttackTool(rail) {
 
   function dispose() {
     end();
-    viewport.removeEventListener('pointermove', track);
-    viewport.removeEventListener('pointerleave', track);
+    removeEventListener('pointermove', track, true);
   }
 
-  return { start, hold, cancel: end, dispose };
+  return { start, shoot, cancel: end, dispose };
 }

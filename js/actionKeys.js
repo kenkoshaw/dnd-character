@@ -3,7 +3,7 @@
 // letter or number. Pure: no DOM, no Firebase. Held to aim: js/ui/hotkeys.js.
 
 // Keys every player already uses for something else (campaign.js).
-export const TAKEN = ['v', 'l', 'c', 'p'];
+export const TAKEN = ['v', 'c', 'p'];
 export const ACTION_KEYS = [...'qwertyuiopasdfghjklzxcvbnm1234567890'].filter(k => !TAKEN.includes(k));
 
 // What was pressed, as an action's key, or null when it can't be one.
