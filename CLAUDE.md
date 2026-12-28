@@ -55,6 +55,7 @@ python3 -m http.server 8080                            # serve the site; there i
 - A drag in progress is shown to the DM only (`setCarried` in `js/render/tokenLayer.js`): it streams to `drags`, and the token's position is written on release. A token whose position changes drifts there in a straight line (`js/drift.js`).
 - Fog is painted in a session (`ctx.fogSession`). Players get it all at once when the DM presses **Finished**.
 - A prepared reveal lives in `reveals/<mapId>`, never under `maps/` (every player's browser loads that). Only the DM's browser reads it. While one is being painted it holds `ctx.fogSession`, like the fog tool.
+- Tints (`js/tints.js`) are only a look. A square stores the name of its tint; its shade and specks follow from the square, so every browser draws the same. Painting them holds `ctx.fogSession`, like the fog tool.
 - Conditions are shown, never enforced. Nobody writes when one counts down: what is left is worked out from the battle's round (`roundsLeft` in `js/conditions.js`).
 - Lingering spells are shown, never enforced, and count down as conditions do. They are drawn under the fog and cut off at the map's edge, and a player's panel leaves out one that is wholly under fog (`onOpenGround` in `js/spells.js`).
 - The campaign owner's browser carries out knockback too, because only the campaign's owner may move monsters in the database.
@@ -77,6 +78,7 @@ python3 -m http.server 8080                            # serve the site; there i
 | Health to set on D&D Beyond after a battle | `js/healthReminder.js`, `js/ui/healthReminder.js` |
 | Prepared reveals | `js/reveals.js`, `js/revealOps.js`, `js/ui/revealPanel.js` (the DM's list), `js/tools/revealTool.js` (painting one; shares `js/tools/brush.js` with fog), `js/render/revealLayer.js` |
 | A room's light, weather, ambience and music | `js/atmosphere.js` (the choices), `js/render/atmosphereLayer.js` (light and weather), `js/fx/ambience.js` (loops), `js/ui/atmospherePanel.js` |
+| Tinted squares | `js/tints.js` (the colours and shades), `js/tools/tintTool.js` (painting; shares `js/tools/brush.js` with fog), `js/render/tintLayer.js` |
 | Handouts | `js/handouts.js`, `js/handoutOps.js`, `js/ui/handoutPanel.js` (the DM's list and form), `js/ui/handoutView.js` (on screen) |
 | D&D Beyond | `js/ddb.js` (maths), `js/ddbSync.js` (network), `workers/ddb-proxy/` |
 
@@ -89,7 +91,7 @@ campaigns/<cid>/
   meta                          name, owner (the DM), ownerName, autoDeath (false: NPCs stay at 0 health)
   characters/<charId>           place on the board: owner, room, positions, hidden, conditions, and the player's lingering spells
   rooms/<mapId>                 tab: name, unlocked, order, atmosphere
-  maps/<mapId>                  image, grid, startTile, fog, walls, monsters, and the DM's lingering spells
+  maps/<mapId>                  image, grid, startTile, fog, tints, walls, monsters, and the DM's lingering spells
   monsterLibrary/<id>           NPC kinds
   reveals/<mapId>/<id>          prepared reveals: name, squares, waiting NPCs
   handouts/<id>                 what the DM prepared: kind, title, text, thumb

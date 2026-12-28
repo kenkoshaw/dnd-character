@@ -47,6 +47,12 @@ with HP tracking, live token movement with distance rulers.
   change at once; **Cancel** (or Esc) drops the changes, as does leaving or
   reloading the page. Ctrl/⌘+Z takes back the last stroke, or, after
   **Finished**, the whole change.
+- Tint squares (🎨 or **T**, DM only): colour squares grey, green, blue, brown, sand, red, purple or dark, with
+  the same brush as fog. The map stays visible through the colour. Each square gets a slightly
+  different shade and a few specks, so an area looks like stone, grass or water instead of
+  one flat colour, and everyone sees the same shades. Hold Ctrl/⌘, or pick **Rub out**, to take colour off.
+  Players see it when you press **Finished**; **Cancel** and Ctrl/⌘+Z work as they do for fog. Tints belong to the
+  room, change no rule, and lie under the fog. On a dark map picture they show less than on white paper.
 - Prepared reveals (🚪 or **E**, DM only): get a room and its ambush ready before the session.
   **New reveal**, then paint the squares it opens (hold Ctrl/⌘ to rub out), and pick
   *Place …* in the strip at the bottom to put NPCs in it. Drag a waiting NPC to move it, click it to
