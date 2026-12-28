@@ -86,6 +86,16 @@ with HP tracking, live token movement with distance rulers.
   D&D Beyond sheet, which has no health here. The box never shows how much health the
   target has. A character's temporary points go first. The DM can take each change
   back with Ctrl/⌘+Z.
+- Conditions: click a token, then **Add a condition** on its board: the 15 from the
+  rules (poisoned, prone, stunned…) plus Concentrating. The DM sets them on anyone,
+  players on their own character. Everyone sees the token change (stars round a stunned
+  head, a prone one on its side), with a badge for each condition; hover it for their
+  names. Each stays until someone removes it, or for 1 to 10 rounds. A countdown runs
+  by itself: a round is over when the turn order is back at the turn it was set in, and
+  a length set before the battle counts from its first turn. The DM is told when one
+  runs out, and so is the character's player. Ending the battle ends every condition
+  that was counting down; the others stay. The board only shows conditions: what they do to a roll or
+  to movement is up to the table.
 - Type the same damage on D&D Beyond: **Resync** replaces a character's health on the
   board with the one there.
 - Boards: click a token to open its board on the right; click it again or ✕ to

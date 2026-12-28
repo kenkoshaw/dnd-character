@@ -54,6 +54,7 @@ python3 -m http.server 8080                            # serve the site; there i
 - A player must not be able to tell hidden map from no map: fog is the page's background colour, and their view reaches only as far as the revealed squares and a border of a set size on screen (`VIEW_BORDER` in `js/geometry.js`, `refreshArea` in `js/campaign.js`).
 - A drag in progress is shown to the DM only (`setCarried` in `js/render/tokenLayer.js`): it streams to `drags`, and the token's position is written on release. A token whose position changes drifts there in a straight line (`js/drift.js`).
 - Fog is painted in a session (`ctx.fogSession`). Players get it all at once when the DM presses **Finished**.
+- Conditions are shown, never enforced. Nobody writes when one counts down: what is left is worked out from the battle's round (`roundsLeft` in `js/conditions.js`).
 - The campaign owner's browser carries out knockback too, because only the campaign's owner may move monsters in the database.
 - Read `docs/ddb-calculations.md` before changing `js/ddb.js`. When a sheet's numbers differ from the board's, add the rule there too.
 
@@ -68,6 +69,7 @@ python3 -m http.server 8080                            # serve the site; there i
 | Panels and dialogs | `js/ui/` (`rail.js` buttons, `tokenBoard.js` token board, `skillPopup.js` skill window, `colorPicker.js`) |
 | Movement and undo | `js/moves.js`, `js/ui/moveHere.js`, `js/walls.js`, `js/geometry.js` |
 | Attack effects: the list and defaults, the drawings, playing them | `js/fx/catalogue.js`, `js/fx/melee.js` and `js/fx/ranged.js` (brushes in `svgKit.js`), `js/fx/paintMagic.js` (brushes in `kit.js`), `js/fx/paintSupport.js` (buffs and debuffs), `js/fx/stage.js`, `js/fx/effects.js` |
+| Conditions on tokens | `js/conditions.js` (list and countdown), `js/conditionOps.js` (writes), `js/conditionArt.js` (look), `js/ui/conditionList.js` |
 | Attacks, effects, sounds | `js/attack.js`, `js/area.js`, `js/tools/attackTool.js`, `js/knockback.js`, `js/pushOps.js`, `js/hp.js` and `js/damageOps.js` (typed damage), `js/fx/`, `js/fx/sounds.js` (playing them), `js/fx/recordings.js` (the list of recordings), `js/fx/stretch.js` (fitting them to a shot's flight) |
 | D&D Beyond | `js/ddb.js` (maths), `js/ddbSync.js` (network), `workers/ddb-proxy/` |
 
@@ -78,7 +80,7 @@ users/<uid>                     profile, the list of campaigns they run, and sav
 characters/<charId>             name, picture, sheet data, owner, campaign
 campaigns/<cid>/
   meta                          name, owner (the DM), ownerName, autoDeath (false: NPCs stay at 0 health)
-  characters/<charId>           place on the board: owner, room, positions, hidden
+  characters/<charId>           place on the board: owner, room, positions, hidden, conditions
   rooms/<mapId>                 tab: name, unlocked, order
   maps/<mapId>                  image, grid, startTile, fog, walls, monsters
   monsterLibrary/<id>           NPC kinds

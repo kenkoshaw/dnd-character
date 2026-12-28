@@ -4,12 +4,12 @@
 //
 //   characters/<id>                     the character (owner, campaign, name, …)
 //   campaigns/<cid>/characters/<id>     its place on that board (owner, room,
-//                                       positions, hidden, joinedAt)
+//                                       positions, hidden, joinedAt, conditions)
 // Legacy characters (made before accounts) have no `owner`: their board
 // record holds everything.
 
 // The fields that live on the board record; everything else is character data.
-export const BOARD_FIELDS = ['owner', 'room', 'positions', 'hidden', 'joinedAt'];
+export const BOARD_FIELDS = ['owner', 'room', 'positions', 'hidden', 'joinedAt', 'conditions'];
 
 // ctx.characters: one object per character on the board, board record plus
 // character doc, so every reader keeps working. Board fields win, so a doc

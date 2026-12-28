@@ -5,6 +5,8 @@ import { ctx, fallbackRoom } from './campaign.js';
 import { roomOf } from './rooms.js';
 import { askConfirm } from './ui/ask.js';
 import { cellOf, cellKey } from './geometry.js';
+import { newId } from './accounts.js';
+import { startCountdowns } from './conditionOps.js';
 import {
   combatants, battleOrder, turnFor, nextTurn, parseKey, playerMove, monsterMove, walkSpeed,
 } from './battle.js';
@@ -57,18 +59,23 @@ export function monsterSeen(libRef) {
 // ---- the Dungeon Master ----
 
 export const startBattle = () =>
-  store.write(path(), { mapId: ctx.viewMapId, phase: 'initiative' });
+  store.write(path(), { id: newId(), mapId: ctx.viewMapId, phase: 'initiative' });
 
 // Ends the battle once the Dungeon Master confirms.
 export async function askEndBattle() {
   if (await askConfirm('End the battle? Everyone can move freely again.', { ok: 'End battle' })) await store.del(path());
 }
 
-// From initiative to turns: fixes the order and starts round 1.
+// From initiative to turns: fixes the order and starts round 1, and with it the
+// countdowns of conditions given a number of rounds beforehand.
 export function beginTurns() {
   const order = battleOrder(fighters(), ctx.battle);
   if (!order.length) return Promise.reject(new Error('Nobody is in this room to fight.'));
-  return store.patch(path(), { phase: 'turns', order, turn: turnFor(order, 0, 1, 1) });
+  const begun = { phase: 'turns', order, turn: turnFor(order, 0, 1, 1) };
+  return store.patch(`campaigns/${ctx.cid}`, {
+    ...Object.fromEntries(Object.entries(begun).map(([k, v]) => [`battle/${k}`, v])),
+    ...startCountdowns({ ...ctx.battle, ...begun }),
+  });
 }
 
 // ---- the DM, or the player whose character it is ----
