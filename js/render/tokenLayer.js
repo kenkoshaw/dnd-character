@@ -7,7 +7,7 @@ import { recordMove } from '../moves.js';
 import { myMove, monsterMoveNow, spendMove } from '../battleOps.js';
 import { charKey, monsterKey, walkSpeed } from '../battle.js';
 import { slideTo, wallClearance } from '../walls.js';
-import { portalEntered, cameInDark } from '../portals.js';
+import { portalEntered, portalPressed, cameInDark } from '../portals.js';
 import { goThrough } from '../portalOps.js';
 import { esc } from '../ui/esc.js';
 import { ringSvg, enemyRingSvg } from '../hpRing.js';
@@ -356,6 +356,7 @@ export function createTokenLayer(worldEl) {
     const key = charId ? `char:${charId}` : `monster:${monsterId}`;
     const start = { x: parseFloat(el.style.left) + el.offsetWidth / 2, y: parseFloat(el.style.top) + el.offsetHeight / 2 };
     let last = { ...start };
+    let pointed = last;  // where the pointer was last
     let moving = false; // still only a press
     draggingId = charId || monsterId;
     const stream = createStream(start);
@@ -383,10 +384,11 @@ export function createTokenLayer(worldEl) {
       let w = ctx.world.toWorld(ev);
       // Walls stop the token's edge, the DM's monsters too. Fog stops a player's
       // token: only Move here gets to the far side of it. The map's edge is as fog.
+      pointed = w;
       const from = last, aim = w, clearance = wallClearance(parseFloat(el.style.width));
       const open = isDm ? null : (col, row) => ctx.revealed.has(cellKey(col, row));
       w = slideTo(last, w, clearance, ctx.walls, ctx.grid, open, ctx.mapSize.w > 0 ? ctx.mapSize : null);
-      let portal = portalEntered(from, aim, { portals: ctx.portals, walls: ctx.walls, grid: ctx.grid, clearance, isOpen: open });
+      let portal = portalEntered(from, aim, { portals: ctx.portals, walls: ctx.walls, grid: ctx.grid, clearance, isOpen: open, at: w });
       // Out of movement: stay at the last point within it.
       if (feetLeft !== null && distanceFt(start, w, ctx.grid) > feetLeft) { w = { x: last.x, y: last.y }; portal = null; }
       last = w;
@@ -407,6 +409,8 @@ export function createTokenLayer(worldEl) {
       try { el.releasePointerCapture(e.pointerId); } catch {}
       el.classList.remove('dragging');
       const moved = !cancelled && moving;
+      // Let go right up against a portal is into it, too.
+      if (moved) portal ||= portalPressed(last, pointed, { portals: ctx.portals, clearance: wallClearance(parseFloat(el.style.width)), grid: ctx.grid });
       draggingId = null;
       if (moving) lastAt.set(key, { x: last.x, y: last.y }); // where I let go: no drift there
       stream.stop();

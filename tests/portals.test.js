@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  cleanPortals, pairRecords, sideAt, portalEntered, otherEnd, comesOutAt, isLit, cameInDark, arrowPath, freeTint, portalColor,
+  cleanPortals, pairRecords, sideAt, portalEntered, portalPressed, portalNear, otherEnd, comesOutAt, isLit, cameInDark, arrowPath, freeTint, portalColor,
 } from '../js/portals.js';
 
 const grid = { cellPx: 100, offX: 0, offY: 0 };
@@ -30,6 +30,27 @@ test('a fast drag walks in too, but not past it, along it, or through another wa
   assert.equal(enter({ x: 250, y: 350 }, { x: 250, y: 50 }, { walls: new Set([...walls, 'h_2_2']) }), null);
   assert.equal(enter({ x: 250, y: 350 }, { x: 250, y: 50 }, { isOpen: (c, r) => r !== 2 }), null); // fog before it
   assert.equal(enter({ x: 250, y: 150 }, { x: 250, y: 50 }, { isOpen: (c, r) => r >= 1 }), 'h_2_1'); // fog behind it
+});
+
+test('pressed against it at the end of a corridor, it goes in wherever the pointer is behind the wall', () => {
+  const corridor = new Set([...walls, 'v_2_1', 'v_3_1']), at = { x: 258, y: 141 };
+  assert.equal(enter({ x: 250, y: 145 }, { x: 390, y: 60 }, { walls: corridor }), null); // by the line alone, a miss
+  assert.equal(enter({ x: 250, y: 145 }, { x: 390, y: 60 }, { walls: corridor, at }), 'h_2_1');
+  assert.equal(enter({ x: 350, y: 145 }, { x: 390, y: 60 }, { at: { x: 390, y: 141 } }), null); // against the plain wall beside it
+});
+
+test('let go against it: in when it was being pushed on, not when it was only put beside it', () => {
+  const press = (at, to, list = portals) => portalPressed(at, to, { portals: list, grid, clearance: 40 })?.key ?? null;
+  assert.equal(press({ x: 250, y: 140 }, { x: 250, y: 105 }), 'h_2_1');
+  assert.equal(press({ x: 250, y: 145 }, { x: 250, y: 145 }), null);
+  assert.equal(press({ x: 250, y: 60 }, { x: 250, y: 95 }), null); // its back
+  assert.equal(press({ x: 250, y: 140 }, { x: 250, y: 105 }, new Map()), null);
+});
+
+test('a click at a portal: on its wall or on the square before it', () => {
+  assert.equal(portalNear({ x: 250, y: 90 }, portals, grid).key, 'h_2_1');
+  assert.equal(portalNear({ x: 210, y: 170 }, portals, grid).key, 'h_2_1');
+  assert.equal(portalNear({ x: 250, y: 20 }, portals, grid), null);
 });
 
 test('a token too wide for the way there does not get in', () => {

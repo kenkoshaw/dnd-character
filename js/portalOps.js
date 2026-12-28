@@ -102,7 +102,11 @@ export async function goThrough(portal, mapId, { charId, monsterId, entry }) {
     const far = await farRoom(portal.to);
     const end = far.grid && otherEnd(portal, mapId, far.portals);
     if (ctx.cid !== cid) return;
-    if (!end) { recordMove(entry); return; } // half a pair: a plain wall
+    if (!end) { // half a pair: a plain wall
+      if (entry) recordMove(entry);
+      if (ctx.role?.kind === 'dm') toast('The other end of this portal is missing. Remove it and place the pair again.');
+      return;
+    }
     const taken = new Set([
       ...Object.entries(ctx.characters).filter(([id, ch]) => id !== charId && !ch.hidden && roomOf(ch, fallbackRoom()) === portal.to)
         .map(([, ch]) => ch.positions?.[portal.to]),
@@ -120,12 +124,18 @@ export async function goThrough(portal, mapId, { charId, monsterId, entry }) {
   } catch (err) { toast(err.message); }
 }
 
+// The DM sends a character through a portal of room `mapId`, from wherever it stands.
+export function sendThrough(portal, mapId, charId) {
+  const ch = ctx.characters[charId], room = roomOf(ch, fallbackRoom()), pos = ch?.positions?.[room];
+  return goThrough(portal, mapId, { charId, entry: pos && { kind: 'char', id: charId, label: ch.name, before: { room, x: pos.x, y: pos.y }, cost: 0 } });
+}
+
 async function sendCharacter(id, room, at, { grid, revealed }, entry) {
   const unlocked = Boolean(ctx.rooms.find(r => r.id === room)?.unlocked);
   const dark = !isLit({ unlocked, grid, revealed, pos: at });
   const written = store.patch(`campaigns/${ctx.cid}/characters/${id}`,
     { ...moveUpdate(room, at.x, at.y, dark ? room : null), [`positions/${room}`]: at });
-  recordMove(entry);
+  if (entry) recordMove(entry);
   await written;
 }
 

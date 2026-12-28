@@ -4,11 +4,14 @@ import { canMoveHere, roomOf } from '../rooms.js';
 import { insideMap, cellInMap, reachable, mapCellCount } from '../walls.js';
 import { moveCharacter } from '../moves.js';
 import { myMove } from '../battleOps.js';
+import { portalNear } from '../portals.js';
+import { sendThrough } from '../portalOps.js';
 import { esc } from './esc.js';
 
 // Right-click, or Ctrl/⌘+click, on the map → "Move <name> here".
 // Players: their own character, revealed squares of an unlocked room.
-// DM: any character that isn't hidden, any square. Tools that use Ctrl
+// DM: any character that isn't hidden, any square; at a portal also "through the portal",
+// since the DM doesn't drag characters. Tools that use Ctrl
 // (fog, walls) win while active; tokens keep their drag and menus.
 export function bindMoveHere(viewport, rail) {
   const applies = e => rail === ctx.rail && !rail.getTool() && ctx.role && ctx.grid
@@ -113,13 +116,15 @@ export function bindMoveHere(viewport, rail) {
       return allowed.ok ? battleCheck() : allowed;
     };
     const first = check();
+    const portal = isDm ? portalNear(ctx.world.toWorld(e), ctx.portals, ctx.grid) : null;
 
     const div = document.createElement('div');
     div.className = 'ctx-menu';
     div.style.left = `${e.clientX}px`; div.style.top = `${e.clientY}px`;
     div.innerHTML = who.map(([id, ch]) => first.ok
       ? `<div data-id="${esc(id)}">Move ${esc(ch.name)} here</div>`
-      : `<div class="disabled">Move ${esc(ch.name)} here<small>${esc(first.reason)}</small></div>`).join('');
+      : `<div class="disabled">Move ${esc(ch.name)} here<small>${esc(first.reason)}</small></div>`).join('')
+      + (portal ? who.map(([id, ch]) => `<div data-through="${esc(id)}">🌀 Send ${esc(ch.name)} through the portal</div>`).join('') : '');
     document.body.appendChild(div);
     // Close on the next press elsewhere (a click would close it straight away:
     // the Ctrl+click that opened it ends in one).
@@ -127,6 +132,14 @@ export function bindMoveHere(viewport, rail) {
     const close = () => { div.remove(); removeEventListener('pointerdown', onDown, true); };
     setTimeout(() => addEventListener('pointerdown', onDown, true));
     div.onclick = ev => {
+      const through = ev.target.closest('[data-through]')?.dataset.through;
+      if (through) {
+        close();
+        const now = ctx.portals.get(portal.key); // it may have been removed or turned meanwhile
+        if (room === ctx.viewMapId && now && now.way !== 'out') sendThrough(now, room, through);
+        else toast('That portal is gone.');
+        return;
+      }
       const id = ev.target.closest('[data-id]')?.dataset.id;
       if (!id) return;
       close();
