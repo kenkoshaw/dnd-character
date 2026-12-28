@@ -153,4 +153,6 @@
 - [ ] Atmosphere, as a player: hidden squares stay the page's colour with every light and weather; in torchlight a light follows each character, also while it is dragged; 🎵 sets the volume for you only and 🔇 silences it; the loops have no gap or click where they start again; the map still pans and zooms smoothly on the slowest computer at the table, and in Safari
 - [ ] Lingering spells (🕸 or L), as the DM and as a player: a spell picked in the panel follows the pointer as a yellow outline, and a click puts it down in every window; a wall is pulled from end to end, by finger too; **Move**, **End** and the number of rounds work for the DM on all of them, for a player on their own only
 - [ ] Lingering spells under fog: a player sees only the part on revealed squares, in every light, and nothing of one that is wholly hidden, on the map or in the panel; the map still pans and zooms smoothly with five of them, and in Safari
+- [ ] Private pins (📌 or N, DM): put one down, type a note, hover, click and drag it, also by finger; dropped on an NPC it goes along when the NPC moves; the players' windows show nothing at any point, nor does yours after **Switch role**; holding a finger on a pin sends no ping
+- [ ] The DM's tools on the left all fit on the smallest laptop screen at the table, clear of the room tabs
 - [ ] `node --test` green (Node ≥ 20)
