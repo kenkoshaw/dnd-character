@@ -41,7 +41,7 @@ python3 -m http.server 8080                            # serve the site; there i
 - Ask questions with `askConfirm` and `askText` (`js/ui/ask.js`), never the browser's own pop-ups.
 - Appearance choices (ring colour, picture, NPC size) preview live for the person choosing. Others see them after **Save**; closing without saving restores the old look. Follow `preview` in `js/render/tokenLayer.js`.
 - On screen, monsters are called **NPCs**. The code and the database say `monster`.
-- Recordings are MP3s in `sounds/<group>/`, the group being melee, ranged, magic, buff, debuff or board (hits, walls, deaths, pings). Names are lower case with hyphens; versions of one sound are numbered (`punch-1.mp3`, `punch-2.mp3`), and one plays at random each time. How to add one is at the top of `js/fx/recordings.js`.
+- Recordings are MP3s in `sounds/<group>/`, the group being melee, ranged, magic, buff, debuff or board (hits, walls, deaths, pings). Names are lower case with hyphens; versions of one sound are numbered (`punch-1.mp3`, `punch-2.mp3`), and one plays at random each time. How to add one is at the top of `js/fx/recordings.js`. The loops for a room's atmosphere are in `sounds/ambience/`, listed at its end.
 - Start a module with a short comment saying what it is for, as the existing ones do.
 
 ## Game rules the board follows
@@ -71,6 +71,7 @@ python3 -m http.server 8080                            # serve the site; there i
 | Attack effects: the list and defaults, the drawings, playing them | `js/fx/catalogue.js`, `js/fx/melee.js` and `js/fx/ranged.js` (brushes in `svgKit.js`), `js/fx/paintMagic.js` (brushes in `kit.js`), `js/fx/paintSupport.js` (buffs and debuffs), `js/fx/stage.js`, `js/fx/effects.js` |
 | Conditions on tokens | `js/conditions.js` (list and countdown), `js/conditionOps.js` (writes), `js/conditionArt.js` (look), `js/ui/conditionList.js` |
 | Attacks, effects, sounds | `js/attack.js`, `js/area.js`, `js/tools/attackTool.js`, `js/knockback.js`, `js/pushOps.js`, `js/hp.js` and `js/damageOps.js` (typed damage), `js/fx/`, `js/fx/sounds.js` (playing them), `js/fx/recordings.js` (the list of recordings), `js/fx/stretch.js` (fitting them to a shot's flight) |
+| A room's light, weather, ambience and music | `js/atmosphere.js` (the choices), `js/render/atmosphereLayer.js` (light and weather), `js/fx/ambience.js` (loops), `js/ui/atmospherePanel.js` |
 | Handouts | `js/handouts.js`, `js/handoutOps.js`, `js/ui/handoutPanel.js` (the DM's list and form), `js/ui/handoutView.js` (on screen) |
 | D&D Beyond | `js/ddb.js` (maths), `js/ddbSync.js` (network), `workers/ddb-proxy/` |
 
@@ -82,7 +83,7 @@ characters/<charId>             name, picture, sheet data, owner, campaign
 campaigns/<cid>/
   meta                          name, owner (the DM), ownerName, autoDeath (false: NPCs stay at 0 health)
   characters/<charId>           place on the board: owner, room, positions, hidden, conditions
-  rooms/<mapId>                 tab: name, unlocked, order
+  rooms/<mapId>                 tab: name, unlocked, order, atmosphere
   maps/<mapId>                  image, grid, startTile, fog, walls, monsters
   monsterLibrary/<id>           NPC kinds
   handouts/<id>                 what the DM prepared: kind, title, text, thumb

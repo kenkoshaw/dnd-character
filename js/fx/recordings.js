@@ -1,4 +1,4 @@
-// The sounds that are recordings. A sound's name is its file: 'melee/sword' is
+// The sounds that are recordings; the loops a room can have are at the end. A sound's name is its file: 'melee/sword' is
 // sounds/melee/sword.mp3. The folders are the effect groups of catalogue.js, and
 // `board` for what is no effect. Pure: a list, nothing is loaded here.
 //
@@ -57,3 +57,22 @@ export const RECORDED = Object.freeze({
 // A sound's versions, as [{ file, volume }]: file without the folder sounds/ and .mp3.
 export const versionsOf = id => RECORDED[id].volumes.map((volume, i, all) => ({ file: all.length > 1 ? `${id}-${i + 1}` : id, volume }));
 export const RECORDING_FILES = Object.freeze(Object.keys(RECORDED).flatMap(id => versionsOf(id).map(v => v.file)));
+
+// The loops for a room's atmosphere. slot: 'sound' (a place) or 'music'; a room can have one of each.
+// To swap one for your own: replace its MP3 in sounds/ambience/ under the same name. To add one: put
+// the MP3 there and add a line. Any length up to a few minutes (it is held in memory while it plays).
+// blend: seconds its end melts into its start. Long hides the join in rain or wind; a rhythm
+// needs it short, in a file that is cut to loop. These were made for this board from
+// plain noise and tones, so they carry nobody else's licence; keep it that way in this public repo.
+const loop = (slot, icon, label, volume = 1, blend = slot === 'music' ? 0.05 : 2) => ({ slot, icon, label, volume, blend });
+
+export const AMBIENCE = Object.freeze({
+  rain: loop('sound', '🌧', 'Rain', 0.8),
+  wind: loop('sound', '🍃', 'Wind'),
+  cave: loop('sound', '💧', 'Cave'),
+  fire: loop('sound', '🔥', 'Campfire'),
+  night: loop('sound', '🦗', 'Night'),
+  dread: loop('music', '💀', 'Dread'),
+  wonder: loop('music', '✨', 'Wonder'),
+  battle: loop('music', '🥁', 'Battle drums'),
+});

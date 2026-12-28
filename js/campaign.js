@@ -9,6 +9,7 @@ import { createTokenLayer } from './render/tokenLayer.js';
 import { createFogLayer } from './render/fogLayer.js';
 import { createOverlayLayer } from './render/overlayLayer.js';
 import { createWallLayer } from './render/wallLayer.js';
+import { createAtmosphereLayer } from './render/atmosphereLayer.js';
 import { createFxLayer } from './render/fxLayer.js';
 import { createPingLayer } from './render/pingLayer.js';
 import { createRail } from './ui/rail.js';
@@ -16,6 +17,7 @@ import { showDmPanel } from './ui/dmPanel.js';
 import { createBattlePanel } from './ui/battlePanel.js';
 import { createHandoutView } from './ui/handoutView.js';
 import { createHandoutPanel } from './ui/handoutPanel.js';
+import { createAtmospherePanel, showAmbienceVolume } from './ui/atmospherePanel.js';
 import { startBattle, askEndBattle } from './battleOps.js';
 import { endedText } from './conditionOps.js';
 import { charKey } from './battle.js';
@@ -81,6 +83,8 @@ export function enterCampaign(root, cid, meta) {
   };
   ctx.layers.tokens = createTokenLayer(ctx.world.el);
   ctx.layers.fog = createFogLayer(ctx.world.el, ctx.layers.tokens.charsEl);
+  ctx.layers.atmosphere = createAtmosphereLayer(ctx.world.el, ctx.world.el.querySelector('#fogCanvas')); // under the fog
+  ctx.unsubs.push(ctx.layers.atmosphere.dispose);
   ctx.layers.walls = createWallLayer(ctx.world.el, ctx.layers.tokens.charsEl);
   ctx.layers.overlay = createOverlayLayer(ctx.world.el);
   ctx.layers.fx = createFxLayer(ctx.world.el);
@@ -199,6 +203,7 @@ export function enterCampaign(root, cid, meta) {
     ctx.followedRoom = charRoom;
     if (next !== ctx.viewMapId) setView(next);
     else ctx.tabBar?.render(); // names, locks or my token's dot may have changed
+    ctx.layers.atmosphere.refresh();
   }
   ctx.chooseView = chooseView;
   ctx.setView = setView;
@@ -223,6 +228,7 @@ export function enterCampaign(root, cid, meta) {
     redrawRulers(); // rulers belong to one room
     ctx.layers.pings.clear();
     ctx.tabBar?.render();
+    ctx.layers.atmosphere.refresh();
     if (!mapId) { ctx.layers.map.clear(); return; }
     unsubMap = store.sub(`campaigns/${cid}/maps/${mapId}`, map => {
       if (!map?.image) return;
@@ -239,6 +245,7 @@ export function enterCampaign(root, cid, meta) {
       refreshArea({ fit: ctx.fittedMap !== mapId }); // fit + center once per map switch
       ctx.fittedMap = mapId;
       ctx.layers.grid.draw(map.grid, map.image.w, map.image.h);
+      ctx.layers.atmosphere.refresh(); // drawn to the size of the squares
       ctx.layers.tokens.renderCharacters(ctx.characters);
       ctx.battlePanel?.render(); // the line-up and hidden names depend on this room's monsters and fog
       ctx.tokenBoard?.refresh();
@@ -318,6 +325,7 @@ function refreshRoleViews() {
   ctx.layers?.fog?.draw();
   refreshArea();
   ctx.layers?.walls?.render(); // DM-only
+  ctx.layers?.atmosphere?.refresh(); // lighter for the DM
   ctx.layers?.tokens?.renderMonsters(ctx.monsterData || {}, ctx.monsterLib);
   ctx.layers?.tokens?.renderCharacters(ctx.characters);
 }
@@ -424,6 +432,8 @@ function startUi(root, role) {
   if (isDm) {
     const handouts = createHandoutPanel(rail, handoutView).toggle;
     rail.button('📜', { name: 'Handouts', text: "Put a letter, a portrait or a title card on every player's screen.", keys: key('H', 'Handouts', handouts) }, handouts);
+    const mood = createAtmospherePanel(rail).toggle;
+    rail.button('🌙', { name: 'Atmosphere', text: 'Light, weather, ambience and music for the room on screen.', keys: key('A', 'Atmosphere', mood) }, mood);
   }
 
   const openBoard = who => toggleBoard(rail, who, openMonsters);
@@ -452,6 +462,10 @@ function startUi(root, role) {
     setMuted(!isMuted());
     b.textContent = isMuted() ? '🔇' : '🔊';
   });
+  if (!isDm) {
+    top('🎵', { name: 'Music and ambience', text: "How loud the room's music and ambience are, for you only." },
+      () => rail.togglePopover('ambience', () => showAmbienceVolume(rail)));
+  }
   const pingTool = createPingTool(rail, viewport);
   toolCleanups.push(pingTool.dispose);
   key('P', 'Ping where the mouse is', pingTool.pingAtMouse);

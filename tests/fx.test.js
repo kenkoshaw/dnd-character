@@ -8,7 +8,7 @@ import { MELEE } from '../js/fx/melee.js';
 import { RANGED } from '../js/fx/ranged.js';
 import { isColor, shades } from '../js/fx/kit.js';
 import { heard, stretch, cut } from '../js/fx/stretch.js';
-import { RECORDED, RECORDING_FILES, versionsOf } from '../js/fx/recordings.js';
+import { RECORDED, RECORDING_FILES, AMBIENCE, versionsOf } from '../js/fx/recordings.js';
 import { SOUND_IDS, playSound, playHitSound, setMuted, isMuted } from '../js/fx/sounds.js';
 
 // The first effects, which attacks may still be saved with.
@@ -71,7 +71,7 @@ test('the effects that are gone: an attack saved with one plays the closest ther
 
 test('the files in sounds/ are the recordings, each in the folder of its group, and none is unused', () => {
   const files = readdirSync(new URL('../sounds/', import.meta.url), { recursive: true }).map(f => f.replaceAll('\\', '/')).filter(f => f.includes('.')).sort();
-  assert.deepEqual(files, RECORDING_FILES.map(file => `${file}.mp3`).sort());
+  assert.deepEqual(files, [...RECORDING_FILES, ...Object.keys(AMBIENCE).map(id => `ambience/${id}`)].map(file => `${file}.mp3`).sort());
   for (const [id, { standIn, volumes, fits }] of Object.entries(RECORDED)) {
     assert.match(id, /^(melee|ranged|magic|buff|debuff|board)\/[a-z]+(-[a-z]+)*$/);
     assert.ok(volumes.length && volumes.every(v => v > 0), id);

@@ -147,4 +147,6 @@
 - [ ] Footsteps: a player's move is heard in every window on that room once the token is let go, longer for a longer way; not while dragging, nor for NPCs or a pushed character
 - [ ] Handouts (📜 or H, DM): write a letter, a portrait and a title card. **Preview** shows it on your screen only; **Show** puts a letter or picture on every player's screen while your map stays in view; a title card plays on every screen and goes by itself
 - [ ] Handouts, as a player: ✕ Close or Esc closes it, **Look** (right) opens it again, a reload keeps it closed; it goes when the DM presses **Put away**; a damage box that was open stays on top
+- [ ] Atmosphere (🌙 or A, DM): each light, weather, ambience and music shows and plays for you at once, and for the players after **Save**; closing the panel or changing tab without saving brings the old one back; each room keeps its own
+- [ ] Atmosphere, as a player: hidden squares stay the page's colour with every light and weather; in torchlight a light follows each character, also while it is dragged; 🎵 sets the volume for you only and 🔇 silences it; the loops have no gap or click where they start again; the map still pans and zooms smoothly on the slowest computer at the table, and in Safari
 - [ ] `node --test` green (Node ≥ 20)
