@@ -104,3 +104,17 @@ test('the light starts dark, ends full everywhere, and takes longer for a longer
   near(darkness(2, 2 + SOFT / 2), 0.5, 0.001);
   assert.ok(spreadMs(1) < spreadMs(10) && spreadMs(1000) === 4500);
 });
+
+test('from a character that stands in the new squares: outwards, and through the gaps in walls', () => {
+  const from = { x: 6.5, y: 3.5 };
+  const at = (before, fresh, walls = []) => planSpread({ before: new Set(before), after: new Set([...before, ...fresh]), walls: new Set(walls), grid, mapW: 2000, mapH: 1000, from });
+  assert.deepEqual(first(at([], room)), ['6_3']);
+  assert.deepEqual(first(at(seen, room)), ['6_3'], 'not from the squares seen before');
+  // a wall across the room with one gap, at row 0: the far side is reached round it
+  const p = at([], room, wall(9, 1, 9, 7));
+  assert.ok(p.reachedAt.get('9_3') > p.reachedAt.get('9_0') + 1);
+  // behind fog: later than all that is nearer
+  const q = at([], [...room, ...block(20, 0, 22, 2)]);
+  assert.ok(q.reachedAt.get('21_1') > q.reachedAt.get('11_3'));
+  assert.deepEqual(first(at([...seen, '6_3'], room.filter(k => k !== '6_3'))).includes('6_3'), false, 'it could see already');
+});

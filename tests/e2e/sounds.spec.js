@@ -40,7 +40,7 @@ async function table(browser, name) {
 }
 
 test('a new area is heard once by whoever is shown it: new squares, a new room, light after a portal', async ({ browser }) => {
-  const { dm, errors, base, hall, heard } = await table(browser, 'Discovery');
+  const { dm, player, errors, base, hall, heard } = await table(browser, 'Discovery');
   const map = await dbRead(`${base}/maps/${hall}`);
   expect(await heard()).toEqual([[], []]); // nothing as they came in
 
@@ -74,6 +74,7 @@ test('a new area is heard once by whoever is shown it: new squares, a new room, 
   expect((await heard())[1]).toEqual([]);
   await dbPut(`${base}/rooms/vault/unlocked`, true);
   expect((await heard())[1]).toEqual([]);
+  await expect(player.locator('#dark.looking')).toBeVisible({ timeout: 9000 }); // the dark screen has had its time
   await dbPut(`${base}/maps/vault/fog/10_6`, true);
   expect((await heard())[1]).toEqual([NEW]);
   expect(errors).toEqual([]);

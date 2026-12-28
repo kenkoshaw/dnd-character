@@ -2,7 +2,7 @@
 // player who comes out in a locked or fogged room sees nothing until it is revealed.
 import { test, expect } from '@playwright/test';
 import {
-  openTwo, signUp, createCharacter, createCampaign, joinCampaign, clickMap, dragMap, settled, mapPoint, MAP, dbRead, dbPut,
+  openTwo, signUp, createCharacter, createCampaign, joinCampaign, clickMap, dragMap, settled, lightSettled, mapPoint, MAP, dbRead, dbPut,
 } from './helpers.js';
 
 const middle = (col, row) => ({ x: (col + 0.5) * MAP.cell, y: (row + 0.5) * MAP.cell });
@@ -83,6 +83,7 @@ test('a pair in one room: in on the open side, out at the other end, and back', 
 });
 
 test('to a locked, fogged room: the player sees nothing until the DM reveals it', async ({ browser }) => {
+  test.slow(); // it sits out the dark screen, and loads the board twice
   const { dm, player, errors, base, hall, thorn } = await table(browser, 'Far portals');
   const { fog, ...plain } = await dbRead(`${base}/maps/${hall}`);
   await dbPut(`${base}/maps/crypt`, { ...plain, name: 'Quibble Crypt', walls: null });
@@ -113,19 +114,53 @@ test('to a locked, fogged room: the player sees nothing until the DM reveals it'
   await expect(dm.locator('.toast', { hasText: 'Thorn went through a portal to Quibble Crypt' })).toBeVisible();
   await expect(tab('Quibble Crypt').locator('.tab-dark')).toContainText('1');
   await player.reload(); // no way round it
-  await expect(player.locator('#dark')).toBeVisible();
-  // unlocked but fogged: still nothing
+  await expect(player.locator('#dark')).toBeVisible({ timeout: 20000 });
+  // after a while they may look round the open rooms, without a hint of where Thorn is
+  await expect(player.locator('#dark')).not.toHaveClass(/looking/);
+  await expect(player.locator('#dark.looking')).toBeVisible({ timeout: 9000 });
+  await expect(player.locator('#world')).toBeVisible();
+  await expect(player.locator('#tabs .tab')).toHaveCount(1);
+  await expect(player.locator('.tab-dot')).toHaveCount(0);
+  await expect(player.locator('#characters .token')).toHaveCount(0);
+  await expect(player.locator('body')).not.toContainText('Quibble');
+  const open = await mapPoint(player, middle(8, 6).x, middle(8, 6).y);
+  await player.mouse.click(open.x, open.y, { button: 'right' });
+  await expect(player.locator('.ctx-menu')).toContainText('Your character is in the dark');
+  await player.keyboard.press('Escape');
+  await player.mouse.click(open.x, open.y);
+  // unlocked but fogged, and with another part of it revealed: one more tab, and nothing about Thorn
   await dbPut(`${base}/rooms/crypt/unlocked`, true);
-  await player.waitForTimeout(500);
-  await expect(player.locator('#dark')).toBeVisible();
-  // another part of it revealed: still nothing
+  await expect(player.locator('#tabs .tab')).toHaveCount(2);
   await dbPut(`${base}/maps/crypt/fog/15_10`, true);
   await player.waitForTimeout(500);
-  await expect(player.locator('#dark')).toBeVisible();
-  await expect(player.locator('#tabs .tab')).toHaveCount(0);
-  // their own square: there they are
-  await dbPut(`${base}/maps/crypt/fog/4_4`, true);
+  await expect(player.locator('#dark.looking')).toBeVisible();
+  await expect(player.locator('#tabs .tab.active')).not.toContainText('Quibble');
+  await expect(player.locator('.tab-dot')).toHaveCount(0);
+  await dbPut(`${base}/rooms/crypt/unlocked`, false);
+  await dbPut(`${base}/rooms/crypt/atmosphere`, { light: 'dark', lightAt: 60 });
+  // their own square, and more of the room, shown as the room is unlocked: light spreads
+  // out from Thorn, in the room's own light from the first moment
+  await dbPut(`${base}/maps/crypt/fog`, Object.fromEntries([...Array(12)].flatMap((_, c) => [...Array(8)].map((__, r) => [`${c}_${r}`, true]))));
+  await player.evaluate(async () => {
+    const { ctx } = await import('/js/campaign.js');
+    window.seen = [];
+    const look = () => {
+      if (ctx.viewMapId === 'crypt' && ctx.spread?.now()) window.seen.push({
+        light: getComputedStyle(document.querySelector('.atmosphere-light')).backgroundColor, near: ctx.revealed.has('5_5'), far: ctx.revealed.has('11_7'),
+      });
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await dbPut(`${base}/rooms/crypt/unlocked`, true);
   await expect(player.locator('#dark')).toHaveCount(0);
+  await expect.poll(() => player.evaluate(() => window.seen.length)).toBeGreaterThan(3);
+  await lightSettled(player);
+  const seen = await player.evaluate(() => window.seen);
+  expect(new Set(seen.map(s => s.light)).size).toBe(1);
+  expect(seen[0].light).not.toBe('rgb(255, 255, 255)');
+  expect(seen.some(s => s.near && !s.far)).toBe(true);
+  expect(seen.some(s => s.far && !s.near)).toBe(false);
   await expect(player.locator('#characters .token')).toHaveCount(1);
   await expect(player.locator('#tabs .tab.active')).toContainText('Quibble Crypt');
   await expect.poll(async () => (await thorn()).dark ?? null).toBeNull();

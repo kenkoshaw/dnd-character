@@ -32,16 +32,18 @@ export function createSpreadPlay({ onFrame, onReached }) {
   return {
     // The room was read: revealed is what is open in it now. Squares that are
     // new since the last time light up, unless the room or its grid is new too.
+    // from: where the player's character stands, in squares (see planSpread).
+    // fresh: the room has just opened round it, so all of it lights up.
     // → the squares that count as revealed for now.
-    next({ room, revealed, walls, grid, mapW, mapH, animate }) {
+    next({ room, revealed, walls, grid, mapW, mapH, animate, from = null, fresh = false }) {
       const here = [room, grid?.cellPx, grid?.offX, grid?.offY, mapW, mapH].join();
-      const follows = animate && goal && here === shown && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const follows = animate && (fresh || (goal && here === shown)) && !matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (run && follows && sameKeys(goal, revealed)) return run.open;
-      const before = new Set([...(run ? run.open : goal || [])].filter(k => revealed.has(k)));
+      const before = new Set(fresh ? [] : [...(run ? run.open : goal || [])].filter(k => revealed.has(k)));
       stop();
       goal = revealed;
       shown = here;
-      const plan = follows && grid?.cellPx > 0 ? planSpread({ before, after: revealed, walls, grid, mapW, mapH }) : null;
+      const plan = follows && grid?.cellPx > 0 ? planSpread({ before, after: revealed, walls, grid, mapW, mapH, from }) : null;
       if (!plan) return revealed;
       const now = performance.now();
       run = {
