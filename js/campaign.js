@@ -52,7 +52,7 @@ import { ensureRoomIndex } from './roomOps.js';
 import { bindMoveHere } from './ui/moveHere.js';
 import { bindUndoKey, resetMoves } from './moves.js';
 import { bindHotkeys, shortcutsHtml } from './ui/hotkeys.js';
-import { toggleBoard, fireAction } from './ui/tokenBoard.js';
+import { toggleBoard, pressAction } from './ui/tokenBoard.js';
 import { applyPush } from './pushOps.js';
 import { applyDamage } from './damageOps.js';
 import { createMemberWatcher } from './accounts.js';
@@ -679,7 +679,7 @@ function startUi(root, role) {
   const shortcuts = () => rail.togglePopover('shortcuts', () => rail.showPopover(p => {
     p.innerHTML = shortcutsHtml(keys, [
       ...(isDm ? [['[ ]', 'Brush smaller or bigger'], ['Ctrl/⌘', 'Reveal fog, erase walls or rub out a tint (hold)'], ['Ctrl/⌘ Z', 'While painting: undo the last stroke']] : []),
-      ['Q W E…', isDm ? "Fire an NPC's action towards the mouse while its board is open. The key is on the action's card, and goes before a tool's" : "Fire one of your actions towards the mouse. Its key is on its card"],
+      ['Q W E…', isDm ? "Fire an NPC's action towards the mouse while its board is open; hold the key to aim first. The key is on the action's card, and goes before a tool's" : "Fire one of your actions towards the mouse; hold the key to aim first. Its key is on its card"],
       ['Click', 'A token: open its board'], ['Ctrl/⌘ Z', isDm ? 'Undo your last move, kill, fog change, tint, reveal or deleted pin' : 'Undo your last move'], ['Arrows', 'Move the map'], ['Space', 'Drag the map with any tool (hold)'],
       ['Esc', 'Put the tool away, close the panel'],
     ]) + '<button class="primary" id="tourStart">Show me the tutorial</button>';
@@ -688,7 +688,7 @@ function startUi(root, role) {
   top('?', { name: 'Shortcuts', text: 'Every keyboard shortcut.', keys: key('?', 'This list', shortcuts) }, shortcuts);
   top('⏏', { name: ctx.meta?.owner === ctx.uid ? 'Switch role' : 'Switch character', text: 'Play as another of your own characters.' }, () => rail.leave(() => switchRole(root)));
   top('⌂', { name: 'Lobby', text: 'Back to your characters and campaigns.' }, () => rail.leave(() => { location.hash = '#/'; }));
-  toolCleanups.push(bindHotkeys(rail, viewport, keys, k => fireAction(k, attackTool.shoot)));
+  toolCleanups.push(bindHotkeys(rail, viewport, keys, (k, before) => pressAction(k, attackTool.hold, before)));
 
   const battlePanel = createBattlePanel({
     onRender: () => {

@@ -111,7 +111,7 @@ export const DM_STEPS = [
   { id: 'edit', chapter: 'Attacks and effects', ...EDIT_SKILL, when: s => s.npcs > 0 },
   { id: 'effect', chapter: 'Attacks and effects', ...PICK_EFFECT, when: has('.skill-pop form') },
   { id: 'fire', chapter: 'Attacks and effects', title: 'Try it', gap: POPUP_ROOM,
-    text: 'Click the attack again, point, and click on the map. Or press the key shown on it to fire towards your mouse. Everyone in the room sees and hears it.',
+    text: 'Click the attack again, point, and click on the map. Or tap the key shown on it to fire towards your mouse; hold it to aim first. Everyone in the room sees and hears it.',
     target: '.board .skill', views: [{ if: AIMING, target: '#mapImg', text: 'Now point where it should go, and click.' }], when: s => s.npcs > 0 && !s.battle, until: s => s.did.attack > s.since.did.attack, lost: 'token' },
 
   { id: 'reveal', chapter: 'Running the game', title: 'When they explore',
@@ -151,7 +151,7 @@ export const PLAYER_STEPS = [
   { id: 'edit', chapter: 'Playing', ...EDIT_SKILL },
   { id: 'effect', chapter: 'Playing', ...PICK_EFFECT, when: has('.skill-pop form') },
   { id: 'fire', chapter: 'Playing', title: 'Try it', gap: POPUP_ROOM,
-    text: 'Click the attack again, point, and click on the map. Or press the key shown on it to fire towards your mouse. The others see it too. Outside a battle it hurts nobody.',
+    text: 'Click the attack again, point, and click on the map. Or tap the key shown on it to fire towards your mouse; hold it to aim first. The others see it too. Outside a battle it hurts nobody.',
     target: '.board .skill', views: [{ if: AIMING, target: '#mapImg', text: 'Now point where it should go, and click.' }], when: s => !s.battle, until: s => s.did.attack > s.since.did.attack, lost: 'mine' },
   { id: 'battle', chapter: 'Playing', title: 'In a battle', corner: true,
     text: 'A panel opens on the right. Type the initiative you rolled. On your turn: move, attack, type the damage you rolled, and click <b>End turn</b>.' },

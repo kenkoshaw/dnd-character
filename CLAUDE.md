@@ -49,7 +49,7 @@ python3 -m http.server 8080                            # serve the site; there i
 - One square is 5 ft. Movement and attack range count 5 ft per square, diagonals included (`distanceFt`). The ruler tool measures the straight line to the nearest foot (`straightFt`).
 - An attack's area (`js/area.js`) comes from the attack, never from the effect that plays.
 - An attack is aimed by direction: it always goes its full reach, or to what it hits. Only a placed area and healing go to the pointer (`toPointer` in `js/attack.js`).
-- An action's key fires it at once towards the mouse (`js/ui/hotkeys.js`). It goes before a tool with the same key. A new key for a player's tool must be added to `TAKEN` in `js/actionKeys.js`.
+- An action's key shows its aim while down and fires towards the mouse when let go, so a tap fires straight away (`js/ui/hotkeys.js`). It goes before a tool with the same key. A new key for a player's tool must be added to `TAKEN` in `js/actionKeys.js`.
 - The board never rolls dice or works out damage. In a battle the attacker types what they rolled before the effect plays; outside one, attacks change no health.
 - The campaign owner's browser takes typed damage off (`js/damageOps.js`), because players may not write monsters or each other's characters. It claims the event first (`store.claim`), so that two open windows don't do it twice.
 - Walls block movement, attacks and torchlight. Only the DM sees them.
@@ -96,7 +96,7 @@ python3 -m http.server 8080                            # serve the site; there i
 | Handouts | `js/handouts.js`, `js/handoutOps.js`, `js/ui/handoutPanel.js` (the DM's list and form), `js/ui/handoutView.js` (on screen) |
 | The tutorial's pop-ups | `js/tour.js` (the steps, and which comes next), `js/ui/tour.js` (showing and pointing), `examples/` (the pictures it offers) |
 | "New version, click to reload" | `js/version.js` (which release runs, what to fetch), `js/ui/updateNotice.js` |
-| Keys of actions | `js/actionKeys.js` (which action has which), `fireAction` in `js/ui/tokenBoard.js`, `shoot` in `js/tools/attackTool.js` |
+| Keys of actions | `js/actionKeys.js` (which action has which), `pressAction` in `js/ui/tokenBoard.js`, `hold` in `js/tools/attackTool.js` |
 | D&D Beyond | `js/ddb.js` (maths), `js/ddbSync.js` (network), `workers/ddb-proxy/` |
 
 ## Database
