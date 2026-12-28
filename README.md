@@ -4,6 +4,10 @@ Free shared battle map for remote D&D: accounts that keep your characters,
 one link per campaign, 5 ft grid with calibration, fog of war, walls, monsters
 with HP tracking, live token movement with distance rulers.
 
+New to it? The [step-by-step tutorial](https://kenkoshaw.github.io/dnd-character/tutorial/)
+shows a first game with pictures, for players and for the Dungeon Master. It is linked from
+the sign-in screen, the lobby and the **?** list on the board.
+
 ## Setup (once)
 
 1. Follow `docs/firebase-setup.md` (Firebase project, Email/Password sign-in,
