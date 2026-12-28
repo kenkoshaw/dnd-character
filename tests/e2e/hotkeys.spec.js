@@ -1,4 +1,4 @@
-// The keys of actions: pressing one fires towards the mouse; and giving one another key.
+// The keys of actions: a tap fires towards the mouse, holding aims first; and giving one another key.
 import { test, expect } from '@playwright/test';
 import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, mapPoint, clickMap, MAP, dbRead, dbPut } from './helpers.js';
 
@@ -38,7 +38,7 @@ async function table(browser, name) {
   return { dm, player, errors, cid, mapId, charId, point, shots, keys };
 }
 
-test('a key fires at once towards the mouse, however near or far, and once however long it is held', async ({ browser }) => {
+test('tapping a key fires towards the mouse, however near or far; holding it aims, and letting go fires once', async ({ browser }) => {
   const { dm, player, errors, cid, point, shots, keys } = await table(browser, 'Press keys');
   const last = async () => Object.values(await dbRead(`campaigns/${cid}/fx`) || {}).sort((a, b) => a.at - b.at).at(-1);
   const at = async (page, x, y) => { const p = await mapPoint(page, x, y); await page.mouse.move(p.x, p.y); };
@@ -53,8 +53,16 @@ test('a key fires at once towards the mouse, however near or far, and once howev
   await at(player, x + 5, y);
   await player.keyboard.down('q');
   for (let i = 0; i < 5; i++) await player.keyboard.down('q'); // held: the keyboard repeats it
+  await expect(player.locator('#aim')).toHaveCount(1); // shows where it goes, and waits
+  await expect(player.locator('#aim g circle')).toHaveCount(1);
+  await player.waitForTimeout(400);
+  expect(await shots(dm)).toBe(1);
+  await at(player, x - 5, y); // follows the mouse
+  await expect(player.locator('#aim g circle')).toHaveCount(0);
+  await at(player, x + 5, y);
   await player.keyboard.up('q');
   await expect.poll(() => shots(dm)).toBe(2);
+  await expect(player.locator('#aim')).toHaveCount(0);
   expect(await last()).toMatchObject({ targetId: 'g1' });
   // the other way there is nobody
   await at(player, x - 5, y);
@@ -87,14 +95,51 @@ test('a key fires at once towards the mouse, however near or far, and once howev
   await point(dm, 9, 7);
   await dm.keyboard.press('w');
   await expect.poll(() => shots(player)).toBe(5);
-  const spit = await last();
-  expect(spit.attackName).toBe('Spit');
+  const spit = Object.values(await dbRead(`campaigns/${cid}/fx`)).find(e => e.attackName === 'Spit');
   expect(spit.to.y).toBeCloseTo(MAP.h, 0);
   await expect(dm.locator('#rail button[data-tool].active')).toHaveAttribute('data-tool', 'move');
   // a player sees no keys on an NPC's board
   await clickMap(player, ...centre(9, 6));
   await expect(player.locator('.board h3')).toHaveText('Goblin');
   await expect(keys(player)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('a held key: Esc, a right-click or another key drops it; quick typing drops nothing', async ({ browser }) => {
+  const { dm, player, errors, cid, point, shots } = await table(browser, 'Held keys');
+  const aim = player.locator('#aim'), { keyboard } = player;
+  const names = async () => Object.values(await dbRead(`campaigns/${cid}/fx`) || {}).sort((a, b) => a.at - b.at).map(e => e.attackName);
+  await point(player, 5, 6); // nobody there
+  for (const cancel of [() => keyboard.press('Escape'), () => player.mouse.click(400, 600, { button: 'right' }), () => player.evaluate(() => dispatchEvent(new Event('blur')))]) {
+    await keyboard.down('q');
+    await expect(aim).toHaveCount(1);
+    await cancel();
+    await expect(aim).toHaveCount(0);
+    await keyboard.up('q');
+  }
+  // a click fires it, and letting go doesn't fire it again
+  await point(player, 5, 6);
+  await keyboard.down('q');
+  await player.mouse.down();
+  await player.mouse.up();
+  await keyboard.up('q');
+  await expect.poll(() => shots(dm)).toBe(1);
+  // held for a while, it gives way to the next key
+  await keyboard.down('q');
+  await player.waitForTimeout(400);
+  await keyboard.down('w');
+  await keyboard.up('q');
+  await expect(aim).toHaveCount(1);
+  await keyboard.up('w');
+  await expect.poll(() => shots(dm)).toBe(2);
+  expect((await names()).at(-1)).toBe('Shove');
+  // pressed before the last one was up
+  await player.evaluate(() => {
+    for (const [type, key] of [['keydown', 'q'], ['keydown', 'w'], ['keyup', 'q'], ['keyup', 'w']])
+      document.body.dispatchEvent(new KeyboardEvent(type, { key, code: `Key${key.toUpperCase()}`, bubbles: true, cancelable: true }));
+  });
+  await expect.poll(() => shots(dm)).toBe(4);
+  expect((await names()).slice(-2).sort()).toEqual(['Shove', 'Unarmed Strike']);
   expect(errors).toEqual([]);
 });
 
@@ -118,7 +163,7 @@ test('a placed area goes to the spot the mouse is on, and needs one', async ({ b
 });
 
 test('an action gets another key: the two swap, it is kept, and Backspace undoes it', async ({ browser }) => {
-  const { dm, player, errors, cid, charId, point, keys } = await table(browser, 'Change keys');
+  const { dm, player, errors, cid, mapId, charId, point, keys } = await table(browser, 'Change keys');
   const change = async (page, skill, key) => {
     if (!await page.locator('.skill-pop').getByRole('button', { name: 'Change key' }).count()) await page.locator('.board .skill', { hasText: skill }).click();
     await page.locator('.skill-pop').getByRole('button', { name: 'Change key' }).click();
@@ -150,7 +195,10 @@ test('an action gets another key: the two swap, it is kept, and Backspace undoes
   await expect(keys(player)).toHaveText(['Q', 'W']);
 
   // an NPC's too, its Shove included; editing an attack leaves its key
-  await clickMap(dm, ...centre(10, 6)); // where it was shoved
+  const shoved = centre(10, 6);
+  await expect.poll(() => dbRead(`campaigns/${cid}/maps/${mapId}/monsters/g1/x`)).toBeCloseTo(shoved[0], 0); // once the punch lands
+  await dm.waitForTimeout(500); // it drifts there
+  await clickMap(dm, ...shoved);
   await change(dm, 'Shove', 'g');
   await expect(keys(dm)).toHaveText(['Q', 'W', 'G']);
   await dm.mouse.click(300, 650);
@@ -174,9 +222,11 @@ test('in a battle: a key asks for the damage first, and is not typed into the bo
   await point(player, 14, 6);
   const box = player.locator('.modal input');
   await player.keyboard.down('q');
-  await expect(box).toBeFocused();
+  await expect(player.locator('#aim g circle')).toBeVisible();
   await player.keyboard.down('q'); // the keyboard repeats it
+  await expect(box).toHaveCount(0);
   await player.keyboard.up('q');
+  await expect(box).toBeFocused();
   await expect(box).toHaveValue('');
   expect(await shots(dm)).toBe(0);
   await expect(player.locator('#aim g circle')).toBeVisible(); // still shows who
@@ -197,19 +247,19 @@ test('a dozen attacks at once all play to the end, on every screen', async ({ br
   const [ax, ay] = centre(8, 6), [bx, by] = centre(9, 6);
   const effects = ['fire-1', 'slash-1', 'ice-1', 'arrow-1', 'arcane-1', 'claws-1', 'fire-2', 'slash-2', 'ice-2', 'arrow-2', 'arcane-2', 'fire-3'];
   // how long each one plays, by itself and among the others
-  const times = page => page.evaluate(() => new Promise(done => {
+  const watch = page => page.evaluate(() => { window.lived = new Promise(done => {
     const born = new Map(), lived = [];
     const seen = new MutationObserver(list => list.forEach(m => {
       m.addedNodes.forEach(n => born.set(n, performance.now()));
       m.removedNodes.forEach(n => { lived.push(performance.now() - born.get(n)); if (lived.length === 12) { seen.disconnect(); done(lived); } });
     }));
     seen.observe(document.querySelector('#fx'), { childList: true });
-  }));
-  const watching = [dm, player].map(times);
+  }); });
+  for (const page of [dm, player]) await watch(page); // before the first one starts
   await Promise.all(effects.map((effect, i) => dbPut(`campaigns/${cid}/fx/many${i}`, {
     sid: 'x', mapId, from: { x: ax, y: ay }, to: { x: bx, y: by }, effect, fxSpeed: 0.5, targetKind: 'monster', targetId: 'g1', attackName: 'Many', at: Date.now(),
   })));
-  for (const lived of await Promise.all(watching)) expect(Math.min(...lived)).toBeGreaterThan(400);
+  for (const lived of await Promise.all([dm, player].map(page => page.evaluate(() => window.lived)))) expect(Math.min(...lived)).toBeGreaterThan(400);
   for (const page of [dm, player]) expect(await page.evaluate(() => window.most)).toBe(12);
   expect(errors).toEqual([]);
 });
