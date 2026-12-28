@@ -19,6 +19,15 @@ export function isMuted() {
 export function setMuted(muted) {
   memMuted = Boolean(muted);
   try { localStorage.setItem(KEY, muted ? 'off' : 'on'); } catch { /* no storage: memory only */ }
+  muteListeners.forEach(fn => fn());
+}
+const muteListeners = [];
+export const onMuteChange = fn => { muteListeners.push(fn); };
+
+// For ambience.js: the shared audio and what to play into, or null where there is no audio.
+export function audio() {
+  const c = ctx();
+  return c && { c, out: master };
 }
 
 function ctx() {

@@ -63,3 +63,18 @@ export function stretch(samples, length, rate) {
   }
   return out;
 }
+
+// A piece cut to start where its own end leaves off, so that it can loop unheard:
+// its last `blend` samples are mixed into the first ones. Channels: one Float32Array each.
+export function seamless(channels, blend) {
+  const n = channels[0].length;
+  const fade = Math.max(0, Math.min(Math.floor(n / 4), Math.round(blend)));
+  return channels.map(x => {
+    const out = x.slice(0, n - fade);
+    for (let i = 0; i < fade; i++) {
+      const t = (i / fade) * Math.PI / 2; // equal power: the loudness stays level
+      out[i] = x[i] * Math.sin(t) + x[n - fade + i] * Math.cos(t);
+    }
+    return out;
+  });
+}

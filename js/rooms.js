@@ -1,6 +1,6 @@
 // Rooms (tabs) — pure logic. No DOM, no Firebase.
 // A room is a map (maps/<mapId>); campaigns/<cid>/rooms/<mapId> is its small
-// index entry {name, unlocked, order}, so the tab bar never downloads images.
+// index entry {name, unlocked, order, atmosphere?}, so the tab bar never downloads images.
 // Campaigns made before rooms have no index: their legacy activeMapId is the
 // one room, unlocked, until the DM's browser writes the index.
 
@@ -15,6 +15,7 @@ export function roomList(index, legacyActiveId) {
       name: r?.name || 'Room',
       unlocked: Boolean(r?.unlocked),
       order: Number.isFinite(r?.order) ? r.order : Infinity,
+      ...(r?.atmosphere && { atmosphere: r.atmosphere }), // atmosphere.js
     }))
     .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
 }
