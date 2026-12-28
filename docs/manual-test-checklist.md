@@ -41,10 +41,15 @@
 - [ ] ⚙ Settings shows the invite link with Copy link; it is the same link the setup wizard gave
 - [ ] Panels: text boxes and selects are dark like the rest of the board; the main button of each panel is blue
 - [ ] Map upload → calibrate (two clicks) → grid matches the map's printed grid
+- [ ] ▦ Calibrate grid (G) on a map in use: the other buttons are dimmed, Esc or Cancel changes nothing; after saving a slightly
+      different grid, fog, walls, tints and prepared reveals are at the same place on the picture, tokens haven't moved, and Ctrl/⌘+Z undoes it
+- [ ] 🚩 Start tile (X): the square is marked in green, for the DM only; a click moves it, dragging moves the map, Ctrl/⌘+Z takes it back;
+      a character who joins afterwards appears there, the others stay
+- [ ] With Walls (or the ruler) on, add a room with ＋: the tool goes off, clicks place the points and no walls appear
 - [ ] Transparent-PNG map: transparent regions render white, not black
 - [ ] Start tile: a character with no room yet spawns on the first open room's start tile
 - [ ] Map setup, start-tile step: the chosen square is highlighted in green and follows a
-  new click; reopening Calibrate shows the saved tile; the highlight goes on save or cancel
+  new click; the highlight goes on save or cancel
 - [ ] Rooms: ＋ crops two rooms from one picture (both locked; players see no new tab);
       unlock → players see it; a player views it without moving; Move here on a
       revealed square moves them (party split across rooms); fogged square shows why not

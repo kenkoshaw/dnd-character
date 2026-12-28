@@ -2,6 +2,7 @@ import { screenToWorld, clampView, fitZoom, ZOOM_MAX } from './geometry.js';
 
 // Creates the transformed world container + pan/zoom + pointer dispatch.
 // Tools/tokens register handlers; first handler returning true wins, else pan.
+// One returning 'pan' pans at once: the handlers after it don't get the press.
 // setArea says which part of the map the view may show: panning stops a border
 // (VIEW_BORDER) past its edges and zooming out stops when all of it and that
 // border are on screen.
@@ -70,7 +71,11 @@ export function createWorld(viewport) {
   viewport.addEventListener('pointerdown', e => {
     if (e.button === 2 && !e.ctrlKey) return; // right-click → context menus; Mac Ctrl+click → tools
     if (panHeld || e.button === 1) { e.preventDefault(); startPan(e); return; }
-    for (const h of handlers) if (h(e)) return;
+    for (const h of handlers) {
+      const taken = h(e);
+      if (taken === 'pan') break;
+      if (taken) return;
+    }
     startPan(e);
   });
 

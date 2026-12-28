@@ -12,7 +12,8 @@ export const resetMoves = () => history.clear();
 // entry: {kind:'char', id, label, before:{room, x, y}} | {kind:'monster', mapId, id, label, before:{x, y}, cost, turn}
 //   | {kind:'restore', path, value, needs, label}   puts `value` back at `path`
 //     (fog, walls, a monster or its health), if what it belongs to (path `needs`) is still there;
-//     values: {path: value} instead of the two, for several places at once
+//     values: {path: value} instead of the two, for several places at once, or a
+//     function that works them out when it is undone
 export const recordMove = entry => history.push(entry);
 
 // Put a character into `room` at (x, y), remembering where it was.
@@ -31,7 +32,8 @@ export async function undoLastMove() {
   if (!entry) { toast('Nothing to undo.'); return; }
   if (entry.kind === 'restore') {
     if (await store.readOnce(entry.needs) === null) { toast(`Can't undo ${entry.label}: it is gone.`); return; }
-    await (entry.values ? store.multi(entry.values) : store.write(entry.path, entry.value));
+    const values = typeof entry.values === 'function' ? await entry.values() : entry.values;
+    await (values ? store.multi(values) : store.write(entry.path, entry.value));
     toast(`Undid ${entry.label}.`);
     return;
   }
@@ -61,6 +63,7 @@ export function bindUndoKey() {
     if (e.target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
     if (!ctx.role) return;
     e.preventDefault();
+    if (ctx.calibration) return; // the grid is being lined up: finish or cancel that first
     if (ctx.fogSession) ctx.fogSession.undo(); // the last brush stroke, not yet sent or saved
     else undoLastMove();
   };
