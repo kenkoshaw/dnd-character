@@ -5,11 +5,13 @@ import { askConfirm } from './ask.js';
 import { authMessage, cleanDisplayName } from '../accounts.js';
 import { renameAccount, deleteAccount } from '../accountOps.js';
 
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+// n: null while the lobby is still loading, so no number is shown
+const plural = (n, word) => `${n === null ? '' : `${n} `}${word}${n === 1 ? '' : 's'}`;
 
-// name: the current display name. counts: what a deletion would take along.
+// name: the current display name.
+// Returns setCounts(characters, campaigns): what a deletion would take along.
 // onDeleted runs once the account is gone (the app then shows the sign-in screen).
-export function showAccountDialog(parent, { name, characterCount, campaignCount, onDeleted }) {
+export function showAccountDialog(parent, { name, onDeleted }) {
   parent.querySelector('.modal-backdrop')?.remove();
   const modal = document.createElement('div');
   modal.className = 'modal-backdrop';
@@ -22,8 +24,8 @@ export function showAccountDialog(parent, { name, characterCount, campaignCount,
     <p class="err" id="acNameErr"></p>
     <div class="danger-zone">
       <h2>Delete account</h2>
-      <p class="help">This permanently deletes your account, your <b>${plural(characterCount, 'character')}</b>
-      and the <b>${plural(campaignCount, 'campaign')}</b> you run, with every map, room and NPC in them.
+      <p class="help">This permanently deletes your account, your <b id="acChars"></b>
+      and the <b id="acCamps"></b> you run, with every map, room and NPC in them.
       Players in those campaigns lose them too. It can't be undone.</p>
       <label for="acPw">Your password, to confirm</label>
       <input id="acPw" type="password" autocomplete="current-password">
@@ -67,5 +69,10 @@ export function showAccountDialog(parent, { name, characterCount, campaignCount,
       modal.querySelectorAll('button, input').forEach(el => { el.disabled = false; });
       m('#acDelete').textContent = 'Delete my account';
     }
+  };
+
+  return (characters, campaigns) => {
+    m('#acChars').textContent = plural(characters, 'character');
+    m('#acCamps').textContent = plural(campaigns, 'campaign');
   };
 }

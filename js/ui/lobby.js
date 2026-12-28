@@ -52,23 +52,37 @@ export function showLobby(root, user) {
 
   let chars = {};
   let campaigns = {};
+  const loaded = { chars: false, campaigns: false };
+  let setAccountCounts = null; // the Account window's, once it has been opened
+  const countForAccount = () => setAccountCounts?.(
+    loaded.chars ? Object.keys(chars).length : null,
+    loaded.campaigns ? Object.keys(campaigns).length : null,
+  );
   const resolve = createCampaignResolver();
   const unsubs = [
     store.sub(`users/${user.uid}`, profile => {
       if (profile?.name) q('#lbName').textContent = profile.name;
       campaigns = profile?.campaigns || {};
+      loaded.campaigns = true;
       renderCampaigns();
+      countForAccount();
     }),
-    store.subWhere('characters', 'owner', user.uid, v => { chars = v || {}; renderCharacters(); }),
+    store.subWhere('characters', 'owner', user.uid, v => {
+      chars = v || {};
+      loaded.chars = true;
+      renderCharacters();
+      countForAccount();
+    }),
   ];
 
   q('#lbSignOut').onclick = () => store.signOut();
-  q('#lbAccount').onclick = () => showAccountDialog(wrap, {
-    name: q('#lbName').textContent,
-    characterCount: Object.keys(chars).length,
-    campaignCount: Object.keys(campaigns).length,
-    onDeleted: () => note('Your account and everything in it were deleted.'),
-  });
+  q('#lbAccount').onclick = () => {
+    setAccountCounts = showAccountDialog(wrap, {
+      name: q('#lbName').textContent,
+      onDeleted: () => note('Your account and everything in it were deleted.'),
+    });
+    countForAccount();
+  };
 
   // ---- my characters ----
   function renderCharacters() {
