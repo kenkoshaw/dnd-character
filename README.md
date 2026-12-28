@@ -34,7 +34,7 @@ to click, step by step.
   of their own characters; ⌂ (top right) goes back to the lobby. In ⚙ Settings the DM
   can hide a character or remove it from the campaign (it stays with its player).
 - DM: upload map → place two points on grid intersections (pan/zoom freely,
-  a third click adjusts) → OK → fine-tune → set start tile. New maps start
+  further clicks move point 1 and point 2 in turn; drag a point to move it) → OK → fine-tune (**W A S D** move the grid pixel by pixel) → set start tile. New maps start
   fully revealed with the grid hidden — press to paint fog on, Ctrl+press
   (⌘ on Mac) to reveal, press **Finished**, and toggle the grid as you like. Line the grid up again at any time with ▦ **Calibrate grid** (**G**), or right-click a
   room's tab → **Calibrate grid**: fog, walls, tints and prepared reveals keep their place on the picture and take
@@ -146,17 +146,17 @@ to click, step by step.
   runs out, and so is the character's player. Ending the battle ends every condition
   that was counting down; the others stay. The board only shows conditions: what they do to a roll or
   to movement is up to the table.
-- Lingering spells (🕸 or **L**, everyone): a web, a wall of fire or a cloud that stays on the map until it
+- Lingering spells (🕸 or **L**, DM only): a web, a wall of fire or a cloud that stays on the map until it
   ends. Pick one of the 12 that are ready, or make your own (name, circle, square or wall, size, look), then
   click the map. The middle goes to the nearest corner of the grid. For a wall, press where it begins and pull
   to where it ends; it stops at its longest. The size is the one from the rules at the spell's lowest level:
-  change it for a higher one. **Move** and **End** are in the panel, for the DM on every spell and for players
-  on their own. Each lasts until someone ends it, or for a number of rounds, which count down as they do for
+  change it for a higher one. **Move** and **End** are in the panel. When a player casts one, the DM puts it down for
+  them. Each lasts until someone ends it, or for a number of rounds, which count down as they do for
   conditions: from the turn it was put down, or from the first turn of the next battle in its room, and ending
-  the battle ends it. The DM is told when one runs out, and so is its player. The board only shows where a spell is:
+  the battle ends it. The DM is told when one runs out. The board only shows where a spell is:
   saves, damage, blocked sight and slowed movement are up to the table, and it doesn't follow a token (**Move** it). Walls don't cut one short.
-  Players see only the part on revealed squares, can't place one on hidden map, and are not
-  told of one that is wholly under fog, unless it is their own.
+  Everyone sees them, players only the part on revealed squares. Ones that players placed, when they
+  still could, stay until the DM ends them.
 - Type the same damage on D&D Beyond: **Resync** replaces a character's health on the
   board with the one there. When the battle ends, each player whose character's health
   changed gets a card on the right with the number to set on their sheet, and a link to it.

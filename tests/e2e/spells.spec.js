@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, clickMap, dragMap, mapPoint, settled, MAP, dbRead, dbPut, agree } from './helpers.js';
+import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, clickMap, dragMap, MAP, dbRead, dbPut, agree } from './helpers.js';
 
 const at = (col, row) => ({ x: col * MAP.cell, y: row * MAP.cell }); // a corner of the grid
 const spell = (page, name) => page.locator('#spells .spell:not(.ending)', { hasText: name });
@@ -22,10 +22,10 @@ async function table(browser, name) {
   return { dm, player, errors, cid, mapId, charId, mapSpells: () => dbRead(`campaigns/${cid}/maps/${mapId}/spells`), charSpells: () => dbRead(`campaigns/${cid}/characters/${charId}/spells`) };
 }
 
-test('lingering spells: placed, moved and ended by the DM and by a player, seen by both', async ({ browser }) => {
-  const { dm, player, errors, mapId, mapSpells, charSpells, cid } = await table(browser, 'Spells');
+test('lingering spells: placed, moved and ended by the DM alone, seen by everyone', async ({ browser }) => {
+  const { dm, player, errors, cid, mapId, charId, mapSpells, charSpells } = await table(browser, 'Spells');
 
-  // ---- the DM: a web, which snaps to the grid ----
+  // ---- a web, which snaps to the grid ----
   await openPanel(dm);
   await pick(dm, 'Web');
   await expect(dm.locator('.spell-outline')).toHaveCount(1);
@@ -41,83 +41,95 @@ test('lingering spells: placed, moved and ended by the DM and by a player, seen 
   const width = await spell(player, 'Web').evaluate(el => el.offsetWidth);
   expect(Math.abs(width - 4 * MAP.cell)).toBeLessThan(3);
 
-  // ---- a player: a wall, pulled from end to end; never longer than it may be ----
-  await openPanel(player);
-  await expect(row(player, 'Web')).toBeVisible();
-  await expect(row(player, 'Web').locator('button, select')).toHaveCount(0); // not theirs
-  await pick(player, 'Wall of Fire');
-  await clickMap(player, at(10, 10).x, at(10, 10).y); // a click is no wall: it stays on the pointer
-  await expect(player.locator('.toast').last()).toContainText('pull to the other');
-  await expect(player.locator('.spell-outline')).toHaveCount(1);
-  await dragMap(player, at(3, 10), at(23, 10));
-  for (const page of [dm, player]) await expect(spell(page, 'Wall of Fire · 10 rounds left')).toHaveCount(1);
-  const [wall] = Object.values(await charSpells());
-  expect(wall).toMatchObject({ look: 'fire', shape: 'wall', size: 60, rounds: 10, room: mapId });
-  expect(Math.hypot(wall.x2 - wall.x, wall.y2 - wall.y)).toBeCloseTo(12 * (await dbRead(`campaigns/${cid}/maps/${mapId}/grid`)).cellPx, 0);
-  await expect(row(dm, 'Wall of Fire')).toContainText('Thorn');
+  // ---- a player has no such tool, by button, key or the ? list ----
+  await expect(player.getByRole('button', { name: 'Lingering spells' })).toHaveCount(0);
+  await player.keyboard.press('l');
+  await expect(player.locator('#spHere')).toHaveCount(0);
+  await player.keyboard.press('?');
+  await expect(player.locator('.shortcuts')).toBeVisible();
+  await expect(player.locator('.shortcuts')).not.toContainText('Lingering spells');
 
-  // ---- moved by its caster, a new length by the DM, and Esc puts one away ----
-  await row(player, 'Wall of Fire').getByRole('button', { name: 'Move' }).click();
-  await dragMap(player, at(4, 2), at(4, 6));
-  await expect.poll(async () => Object.values(await charSpells())[0].x2).toBeLessThan(at(5, 0).x);
-  expect(Object.values(await charSpells())[0].rounds).toBe(10);
+  // ---- a wall, pulled from end to end; never longer than it may be ----
+  await pick(dm, 'Wall of Fire');
+  await clickMap(dm, at(10, 10).x, at(10, 10).y); // a click is no wall: it stays on the pointer
+  await expect(dm.locator('.toast').last()).toContainText('pull to the other');
+  await expect(dm.locator('.spell-outline')).toHaveCount(1);
+  await dragMap(dm, at(3, 10), at(17, 10));
+  for (const page of [dm, player]) await expect(spell(page, 'Wall of Fire · 10 rounds left')).toHaveCount(1);
+  const wall = async () => Object.values(await mapSpells()).find(s => s.look === 'fire');
+  const first = await wall();
+  expect(first).toMatchObject({ shape: 'wall', size: 60, rounds: 10 });
+  expect(Math.hypot(first.x2 - first.x, first.y2 - first.y)).toBeCloseTo(12 * (await dbRead(`campaigns/${cid}/maps/${mapId}/grid`)).cellPx, 0);
+
+  // ---- moved, given a new length, and Esc puts one away ----
+  await row(dm, 'Wall of Fire').getByRole('button', { name: 'Move' }).click();
+  await dragMap(dm, at(4, 2), at(4, 6));
+  await expect.poll(async () => (await wall()).x2).toBeLessThan(at(5, 0).x);
+  expect((await wall()).rounds).toBe(10);
   await row(dm, 'Wall of Fire').locator('select').selectOption('3');
   await expect(spell(player, 'Wall of Fire · 3 rounds left')).toHaveCount(1);
-  await pick(player, 'Darkness');
-  await expect(player.locator('.spell-outline')).toHaveCount(1);
-  await player.keyboard.press('Escape');
-  await expect(player.locator('.spell-outline')).toHaveCount(0);
-  await expect(player.locator('.popover h3')).toHaveText('Lingering spells');
+  await pick(dm, 'Darkness');
+  await expect(dm.locator('.spell-outline')).toHaveCount(1);
+  await dm.keyboard.press('Escape');
+  await expect(dm.locator('.spell-outline')).toHaveCount(0);
+  await expect(dm.locator('.popover h3')).toHaveText('Lingering spells');
 
-  // ---- one of their own making, and ended ----
-  await pick(player, 'Make your own');
-  await player.locator('#spName').fill('<img src=x onerror="window.__ran=1">');
-  await player.locator('#spLook').selectOption('ice');
-  await player.locator('#spSize').fill('10');
-  await player.locator('#spPlace').click();
-  await place(player, 16, 8);
-  for (const page of [dm, player]) await expect(row(page, '<img src=x')).toBeVisible();
-  expect(await dm.evaluate(() => window.__ran)).toBeUndefined();
-  await row(dm, '<img src=x').getByRole('button', { name: 'End' }).click(); // the DM ends anyone's
-  await expect(row(player, '<img src=x')).toHaveCount(0);
-  await row(dm, 'Web').getByRole('button', { name: 'End' }).click();
-  await expect(player.locator('#spells .spell')).toHaveCount(1);
-  expect(await mapSpells()).toBeNull();
+  // ---- one of their own making ----
+  await pick(dm, 'Make your own');
+  await dm.locator('#spName').fill('<img src=x onerror="window.__ran=1">');
+  await dm.locator('#spLook').selectOption('ice');
+  await dm.locator('#spSize').fill('10');
+  await dm.locator('#spPlace').click();
+  await place(dm, 12, 12);
+  await expect(row(dm, '<img src=x')).toBeVisible();
+  await expect(spell(player, '<img src=x')).toHaveCount(1);
+  for (const page of [dm, player]) expect(await page.evaluate(() => window.__ran)).toBeUndefined();
+  await row(dm, '<img src=x').getByRole('button', { name: 'End' }).click();
+  await expect(spell(player, '<img src=x')).toHaveCount(0);
 
-  // It is all there after a reload.
+  // ---- one a player placed when they still could: the DM moves and ends it ----
+  await dbPut(`campaigns/${cid}/characters/${charId}/spells/old`, { name: 'Silence', look: 'magic', shape: 'circle', size: 10, ...at(10, 5), at: 1, room: mapId });
+  for (const page of [dm, player]) await expect(spell(page, 'Silence')).toHaveCount(1);
+  await expect(row(dm, 'Silence')).toContainText('Thorn');
+  await row(dm, 'Silence').getByRole('button', { name: 'Move' }).click();
+  await place(dm, 12, 7);
+  await expect.poll(async () => (await charSpells()).old.x).toBeCloseTo(at(12, 7).x, 0);
+  await row(dm, 'Silence').getByRole('button', { name: 'End' }).click();
+  await expect(spell(player, 'Silence')).toHaveCount(0);
+  expect(await charSpells()).toBeNull();
+
+  // The rest is all there after a reload.
   await player.reload();
   await expect(spell(player, 'Wall of Fire')).toHaveCount(1);
+  await expect(spell(player, 'Web')).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 
 test('lingering spells count down with the turn order', async ({ browser }) => {
-  const { dm, player, errors, cid, charId, mapSpells, charSpells } = await table(browser, 'Countdown');
-  await openPanel(player);
-  await pick(player, 'Moonbeam');
-  await player.locator('#spRounds').selectOption('1');
-  await place(player, 12, 8);
+  const { dm, player, errors, cid, mapId, charId, mapSpells, charSpells } = await table(browser, 'Countdown');
+  await dbPut(`campaigns/${cid}/characters/${charId}/spells/old`, { name: 'Moonbeam', look: 'light', shape: 'circle', size: 5, ...at(12, 8), at: 1, rounds: 1, room: mapId });
   await expect(spell(player, 'Moonbeam · 1 round left')).toHaveCount(1);
   await openPanel(dm);
   await pick(dm, 'Fog Cloud');
   await place(dm, 6, 6);
   await pick(dm, 'Grease');
   await dm.locator('#spRounds').selectOption('2');
-  await place(dm, 18, 8);
+  await place(dm, 12, 12);
   await expect(spell(player, 'Grease · 2 rounds left')).toHaveCount(1);
 
   await dm.getByRole('button', { name: 'Start battle' }).click();
   await dm.locator('#battle li[data-key^="c:"] input').fill('15');
   await dm.locator('#battle [data-a=begin]').click();
   await expect(dm.locator('#battle h3')).toHaveText('⚔ Battle · Round 1');
-  expect(Object.values(await charSpells())[0].clock).toMatchObject({ round: 1, i: 0 });
+  expect((await charSpells()).old.clock).toMatchObject({ round: 1, i: 0 });
   expect(Object.values(await mapSpells()).filter(s => s.clock)).toHaveLength(1);
 
   await dm.locator('#battle [data-a=endturn]').click(); // round 2
   for (const page of [dm, player]) {
     await expect(spell(page, 'Moonbeam')).toHaveCount(0);
     await expect(spell(page, 'Grease · 1 round left')).toHaveCount(1);
-    await expect(page.locator('.toast', { hasText: 'Moonbeam has ended.' })).toHaveCount(1);
   }
+  await expect(dm.locator('.toast', { hasText: 'Moonbeam has ended.' })).toHaveCount(1);
   // Ending the battle ends the countdown; the cloud has none, so it stays.
   await dm.locator('#battle [data-a=end]').click();
   await agree(dm);
@@ -125,17 +137,17 @@ test('lingering spells count down with the turn order', async ({ browser }) => {
     await expect(spell(page, 'Grease')).toHaveCount(0);
     await expect(spell(page, 'Fog Cloud')).toHaveCount(1);
   }
-  await expect(player.locator('.toast', { hasText: 'Grease' })).toHaveCount(0); // not theirs
+  await expect(player.locator('.toast', { hasText: 'has ended' })).toHaveCount(0);
   // The next one cleared away the one that was over.
-  await pick(player, 'Silence');
-  await place(player, 12, 8);
-  await expect(spell(dm, 'Silence')).toHaveCount(1);
-  expect(Object.keys(await dbRead(`campaigns/${cid}/characters/${charId}/spells`))).toHaveLength(1);
+  await pick(dm, 'Silence');
+  await place(dm, 12, 8);
+  await expect(spell(player, 'Silence')).toHaveCount(1);
+  expect(Object.values(await mapSpells()).map(s => s.name).sort()).toEqual(['Fog Cloud', 'Silence']);
   expect(errors).toEqual([]);
 });
 
 test('a spell tells a player nothing about hidden map', async ({ browser }) => {
-  const { dm, player, errors, cid, mapId, charSpells } = await table(browser, 'Hidden');
+  const { dm, player, errors, cid, mapId } = await table(browser, 'Hidden');
   const saved = (look, more) => ({ name: look, look, shape: 'circle', size: 20, at: 1, ...more });
   await dbPut(`campaigns/${cid}/maps/${mapId}/fog`, { '8_6': true, '9_6': true, '8_7': true, '9_7': true, '0_0': true });
   await dbPut(`campaigns/${cid}/maps/${mapId}/spells`, {
@@ -145,22 +157,6 @@ test('a spell tells a player nothing about hidden map', async ({ browser }) => {
   });
   await expect(player.locator('#spells .spell')).toHaveCount(2);
   await expect(dm.locator('#spells .spell')).toHaveCount(3);
-  await openPanel(player);
-  await expect(player.locator('#spHere li')).toHaveCount(2);
-
-  // They can't place one on hidden map, nor past its edge, and hear the same.
-  await pick(player, 'Silence');
-  for (const [col, r] of [[14, 10], [-1.5, 3]]) {
-    await settled(player);
-    const p = await mapPoint(player, at(col, r).x, at(col, r).y);
-    await player.locator('.toast').evaluateAll(all => all.forEach(t => t.remove()));
-    await player.mouse.click(p.x, p.y);
-    await expect(player.locator('.toast')).toHaveText('Pick a spot you can see.');
-  }
-  await player.keyboard.press('Escape');
-  expect(await charSpells()).toBeNull();
-  await player.keyboard.press('l');
-
   // Outside the open squares every pixel is the empty page.
   await player.addStyleTag({ content: '#rail, #topbar, #tabs, #side, #characters, .toast, .hint { visibility: hidden !important; }' });
   await player.waitForTimeout(900);
