@@ -6,14 +6,14 @@ import { parseCellKey } from './geometry.js';
 
 // shades: each square of a tint gets one of them: a patchwork of lighter and darker squares.
 export const TINTS = [
-  { id: 'grey', label: 'Grey', shades: ['#b7babf', '#aaaeb4', '#c3c5c8', '#a0a4ab', '#b4b5b2'] },
-  { id: 'green', label: 'Green', shades: ['#a3c585', '#93bb78', '#b1d094', '#84b06d', '#9dc189'] },
-  { id: 'blue', label: 'Blue', shades: ['#8fc0e0', '#7db2d8', '#a1cbe5', '#71a5cf', '#88bfd9'] },
-  { id: 'brown', label: 'Brown', shades: ['#c9a77f', '#bd9a72', '#d2b48f', '#b08c66', '#c5a182'] },
-  { id: 'sand', label: 'Sand', shades: ['#e8d59e', '#dfca8c', '#eedfb2', '#d7c081', '#e5d1a4'] },
-  { id: 'red', label: 'Red', shades: ['#de9482', '#d58475', '#e5a494', '#cb7668', '#dc8f88'] },
-  { id: 'purple', label: 'Purple', shades: ['#b7a1d7', '#aa92ce', '#c4b2df', '#9d84c4', '#b39dce'] },
-  { id: 'dark', label: 'Dark', shades: ['#6f7480', '#656a76', '#7a7f8a', '#5c616d', '#6d707d'] },
+  { id: 'grey', label: 'Grey', shades: ['#a2a4a7', '#97999d', '#acaeaf', '#8e9095', '#9e9f9d'] },
+  { id: 'green', label: 'Green', shades: ['#90a57e', '#849b74', '#9caf8a', '#77906b', '#8ca280'] },
+  { id: 'blue', label: 'Blue', shades: ['#87a7bc', '#7a9bb2', '#94b1c3', '#718fa9', '#82a4b5'] },
+  { id: 'brown', label: 'Brown', shades: ['#a6927a', '#9b876f', '#b09e86', '#8e7b67', '#a48e7c'] },
+  { id: 'sand', label: 'Sand', shades: ['#c5b892', '#baad85', '#cec2a0', '#b2a37d', '#c3b596'] },
+  { id: 'red', label: 'Red', shades: ['#b7897e', '#ae7e74', '#c1968b', '#a4726b', '#b78782'] },
+  { id: 'purple', label: 'Purple', shades: ['#a293b7', '#9788ad', '#ada0c1', '#8c7ea4', '#9e90af'] },
+  { id: 'dark', label: 'Dark', shades: ['#63656b', '#5a5d62', '#6c6e74', '#53555a', '#616268'] },
 ];
 const byId = new Map(TINTS.map(t => [t.id, t]));
 
