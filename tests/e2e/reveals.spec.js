@@ -135,6 +135,20 @@ test('reveals belong to their room and go with it', async ({ browser }) => {
   await expect(dm.locator('.toast', { hasText: 'once you unlock this room' })).toBeVisible();
   await dm.keyboard.press('Control+z');
   await expect(dm.locator('.popover .mon-row')).toContainText('Trapdoor');
-  await dm.evaluate(async id => (await import('/js/roomOps.js')).deleteRoom(id, 'second'), cid);
+
+  // ---- deleting the room from its tab: one plain question, nothing to type ----
+  const deleteRoom = async () => {
+    await dm.locator('.tab', { hasText: 'Cellar' }).click({ button: 'right' });
+    await dm.locator('.ctx-menu [data-a=delete]').click();
+    await expect(dm.locator('.ask')).toContainText('Are you sure you want to delete "Cellar"');
+    await expect(dm.locator('.ask input')).toHaveCount(0);
+  };
+  await deleteRoom();
+  await dm.locator('.ask [data-ask=cancel]').click();
+  expect(await dbRead(`campaigns/${cid}/rooms/second`)).not.toBeNull();
+  await deleteRoom();
+  if (process.env.SHOT) await dm.screenshot({ path: process.env.SHOT });
+  await agree(dm);
+  await expect.poll(() => dbRead(`campaigns/${cid}/rooms/second`)).toBeNull();
   await expect.poll(() => dbRead(`campaigns/${cid}/reveals`)).toBeNull();
 });
