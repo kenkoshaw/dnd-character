@@ -27,8 +27,8 @@
       another campaign is greyed with "In <name>: leave it first"
 - [ ] Lobby shows "In <campaign>" with Open and Leave; Leave frees it; it can join another
 - [ ] Only the owner sees "Dungeon Master" in the role picker; ⏏ opens it for everyone
-- [ ] DM ⚙ roster: Remove from campaign → player back to the Join dialog, character still in
-      their lobby as Free; hide/unhide and ↻ still work
+- [ ] Remove from campaign (DM, on a character's board and in the ⚙ roster): asks first → token gone, player back at the
+      Join dialog, which says so and still does after a reload; character still in their lobby as Free; joining again works; hide/unhide and ↻ still work
 - [ ] DM edits to a member (↻ resync) land; a second player can't move someone else's token
 - [ ] ⌂ Lobby leaves the board (no buttons, tooltips or banner left behind)
 - [ ] Delete campaign from the lobby (type the name) → gone from the lobby; its

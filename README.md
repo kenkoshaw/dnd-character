@@ -31,8 +31,9 @@ to click, step by step.
 - Players open that link and go straight onto the board as their own character.
   They are asked only when several of their characters could be meant (or they
   have none yet). Only the campaign's owner is offered Dungeon Master, or one
-  of their own characters; ⌂ (top right) goes back to the lobby. In ⚙ Settings the DM
-  can hide a character or remove it from the campaign (it stays with its player).
+  of their own characters; ⌂ (top right) goes back to the lobby. The DM can take a
+  character out with **Remove from campaign**, on its board (click its token) or in ⚙ Settings, where it
+  can also be hidden. The player is told, keeps the character, and can join again with the invite link.
 - DM: upload map → the app looks for the grid printed on it, and for black walls on a light floor, and shows both over the
   picture: the grid in blue, walls in red, doors and windows in orange (closed; click one to leave it out, or untick
   them; they all become plain walls, and **Window** in the wall tool turns one into a window). **Keep** them, **Adjust** the lines, or **Undo and start from scratch**. It needs straight lines (a picture turned by a degree or more

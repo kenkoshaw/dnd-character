@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, testMapPng, charactersOf, agree, MAP } from './helpers.js';
+import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, testMapPng, charactersOf, agree, clickMap, MAP } from './helpers.js';
 
 const SHEET = JSON.parse(readFileSync(new URL('../fixtures/ddb/seth.json', import.meta.url)));
 // D&D Beyond is never called: the proxy's answer comes from the fixture.
@@ -138,5 +138,42 @@ test('opening a campaign: players go straight in as their own character, the own
   await player.goto('/?emu#/');
   await createCharacter(player, 'Willow');
   await joinCampaign(player, link, 'Willow');
+  expect(errors).toEqual([]);
+});
+
+test('the DM removes a character from its board: the player is told, and comes back only by choice', async ({ browser }) => {
+  const { dm, player, errors } = await openTwo(browser);
+  await signUp(dm, 'Dana DM');
+  const link = await createCampaign(dm, 'Removing');
+  await signUp(player, 'Pat Player');
+  await createCharacter(player, 'Thorn');
+  await joinCampaign(player, link, 'Thorn');
+  const token = dm.locator('#characters .token'), board = dm.locator('#side .board');
+  const thorn = { x: 8.5 * MAP.cell, y: 6.5 * MAP.cell }; // the start tile
+
+  await clickMap(player, thorn.x, thorn.y);
+  await expect(player.locator('#side .board')).toContainText('Thorn');
+  await expect(player.getByRole('button', { name: 'Remove from campaign' })).toHaveCount(0); // the DM's only
+
+  await clickMap(dm, thorn.x, thorn.y);
+  const remove = board.getByRole('button', { name: 'Remove from campaign' });
+  await remove.click();
+  await expect(dm.locator('.ask')).toContainText('Remove Thorn from this campaign?');
+  await dm.locator('.ask [data-ask=cancel]').click();
+  await expect(token).toHaveCount(1);
+  await remove.click();
+  await agree(dm);
+  await expect(token).toHaveCount(0);
+  await expect(board).toHaveCount(0);
+  await expect(player.locator('#roleNote')).toHaveText('Thorn was removed from this campaign.');
+
+  // a reload doesn't walk Thorn back in; picking them does
+  await player.reload();
+  await expect(player.locator('.role-row.free', { hasText: 'Thorn' })).toBeVisible();
+  await player.waitForTimeout(400);
+  await expect(token).toHaveCount(0);
+  await player.locator('.role-row.free', { hasText: 'Thorn' }).click();
+  await expect(player.locator('#rail')).toBeVisible();
+  await expect(token).toHaveCount(1);
   expect(errors).toEqual([]);
 });

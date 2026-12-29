@@ -1,11 +1,12 @@
 import * as store from '../store.js';
 import { ctx, toast } from '../campaign.js';
 import { esc } from './esc.js';
-import { askConfirm, askText } from './ask.js';
+import { askText } from './ask.js';
 import { ddbEnabled, syncCharacter } from '../ddbSync.js';
 import { deleteCampaign } from '../accountOps.js';
 import { autoDeath } from '../monsterOps.js';
 import { addInviteLink } from './inviteLink.js';
+import { removeCharacter } from './removeCharacter.js';
 
 export function showDmPanel(rail) {
   rail.closeExclusive();
@@ -55,14 +56,8 @@ export function showDmPanel(rail) {
         row.querySelector('span').innerHTML = `${esc(ch.name)}${ch.hidden ? ' (hidden)' : ''}`;
         row.querySelector('[data-a=hide]').textContent = ch.hidden ? 'unhide' : 'hide';
       };
-      // Removes the token; the character stays in its owner's account (a
-      // character made before accounts has nowhere else, so it is deleted).
       row.querySelector('[data-a=del]').onclick = async () => {
-        if (await askConfirm(ch.owner ? `Remove ${ch.name} from this campaign? The character stays with its player.`
-          : `Remove ${ch.name}? Nobody has claimed this character, so it is deleted.`, { ok: 'Remove' })) {
-          store.del(`campaigns/${ctx.cid}/characters/${id}`);
-          row.remove();
-        }
+        if (await removeCharacter(id, ch)) row.remove();
       };
       roster.appendChild(row);
     }
