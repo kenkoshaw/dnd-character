@@ -128,6 +128,40 @@ test('to a locked, fogged room: the player sees nothing until the DM reveals it'
   await expect(player.locator('.ctx-menu')).toContainText('Your character is in the dark');
   await player.keyboard.press('Escape');
   await player.mouse.click(open.x, open.y);
+  // the DM moves it on, in the dark there and to another dark room, and undoes that: no second dark screen
+  await dbPut(`${base}/maps/cave`, { ...plain, name: 'Cave', walls: null });
+  await dbPut(`${base}/rooms/cave`, { name: 'Cave', unlocked: false, order: 6 });
+  await player.evaluate(() => {
+    window.again = 0;
+    new MutationObserver(() => { if (document.querySelector('#dark:not(.looking)') || !document.querySelector('#dark')) window.again++; })
+      .observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+  });
+  const send = async (room, col, row) => {
+    await tab(room).click();
+    const p = await mapPoint(dm, middle(col, row).x, middle(col, row).y);
+    await dm.mouse.click(p.x, p.y, { button: 'right' });
+    await dm.locator('.ctx-menu').getByText('Move Thorn here').click();
+  };
+  const where = async () => { const t = await thorn(); return [t.room, t.dark, ...cellAt(t.positions[t.room])]; };
+  await expect(dm.locator('.toast', { hasText: 'went through a portal' })).toHaveCount(0, { timeout: 10000 });
+  await tab('Quibble Crypt').click();
+  await settled(dm);
+  await send('Quibble Crypt', 6, 6);
+  await expect.poll(where).toEqual(['crypt', 'crypt', 6, 6]);
+  await tab('Cave').click();
+  await settled(dm);
+  await send('Cave', 9, 9);
+  await expect.poll(where).toEqual(['cave', 'cave', 9, 9]);
+  await player.waitForTimeout(500);
+  await dm.keyboard.press('Control+z');
+  await expect.poll(where).toEqual(['crypt', 'crypt', 6, 6]);
+  await dm.keyboard.press('Control+z');
+  await expect.poll(where).toEqual(['crypt', 'crypt', 4, 4]);
+  await player.waitForTimeout(500);
+  expect(await player.evaluate(() => window.again)).toBe(0);
+  await expect(player.locator('#dark.looking')).toBeVisible();
+  await expect(dm.locator('.toast', { hasText: 'went through a portal' })).toHaveCount(0);
+  await tab('test-map').click();
   // unlocked but fogged, and with another part of it revealed: one more tab, and nothing about Thorn
   await dbPut(`${base}/rooms/crypt/unlocked`, true);
   await expect(player.locator('#tabs .tab')).toHaveCount(2);

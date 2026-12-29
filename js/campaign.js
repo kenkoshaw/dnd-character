@@ -234,7 +234,7 @@ export function enterCampaign(root, cid, meta) {
   ctx.inDark = null;
   const darkScreen = createDarkScreen();
   let darkTimer = null, wasLooking = null; // the room to go back to for looking round
-  let darkPlace = null;  // where my character is in the dark
+  let darkAt = null;     // {place, room}: where my character is in the dark
   let lockedIn = null;   // the locked room my character is in
   let arriving = null;   // the room that opens round my character: light spreads from it
   ctx.unsubs.push(() => clearTimeout(darkTimer));
@@ -256,10 +256,11 @@ export function enterCampaign(root, cid, meta) {
     if (me) ctx.inDark = darkScreen.phase(darkWatch.check(ctx.role.charId, me, charRoom), place);
     else { darkWatch.stop(); darkScreen.reset(); ctx.inDark = null; }
     clearTimeout(darkTimer);
+    const cameFrom = darkAt;
+    darkAt = ctx.inDark ? { place, room: charRoom } : null;
     if (ctx.inDark === 'screen') { // an empty window, whatever tab was open: nothing tells where this is
       darkTimer = setTimeout(chooseView, darkScreen.left() + 20);
       if (!wasDark) wasLooking = ctx.viewMapId;
-      darkPlace = place;
       lockedIn = null;
       ctx.followedRoom = undefined; // go there once it is revealed
       showDark(viewport);
@@ -274,7 +275,8 @@ export function enterCampaign(root, cid, meta) {
       return;
     }
     showDark(null);
-    const canSee = wasDark && place === darkPlace; // not when it was taken back out
+    // Its place was revealed, or the DM moved it to a lit one there; not when it was taken back out.
+    const canSee = Boolean(cameFrom) && (place === cameFrom.place || (charRoom === cameFrom.room && charRoom !== wasLooking));
     if (canSee) newArea.outOfTheDark();
     // A room that is opened round my character is shown as one it walked into.
     const opened = me && visibleIds.includes(charRoom) && (canSee || lockedIn === charRoom);
@@ -440,10 +442,11 @@ function showDark(el, { looking = false } = {}) {
   el.appendChild(div);
 }
 
-// Tells the DM of characters that just came out of a portal into the dark.
+// Tells the DM of characters that just came out of a portal into the dark, not of
+// those moved on from one dark place to another.
 function tellOfArrivals(before, now) {
   for (const [id, ch] of Object.entries(now)) {
-    if (!before[id] || !cameInDark(ch, ch.room) || before[id].dark === ch.dark) continue;
+    if (!before[id] || !cameInDark(ch, ch.room) || cameInDark(before[id], before[id].room)) continue;
     const unlocked = ctx.rooms.find(r => r.id === ch.room)?.unlocked;
     toast(`${ch.name} went through a portal to ${roomName(ch.room)} and can't see anything. ${unlocked ? 'Reveal their square' : 'Unlock the room and reveal their square'} to show it.`, 9000);
   }

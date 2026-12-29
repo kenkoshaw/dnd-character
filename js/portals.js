@@ -144,12 +144,15 @@ export function isLit({ unlocked, grid, revealed, pos }) {
 // open rooms to look round in until the character can see.
 export const DARK_MS = 7000;
 export function createDarkScreen({ ms = DARK_MS, now = () => performance.now() } = {}) {
-  let at = null, until = 0; // the spot this is about
+  let at = null, until = 0; // the dark spot it stands on
   return {
     // dark: can't the character see now? place: where it stands, as a string.
     // → 'screen' | 'looking' | null
     phase(dark, place) {
-      if (dark && place !== at) { at = place; until = now() + ms; }
+      if (dark) {
+        if (at === null) until = now() + ms; // from one dark place to another: no second screen
+        at = place;
+      }
       if (place !== at || (!dark && now() >= until)) at = null;
       return at === null ? null : now() < until ? 'screen' : 'looking';
     },

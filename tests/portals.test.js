@@ -123,6 +123,11 @@ test('in the dark: the dark screen for a while, then looking round, until the ch
   assert.equal(dark.phase(true, 'cave'), 'screen');
   time = 250;
   assert.equal(dark.phase(true, 'cave'), 'looking');
-  assert.equal(dark.phase(true, 'attic'), 'screen', 'on through another portal');
+  assert.equal(dark.phase(true, 'attic'), 'looking', 'moved on in the dark: not shown again');
+  assert.equal(dark.phase(false, 'attic'), null);
+  assert.equal(dark.phase(true, 'cellar'), 'screen', 'into the dark once more, after seeing');
+  time = 300;
+  assert.equal(dark.phase(true, 'attic'), 'screen');
+  assert.equal(dark.left(), 50, 'moved on meanwhile: it does not start again');
   assert.equal(dark.phase(false, 'hall'), null, 'taken back out: no waiting');
 });

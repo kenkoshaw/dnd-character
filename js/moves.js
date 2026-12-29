@@ -3,6 +3,7 @@
 import * as store from './store.js';
 import { ctx, toast, fallbackRoom } from './campaign.js';
 import { createUndoStack, undoWrite, moveUpdate, roomOf, visibleRoomIds } from './rooms.js';
+import { cameInDark } from './portals.js';
 import { myMove, spendMove } from './battleOps.js';
 
 const history = createUndoStack(20);
@@ -22,9 +23,11 @@ export async function moveCharacter(charId, room, x, y, cost = 0) {
   const ch = ctx.characters[charId];
   const from = roomOf(ch, fallbackRoom());
   const pos = from ? ch?.positions?.[from] : null;
-  await store.patch(`campaigns/${ctx.cid}/characters/${charId}`, moveUpdate(room, x, y, ch?.dark === room ? room : null));
+  // Out of one dark place, into the next: its player's browser says when it can see (createDarkWatch).
+  const dark = cameInDark(ch, from);
+  await store.patch(`campaigns/${ctx.cid}/characters/${charId}`, moveUpdate(room, x, y, dark ? room : null));
   if (cost) await spendMove(cost);
-  if (pos) recordMove({ kind: 'char', id: charId, label: ch.name, before: { room: from, x: pos.x, y: pos.y }, cost });
+  if (pos) recordMove({ kind: 'char', id: charId, label: ch.name, before: { room: from, x: pos.x, y: pos.y, dark }, cost });
 }
 
 export async function undoLastMove() {

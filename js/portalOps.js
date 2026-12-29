@@ -127,7 +127,7 @@ export async function goThrough(portal, mapId, { charId, monsterId, entry }) {
 // The DM sends a character through a portal of room `mapId`, from wherever it stands.
 export function sendThrough(portal, mapId, charId) {
   const ch = ctx.characters[charId], room = roomOf(ch, fallbackRoom()), pos = ch?.positions?.[room];
-  return goThrough(portal, mapId, { charId, entry: pos && { kind: 'char', id: charId, label: ch.name, before: { room, x: pos.x, y: pos.y }, cost: 0 } });
+  return goThrough(portal, mapId, { charId, entry: pos && { kind: 'char', id: charId, label: ch.name, before: { room, x: pos.x, y: pos.y, dark: cameInDark(ch, room) }, cost: 0 } });
 }
 
 async function sendCharacter(id, room, at, { grid, revealed }, entry) {
