@@ -196,7 +196,6 @@ button { cursor: pointer; }
 #walls .wall-preview { stroke: #ff8f80; stroke-width: 6; opacity: .9; }
 #walls .wall-preview.pane { stroke: #fff08a; }
 #walls .wall-preview.erase { stroke: #fff; stroke-dasharray: 6 8; }
-#walls .wall-dot { fill: #ffc46b; }
 #portals { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
 #portals path { fill: none; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 #portals path:first-child { stroke-width: 7; }

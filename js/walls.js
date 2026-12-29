@@ -408,28 +408,26 @@ export function wallChanges(keys, { walls, windows, kind = true, erase = false, 
   return out;
 }
 
-// Its press-hold-pull:
-
-// Which way the wall runs from its start corner: the axis the pointer is
-// further along, 'h' (a wall running across) or 'v' (running down). null
-// within a quarter square of the corner. The axis is free to change for as
-// long as the pull lasts; `current` (the axis so far) holds until the other
-// one leads by over a tenth of a square, so the wall doesn't flicker along
-// the diagonal.
-export function pullAxis(startCorner, p, grid, current = null) {
-  const c = cornerPoint(startCorner, grid);
-  const dx = Math.abs(p.x - c.x), dy = Math.abs(p.y - c.y);
-  if (Math.max(dx, dy) <= grid.cellPx / 4) return null;
-  const slack = grid.cellPx / 10;
-  if (current === 'h') return dy > dx + slack ? 'v' : 'h';
-  if (current === 'v') return dx > dy + slack ? 'h' : 'v';
-  return dx >= dy ? 'h' : 'v';
-}
-
-// The corner the wall runs to: the one nearest the pointer along the
-// axis, on the start corner's line.
-export function pullEnd(startCorner, axis, p, grid) {
-  return axis === 'h'
-    ? { col: Math.round((p.x - grid.offX) / grid.cellPx) + 0, row: startCorner.row }
-    : { col: startCorner.col, row: Math.round((p.y - grid.offY) / grid.cellPx) + 0 };
+// Its press-hold-pull. The edge that was pressed is always part of the wall. Pulled
+// along its own line, the wall grows that way from it; pulled across, it turns the
+// corner at the end nearest the press and runs on that way.
+//   start    the edge pressed; from: where on it; p: the pointer now (world points)
+//   current  the way it ran so far, 'h' or 'v': it holds until the other one leads by
+//            over a tenth of a square, so the wall doesn't flicker along the diagonal
+// → { axis: 'h' | 'v', keys }
+export function pullWall(start, from, p, grid, current = null) {
+  const { kind, col, row } = parseEdgeKey(start), across = kind === 'h', s = grid.cellPx;
+  const inGrid = q => ({ x: (q.x - grid.offX) / s, y: (q.y - grid.offY) / s });
+  const to = inGrid(p), at = across ? col : row, line = across ? row : col;
+  const along = across ? to.x : to.y, off = across ? to.y : to.x;
+  const past = Math.max(0, at - along, along - at - 1), aside = Math.abs(off - line); // squares beyond its end, and away from its line
+  const turned = current !== null && current !== kind;
+  const turn = turned ? past <= aside + 0.1 : aside > past + 0.1;
+  const corner = (a, l) => (across ? { col: a, row: l } : { col: l, row: a });
+  if (!turn) {
+    const lo = Math.min(at, Math.round(along)), hi = Math.max(at + 1, Math.round(along));
+    return { axis: kind, keys: wallKeysBetween(corner(lo, line), corner(hi, line)) };
+  }
+  const pressed = inGrid(from), end = (across ? pressed.x : pressed.y) - at < 0.5 ? at : at + 1;
+  return { axis: across ? 'v' : 'h', keys: [start, ...wallKeysBetween(corner(end, line), corner(end, Math.round(off)))] };
 }
