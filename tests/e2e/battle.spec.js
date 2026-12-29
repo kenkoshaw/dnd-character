@@ -79,8 +79,8 @@ test('battle: initiative, turn order, movement budget, undo, dash, confirm, end 
   await drag(player, centre(10, 6), centre(16, 6));
   await expect(player.locator('#battle .battle-move')).toHaveText('Moved 30 of 30 ft');
   expect(await cellOfChar()).toEqual([14, 6]);
-  // nothing left
-  await drag(player, centre(14, 6), centre(15, 6));
+  // nothing left (it stopped on the far side of its square: taken hold of there)
+  await drag(player, { x: 14.8 * MAP.cell, y: 6.5 * MAP.cell }, centre(16, 6));
   await expect(player.locator('.toast').last()).toHaveText('You have no movement left this turn.');
   expect(await cellOfChar()).toEqual([14, 6]);
 
