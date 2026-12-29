@@ -176,7 +176,8 @@ export function joinOptions(myChars, cid, memberIds, campaignNames) {
 //   roles, hidden   from roleChoices; options from joinOptions; unowned ids
 //   remembered      the character this browser last played here
 //   mayJoin         false after the DM took a character off the board, so it
-//                   doesn't walk straight back in
+//                   doesn't walk straight back in. Nor does the remembered one:
+//                   it was here and is out now, so coming back is asked
 // → { enter: role } | { join: charId } | null (ask)
 // Only the owner is asked for a role: a player is their own character, and is
 // asked only when several of theirs could be meant.
@@ -188,7 +189,7 @@ export function directRole({ isOwner, roles, hidden, options, unowned, remembere
   const last = roles.find(r => r.charId === remembered);
   if (last) return enter(last);
   if (roles.length || hidden.length || unowned.length) return null;
-  return mayJoin && free.length === 1 ? { join: free[0].id } : null;
+  return mayJoin && free.length === 1 && free[0].id !== remembered ? { join: free[0].id } : null;
 }
 
 // Legacy characters on this board that anyone may claim with "This is mine".

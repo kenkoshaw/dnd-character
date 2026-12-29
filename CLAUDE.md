@@ -99,6 +99,7 @@ python3 -m http.server 8080                            # serve the site; there i
 | The tutorial's pop-ups | `js/tour.js` (the steps, and which comes next), `js/ui/tour.js` (showing and pointing), `examples/` (the pictures it offers) |
 | "New version, click to reload" | `js/version.js` (which release runs, what to fetch), `js/ui/updateNotice.js` |
 | Keys of actions | `js/actionKeys.js` (which action has which), `pressAction` in `js/ui/tokenBoard.js`, `hold` in `js/tools/attackTool.js` |
+| The DM taking a character out | `js/ui/removeCharacter.js`; what the player sees: `watchKick` in `js/campaign.js`, `js/ui/rolePopup.js` |
 | D&D Beyond | `js/ddb.js` (maths), `js/ddbSync.js` (network), `workers/ddb-proxy/` |
 
 ## Database

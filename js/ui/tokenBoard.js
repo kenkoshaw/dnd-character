@@ -20,6 +20,7 @@ import { changeMonsterHp, killMonster } from '../monsterOps.js';
 import { walkSpeed } from '../battle.js';
 import { showCharacterPanel } from './characterPanel.js';
 import { createConditionList } from './conditionList.js';
+import { removeCharacter } from './removeCharacter.js';
 
 const SECTIONS = [['A', 'Actions'], ['BA', 'Bonus Actions'], ['R', 'Reactions'], ['S', 'Other']];
 const ALSO = 'Dash, Disengage, Dodge, Help, Hide, Ready, Search, Use an Object';
@@ -141,7 +142,8 @@ function characterHtml(who, ch) {
     ${SECTIONS.map(section).join('')}
     ${linked ? `<div class="help">From D&D Beyond · synced ${esc(ago(d.syncedAt))}</div>` : ''}
     ${isDm() ? '<button data-b="place">Move to…</button>' : ''}
-    ${mine ? '<button data-b="edit">Edit my character</button>' : ''}`;
+    ${mine ? '<button data-b="edit">Edit my character</button>' : ''}
+    ${isDm() ? '<button class="danger" data-b="remove">Remove from campaign</button>' : ''}`;
 }
 
 // ---- monsters ----
@@ -261,6 +263,7 @@ function bind(rail, el, who, openMonsters, trySize) {
   if (who.kind === 'char') {
     on('edit', () => showCharacterPanel(rail, who.id));
     on('place', () => ctx.placeCharacter?.(who.id));
+    on('remove', () => { const ch = find(who); if (ch) removeCharacter(who.id, ch); });
     return;
   }
   if (!isDm()) return;

@@ -12,11 +12,12 @@ import { createCampaignResolver, joinCampaign, claimCharacter } from '../account
 // "This is mine" on characters nobody has claimed yet.
 // auto: skip the questions when there is only one answer (accounts.js
 // directRole); mayJoin: that may also bring the user's one free character.
-export function showRolePopup(root, cid, onRole, { auto = true, mayJoin = false } = {}) {
+// note: a line at the top, such as why they are back here.
+export function showRolePopup(root, cid, onRole, { auto = true, mayJoin = false, note = '' } = {}) {
   root.querySelector('.modal-backdrop')?.remove(); // never stack two popups
   const wrap = document.createElement('div');
   wrap.className = 'modal-backdrop';
-  wrap.innerHTML = `<div class="modal"><div id="roleBody"><p class="help">Loading…</p></div>
+  wrap.innerHTML = `<div class="modal">${note ? `<p id="roleNote"><b>${esc(note)}</b></p>` : ''}<div id="roleBody"><p class="help">Loading…</p></div>
     <p class="err" id="roleErr"></p></div>`;
   root.appendChild(wrap);
   const err = wrap.querySelector('#roleErr');

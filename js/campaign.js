@@ -531,10 +531,11 @@ function watchKick(root, charId) {
       unsub();
       // If the whole campaign is gone (DM deleted it), go home — a role popup
       // on a dead campaign only offers zombie slots.
-      store.readOnce(`campaigns/${ctx.cid}/meta`).then(meta => {
+      const { cid } = ctx, reason = kickReason(ch);
+      Promise.all([store.readOnce(`campaigns/${cid}/meta`), store.readOnce(`characters/${charId}/name`)]).then(([meta, name]) => {
+        if (ctx.cid !== cid) return; // left meanwhile
         if (!meta) { location.hash = ''; return; }
-        toast('Your character is gone — pick a role.');
-        pickRole(root);
+        pickRole(root, { note: `${name || 'Your character'} was ${reason === 'hidden' ? 'hidden by the Dungeon Master' : 'removed from this campaign'}.` });
       });
     }
   });

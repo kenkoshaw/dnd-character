@@ -214,6 +214,8 @@ test('directRole: players are their own character, only the owner is asked', () 
   assert.deepEqual(directRole({ ...none, roles: [a, b], remembered: 'b' }), { enter: b });
   assert.deepEqual(directRole({ ...none, options: [free('z'), { id: 'y', free: false }] }), { join: 'z' });
   assert.equal(directRole({ ...none, options: [free('z')], mayJoin: false }), null); // just removed by the DM
+  assert.equal(directRole({ ...none, options: [free('z')], remembered: 'z' }), null); // removed, then the page reloaded
+  assert.deepEqual(directRole({ ...none, options: [free('z')], remembered: 'y' }), { join: 'z' });
   assert.equal(directRole({ ...none, options: [free('z'), free('y')] }), null);
   assert.equal(directRole({ ...none, options: [free('z')], hidden: [a] }), null);
   assert.equal(directRole({ ...none, options: [free('z')], unowned: ['old'] }), null); // may want to claim it
