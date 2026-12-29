@@ -68,3 +68,20 @@ export async function processHandoutImage(file) {
   if (!out) throw new Error('Could not make this picture small enough. Try another one.');
   return { image: out.b64, thumb: encode(img, 120, 'image/jpeg', 0.7, '#14141a').b64 };
 }
+
+// The pixels of a stored map ({b64, w, h}), at most maxSide long, for the finder (mapFinder.js).
+// → { data, width, height, scale: its pixels per pixel of the map }
+export async function mapPixels(image, maxSide) {
+  const img = new Image();
+  img.src = image.b64;
+  await img.decode();
+  const scale = Math.min(1, maxSide / Math.max(image.w, image.h));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.floor(image.w * scale); canvas.height = Math.floor(image.h * scale);
+  const g = canvas.getContext('2d', { willReadFrequently: true });
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.drawImage(img, 0, 0, image.w * scale, image.h * scale);
+  const { data, width, height } = g.getImageData(0, 0, canvas.width, canvas.height);
+  return { data, width, height, scale };
+}

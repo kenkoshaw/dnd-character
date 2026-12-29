@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { signUp, testMapPng, clickMap, mapPoint, MAP } from './helpers.js';
+import { signUp, fromScratch, testMapPng, clickMap, mapPoint, MAP } from './helpers.js';
 
 test('start tile is highlighted in the setup step', async ({ page }) => {
   const errors = [];
@@ -9,6 +9,7 @@ test('start tile is highlighted in the setup step', async ({ page }) => {
   await page.locator('#lbCampName').press('Enter');
   await page.locator('#suFile').setInputFiles({ name: 'test-map.png', mimeType: 'image/png', buffer: testMapPng() });
   await page.locator('#rcCreate').click();
+  await fromScratch(page);
   await clickMap(page, 600, 100);
   await clickMap(page, 1100, 600);
   await page.locator('#calOk').click();

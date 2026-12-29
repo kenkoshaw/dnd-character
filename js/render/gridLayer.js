@@ -11,7 +11,7 @@ export function createGridLayer(worldEl) {
     if (!grid || grid.visible === false || !(grid.cellPx > 0)) return;
     g.strokeStyle = grid.color || '#000000';
     g.globalAlpha = grid.opacity ?? 0.4;
-    g.lineWidth = 1;
+    g.lineWidth = grid.width || 1;
     g.beginPath();
     const startX = ((grid.offX % grid.cellPx) + grid.cellPx) % grid.cellPx;
     const startY = ((grid.offY % grid.cellPx) + grid.cellPx) % grid.cellPx;

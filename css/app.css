@@ -238,6 +238,11 @@ button { cursor: pointer; }
 .modal input { margin-bottom: 2px; }
 .popover .help b, .modal .help b { color: #ddd; }
 
+#foundWalls { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+#foundWalls path { fill: none; stroke: #ff2a2a; stroke-width: 5; stroke-linecap: round; opacity: .85; vector-effect: non-scaling-stroke; }
+#foundWalls .doors { stroke: #ff9d00; }
+#foundWalls .out { stroke-width: 2; stroke-dasharray: 3 6; opacity: .6; }
+
 .start-tile { position: absolute; background: rgba(80, 200, 120, .3); border: 3px solid #50c878; border-radius: 2px; pointer-events: none; z-index: 12; }
 .fog-brush { position: absolute; background: rgba(255, 214, 60, .25); border: 2px solid rgba(255, 214, 60, .7); border-radius: 2px; pointer-events: none; z-index: 12; }
 .fog-brush.reveal { background: rgba(80, 200, 120, .25); border-color: rgba(80, 200, 120, .75); }

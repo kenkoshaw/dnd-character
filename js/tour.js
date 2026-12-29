@@ -22,6 +22,8 @@ const has = sel => s => s.has(sel);
 const more = key => s => s[key] > s.since[key];
 const rail = name => `#rail [aria-label="${name}"]`;
 const top = name => `#topbar [aria-label="${name}"]`;
+const LINING = ['#calFinding', '#calKeep', '#calOk']; // the first steps of lining up the grid
+const lining = s => LINING.some(s.has);
 const AIMING = '#viewport.aiming'; // something is on the pointer: keep off the map
 const POPUP_ROOM = 262; // the skill window opens beside the board
 
@@ -41,13 +43,17 @@ export const DM_STEPS = [
     text: 'Choose a picture of your map, with square grid lines on it. No map at hand? Use ours.',
     target: '#suFile', views: [{ if: '#suContinue', target: '#suContinue', text: 'Your map is already here. Click to carry on with it.' }],
     example: { file: 'examples/map.png', into: '#suFile', label: 'Use the example map' },
-    when: s => s.setup, until: s => s.has('.rect-stage') || s.has('#calOk') },
+    when: s => s.setup, until: s => s.has('.rect-stage') || lining(s) },
   { id: 'crop', chapter: 'Your map', title: 'Crop it',
     text: 'Drag across the part you want to play on. To use all of it, leave it as it is.',
-    target: '.rect-stage', next: true, when: has('.rect-stage'), until: has('#calOk'), lost: 'upload' },
+    target: '.rect-stage', next: true, when: has('.rect-stage'), until: lining, lost: 'upload' },
   { id: 'room', must: true, chapter: 'Your map', title: 'Create the room',
     text: 'Each map is a room. Give it a name, then click <b>Create room</b>.',
-    target: '#rcCreate', when: has('.rect-stage'), until: has('#calOk'), lost: 'upload' },
+    target: '#rcCreate', when: has('.rect-stage'), until: lining, lost: 'upload' },
+  { id: 'found', must: true, chapter: 'Your map', title: 'Check the lines',
+    text: 'It found the squares in your picture: the blue lines should lie on top of them. Red lines are walls it saw. All good? Click <b>Keep</b>. If not, click <b>Adjust</b>, or start from scratch.',
+    target: '#calKeep', views: [{ if: '#calFinding', target: '#calFinding', text: 'One moment: it is looking for the squares in your picture.' }],
+    when: s => s.has('#calFinding') || s.has('#calKeep'), until: s => !s.has('#calFinding') && !s.has('#calKeep') },
   { id: 'points', must: true, chapter: 'Your map', title: 'Line up the squares', corner: true,
     text: 'Now click <b>OK</b>.', target: '#calOk',
     views: [{ if: '#calOk:disabled', target: '#mapImg', text: 'Click a corner where two grid lines cross. Then click another one, far away and diagonally. Scroll to zoom in.' }],
@@ -124,7 +130,7 @@ export const DM_STEPS = [
     text: 'That’s all you need for a first game. Would you like a quick look at the extras?', choice: 'Show me the extras' },
 
   { id: 'walls', chapter: 'Extras', title: 'Walls', text: 'They stop tokens, attacks and torchlight. Only you see them. Click one again to take it down, like a door. In the bar below, <b>Window</b> puts up one that lets light through, and <b>Portal</b> links two of them.', target: rail('Walls') },
-  { id: 'grid', chapter: 'Extras', title: 'Line up the grid again', text: 'Squares a little off? Redo them here at any time. Fog, walls and tokens keep their place.', target: rail('Calibrate grid') },
+  { id: 'grid', chapter: 'Extras', title: 'Line up the grid again', text: 'Squares a little off? Find or redo them here at any time. Fog, walls and tokens keep their place.', target: rail('Calibrate grid') },
   { id: 'startTile', chapter: 'Extras', title: 'Move the start', text: 'Choose another square where characters who join or come into this room appear.', target: rail('Start tile') },
   { id: 'tints', chapter: 'Extras', title: 'Colour the floor', text: 'Paint water, grass or stone onto a plain map.', target: rail('Tint squares') },
   { id: 'spells', chapter: 'Extras', title: 'Spells that stay', text: 'Put a web, a wall of fire or a cloud on the map until it ends.', target: rail('Lingering spells') },

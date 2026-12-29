@@ -32,6 +32,13 @@ test('grid lines that don’t fit lead round the grid steps again; lines that do
   assert.equal(next(DM_STEPS, 'again', state(['#tNext'], { setup: true })), 'check2');
 });
 
+test('a grid that was found goes on to the start tile, one that was not to the points', () => {
+  assert.equal(next(DM_STEPS, 'room', state(['#calFinding'], { setup: true })), 'found');
+  assert.equal(next(DM_STEPS, 'found', state(['#calSave'], { setup: true })), 'start');
+  assert.equal(next(DM_STEPS, 'found', state(['#calOk'], { setup: true })), 'points');
+  assert.equal(next(DM_STEPS, 'found', state(['#tNext'], { setup: true })), 'check');
+});
+
 test('skipping the NPC leaves out what needs one', () => {
   assert.equal(next(DM_STEPS, 'form', state()), 'reveal');
   assert.equal(next(DM_STEPS, 'form', state([], { kinds: 1 })), 'open');

@@ -1,6 +1,6 @@
 // Lining up the grid: with another tool on, and again on a map that is in use.
 import { test, expect } from '@playwright/test';
-import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, clickMap, dragMap, testMapPng, MAP, dbRead, dbPut } from './helpers.js';
+import { openTwo, fromScratch, signUp, createCharacter, createCampaign, joinCampaign, clickMap, dragMap, testMapPng, MAP, dbRead, dbPut } from './helpers.js';
 
 const at = n => n * MAP.cell;
 const mapsOf = link => `campaigns/${link.split('#/c/')[1]}/maps`;
@@ -25,7 +25,7 @@ for (const tool of ['wall', 'measure']) {
     await page.locator('#tabs .add').click();
     await (await chooser).setFiles({ name: 'cellar.png', mimeType: 'image/png', buffer: testMapPng() });
     await page.locator('#rcCreate').click();
-    await expect(page.locator('.popover h3')).toHaveText('Calibrate grid');
+    await fromScratch(page);
     await expect(page.locator('#toolopts')).toHaveCount(0); // the tool is put away
 
     await dragMap(page, { x: 300, y: 300 }, { x: 420, y: 340 }); // looking around draws nothing
@@ -68,7 +68,7 @@ test('the grid of a map in use is lined up again: everything keeps its place, an
   const open = () => dm.getByRole('button', { name: 'Calibrate grid' }).click();
   for (const away of [() => dm.keyboard.press('Escape'), () => dm.locator('#calCancel').click()]) {
     await open();
-    await expect(dm.locator('.popover h3')).toHaveText('Calibrate grid');
+    await expect(dm.locator('#calKeep')).toBeVisible();
     expect(await dm.locator('#rail').evaluate(el => el.inert)).toBe(true);
     await away();
     await expect(dm.locator('.popover')).toHaveCount(0);
@@ -80,6 +80,7 @@ test('the grid of a map in use is lined up again: everything keeps its place, an
   await dm.keyboard.press('w');
   await dm.keyboard.press('g');
   await expect(dm.locator('#rail [data-tool].active')).toHaveAttribute('data-tool', 'move');
+  await fromScratch(dm);
   await dm.keyboard.press('Control+z'); // not while the grid is being lined up
   await points(dm, [at(4), at(4)], [at(14), at(14)], 5, 5);
   await dm.locator('#tCell').fill('100');
@@ -146,6 +147,7 @@ test('the points take turns wherever the clicks are, and each can be dragged', a
   await signUp(page, 'Dana DM');
   await createCampaign(page, 'Turns');
   await page.keyboard.press('g');
+  await fromScratch(page);
   const spots = () => page.locator('.cal-marker').evaluateAll(all => all.map(m => [m.textContent, Math.round(parseFloat(m.style.left) / 50), Math.round(parseFloat(m.style.top) / 50)]));
   const click = async (x, y) => { await clickMap(page, at(x), at(y)); return spots(); };
   expect(await click(8, 4)).toEqual([['1', 8, 4]]);
@@ -166,6 +168,7 @@ test('W A S D shift the grid pixel by pixel while fine-tuning, and start no tool
   await dbPut(`${maps}/${Object.keys(await dbRead(maps))[0]}/grid`, { cellPx: 50, offX: 10, offY: 1, color: '#000000', opacity: 0.5, visible: false });
   await expect.poll(() => page.evaluate(async () => (await import('/js/campaign.js')).ctx.grid.offX)).toBe(10);
   await page.keyboard.press('g');
+  await fromScratch(page);
   await page.keyboard.press('d'); // not in this step
   await page.locator('#calSkip').click();
   const offsets = () => page.evaluate(() => ['#tOffX', '#tOffY'].map(s => Number(document.querySelector(s).value)));
@@ -179,6 +182,75 @@ test('W A S D shift the grid pixel by pixel while fine-tuning, and start no tool
   await expect(page.locator('#rail [data-tool].active')).toHaveAttribute('data-tool', 'move');
   await page.locator('#calSave').click();
   await expect.poll(saved).toMatchObject({ cellPx: 50, offX: 12, offY: 47, visible: true });
+  await expect(page.locator('.popover')).toHaveCount(0);
   await page.keyboard.press('w'); // the tools have their keys back
   await expect(page.locator('#rail [data-tool].active')).toHaveAttribute('data-tool', 'wall');
+});
+
+test('the grid and walls of a new map are found: kept, left out, undone, and found again on a map in use', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await signUp(page, 'Dana DM');
+  await page.locator('#lbCampName').fill('Found');
+  await page.locator('#lbCampName').press('Enter');
+  await page.locator('#suFile').setInputFiles(new URL('../../examples/map.png', import.meta.url).pathname); // 50 px squares
+  await page.locator('#rcCreate').click();
+  await expect(page.locator('.popover h3')).toHaveText('Grid found');
+  const drawn = name => page.locator(`#foundWalls .${name}`).evaluate(el => (el.getAttribute('d').match(/M/g) || []).length);
+  expect(await drawn('walls')).toBe(142);
+
+  // undone, then found again; a click leaves a wall out
+  await fromScratch(page);
+  expect(await drawn('walls')).toBe(0);
+  await page.locator('#calAuto').click();
+  await expect(page.locator('.popover h3')).toHaveText('Grid found');
+  await clickMap(page, 325, 100); // the top wall of the first room
+  await clickMap(page, 325, 300); // no wall there: nothing
+  expect([await drawn('walls'), await drawn('out')]).toEqual([141, 1]);
+
+  // adjusted: the walls go along, and the one left out stays out
+  await page.locator('#calAdjust').click();
+  await page.keyboard.press('d');
+  await page.waitForTimeout(700); // the lines rest: it looks again
+  expect([await drawn('walls'), await drawn('out')]).toEqual([141, 1]);
+  await page.keyboard.press('a');
+  await page.locator('#tNext').click();
+  await clickMap(page, 325, 725);
+  await page.locator('#calSave').click();
+  await page.locator('#suDone').click();
+  await page.getByRole('button', { name: 'Start playing' }).click();
+  await expect(page.locator('#foundWalls')).toHaveCount(0);
+
+  const maps = `campaigns/${page.url().split('#/c/')[1]}/maps`, id = Object.keys(await dbRead(maps))[0];
+  const room = async () => dbRead(`${maps}/${id}`);
+  await dbPut(`${maps}/${id}/walls/h_7_2`, 'window');
+  const first = await room();
+  expect(first.grid.cellPx).toBeCloseTo(50, 1);
+  expect(Object.keys(first.walls)).toHaveLength(141);
+  expect(first.walls.h_6_2).toBeUndefined();
+  expect(first.walls.h_8_2).toBe(true);
+
+  // Again, on the map in use: its own walls stay, no others unless asked for, and Ctrl+Z takes them back.
+  await page.keyboard.press('g');
+  await expect(page.locator('#cal_walls')).not.toBeChecked();
+  await page.locator('#cal_walls').check();
+  await page.locator('#calKeep').click();
+  await expect(page.locator('.popover')).toHaveCount(0);
+  await expect.poll(async () => Object.keys((await room()).walls).length).toBe(142);
+  expect((await room()).walls.h_7_2).toBe('window');
+  await page.keyboard.press('Control+z');
+  await expect.poll(async () => Object.keys((await room()).walls).length).toBe(141);
+  expect(await room()).toEqual(first);
+  expect(errors).toEqual([]);
+});
+
+test('no grid in the picture: straight on to doing it by hand', async ({ page }) => {
+  await signUp(page, 'Dana DM');
+  await page.locator('#lbCampName').fill('Plain');
+  await page.locator('#lbCampName').press('Enter');
+  await page.locator('#suFile').setInputFiles(new URL('../../examples/goblin.png', import.meta.url).pathname);
+  await page.locator('#rcCreate').click();
+  await expect(page.locator('.popover')).toContainText('No grid found for certain');
+  await expect(page.locator('#calOk')).toBeVisible();
+  await expect(page.locator('#calAuto')).toHaveCount(0);
 });

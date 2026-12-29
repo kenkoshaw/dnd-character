@@ -40,7 +40,9 @@
 - [ ] ⏏ Switch role with a panel open (⚙ Settings, 🧝) → the panel closes; nothing shows behind the role popup
 - [ ] ⚙ Settings shows the invite link with Copy link; it is the same link the setup wizard gave
 - [ ] Panels: text boxes and selects are dark like the rest of the board; the main button of each panel is blue
-- [ ] Map upload → calibrate (two clicks) → grid matches the map's printed grid
+- [ ] Map upload → "Grid found": blue lines on the map's printed grid, red walls, orange doors; clicking one leaves it out; Keep → start tile → they are walls
+- [ ] Undo and start from scratch → no lines, no walls; two clicks → grid matches the map's printed grid; Find it for me brings back what was found
+- [ ] A map without a grid goes straight to the two points; a sheet with two floors warns that their grids don't meet
 - [ ] Calibrate: the third click moves point 1 and the fourth point 2, wherever they are; dragging a point moves that one and the order stays
 - [ ] Calibrate, fine-tune step: W A S D move the lines one pixel up, left, down, right, held keys keep going, and no tool or attack starts
 - [ ] ▦ Calibrate grid (G) on a map in use: the other buttons are dimmed, Esc or Cancel changes nothing; after saving a slightly

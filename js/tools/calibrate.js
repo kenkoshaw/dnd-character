@@ -1,4 +1,9 @@
 import { calibrate, cellOf, cellRect } from '../geometry.js';
+import { toGray, detectGrid, detectWalls, gridsDisagree } from '../mapFinder.js';
+import { mapPixels } from '../imageUtil.js';
+import { nearestEdge } from '../walls.js';
+import { sameSquares } from '../regrid.js';
+import { createFoundWalls } from '../render/foundWalls.js';
 import * as store from '../store.js';
 import { ctx, toast } from '../campaign.js';
 import { saveGrid } from '../regridOps.js';
@@ -15,7 +20,16 @@ export async function calibrateRoom(rail, mapId) {
   if (map && rail === ctx.rail && ctx.viewMapId === mapId) openCalibration(rail, mapId, map);
 }
 
-// Full calibration flow for one map: place two points (pan/zoom stays free) →
+const KEEPS = `<p class="help">Fog, walls, tints and prepared reveals keep their place on the
+  picture and take the new squares there. Tokens don't move. Check the fog afterwards.</p>`;
+const APART = `<p class="help"><b>Parts of this picture have grids that don’t meet</b>, so one grid can’t fit
+  them all. Better: add each floor as a room of its own, cropped.</p>`;
+const FIND_PX = 1600; // the picture is made no larger than this for the finder
+const pause = () => new Promise(done => setTimeout(done, 30)); // lets the screen catch up
+
+// Full calibration flow for one map. The finder looks at the picture first
+// (mapFinder.js), and what it is sure of is shown to keep, to adjust (fine-tune) or
+// to undo. By hand: place two points (pan/zoom stays free) →
 // OK → tile counts → fine-tune → grid style → click start tile → save. A room that
 // has a start tile keeps it (the 🚩 tool moves it): it is saved after fine-tuning.
 // Runs as a popover + a click-vs-drag world handler. No tool is on meanwhile and
@@ -32,7 +46,7 @@ export function openCalibration(rail, mapId, map, onDone) {
   let start = null;
   if (map.startTile) { const r = cellRect(map.startTile.col, map.startTile.row, old); start = { x: r.x + r.w / 2, y: r.y + r.h / 2 }; }
   const startTile = () => (start ? cellOf(start.x, start.y, grid) : null);
-  let mode = 'clicks'; // 'clicks' → 'squares' → 'tune' → 'startTile'
+  let mode = 'finding'; // → 'found' (or 'clicks' → 'squares') → 'tune' → 'startTile'
   let active = true;
 
   // Calibrate against the bare map: hide the fog wash for the duration.
@@ -43,9 +57,99 @@ export function openCalibration(rail, mapId, map, onDone) {
   // pure noise. From the tune step on, lines are forced visible locally
   // whatever the synced flag says: you can't align lines you can't see.
   const redraw = () => {
-    if (mode === 'clicks' || mode === 'squares') ctx.layers.grid.draw(null, map.image.w, map.image.h);
+    drawWalls();
+    if (mode === 'finding' || mode === 'clicks' || mode === 'squares') ctx.layers.grid.draw(null, map.image.w, map.image.h);
+    // Blue: the picture's own lines are often black, and must show beside these.
+    else if (mode === 'found') ctx.layers.grid.draw({ ...grid, visible: true, color: '#0089e0', opacity: 0.9, width: Math.max(1.5, map.image.w / 900) }, map.image.w, map.image.h);
     else ctx.layers.grid.draw({ ...grid, visible: true }, map.image.w, map.image.h);
   };
+
+  // ---- what the finder sees ----
+  let picture = null; // { gray, scale }
+  let finding = null; // the squares it was sure of: { cellPx, offX, offY }
+  let failed = false; // it looked and found no grid
+  let apart = false;  // the picture holds grids that don't meet
+  const walls = {
+    layer: createFoundWalls(ctx.world.el, map.image),
+    walls: [], doors: [],                        // edge keys on `for`
+    for: null,                                   // the grid they were looked for on
+    out: new Set(),                              // the ones clicked away
+    use: { walls: !map.walls, doors: !map.walls }, // a room with walls of its own gets no others unasked
+  };
+  const wallsShown = () => ['found', 'tune', 'startTile'].includes(mode);
+  // The walls that saving puts up.
+  const chosenWalls = () => ['walls', 'doors'].flatMap(k => (walls.use[k] ? walls[k] : [])).filter(k => !walls.out.has(k));
+  function drawWalls() {
+    const on = k => (wallsShown() && walls.use[k] ? walls[k] : []), left = keys => keys.filter(k => !walls.out.has(k));
+    walls.layer.draw(grid, left(on('walls')), left(on('doors')), [...on('walls'), ...on('doors')].filter(k => walls.out.has(k)));
+  }
+  function findWalls() {
+    if (!picture || (walls.for && sameSquares(walls.for, grid))) return;
+    const { gray, scale } = picture;
+    const seen = detectWalls(gray, { cellPx: grid.cellPx * scale, offX: grid.offX * scale, offY: grid.offY * scale });
+    Object.assign(walls, { walls: [...seen.walls], doors: [...seen.openings], for: { ...grid } });
+  }
+  // The grid is being changed: once it rests, look for the walls again.
+  let waiting = null;
+  function gridMoved() {
+    redraw();
+    clearTimeout(waiting);
+    waiting = setTimeout(() => { if (active && mode === 'tune') { findWalls(); redraw(); wallChoices(); } }, 350);
+  }
+  async function find() {
+    try {
+      const pixels = await mapPixels(map.image, FIND_PX);
+      await pause();
+      if (!active) return;
+      const gray = toGray(pixels), { scale } = pixels, seen = detectGrid(gray);
+      picture = { gray, scale };
+      await pause();
+      if (!active) return;
+      if (seen.sure) {
+        const size = seen.cellPx / scale;
+        // A line within a hair of the picture's edge is the edge: no sliver of a square beside it.
+        const off = v => (v / scale < size / 50 || size - v / scale < size / 50 ? 0 : v / scale);
+        finding = { cellPx: size, offX: off(seen.offX), offY: off(seen.offY) };
+      }
+      apart = gridsDisagree(toGray(await mapPixels(map.image, 1000)));
+    } catch (err) { console.warn('Could not look for the grid', err); } // then it is done by hand
+    if (!active) return;
+    failed = !finding;
+    if (finding) showFound(); else { mode = 'clicks'; redraw(); render(); }
+  }
+  function showFound() {
+    clearMarkers();
+    Object.assign(grid, finding);
+    walls.use = { walls: !map.walls, doors: !map.walls };
+    walls.out.clear();
+    findWalls();
+    mode = 'found';
+    redraw(); render();
+  }
+  // Undo what it found: the grid of before, and no walls.
+  function startAgain() {
+    grid = { ...grid, cellPx: old.cellPx, offX: old.offX, offY: old.offY };
+    walls.use = { walls: false, doors: false };
+    mode = 'clicks';
+    redraw(); render();
+  }
+  // Ticks for the walls, in the steps where the grid can be seen.
+  function wallChoices(p = document.querySelector('#calWalls')) {
+    if (!p) return;
+    const tick = (k, text) => (walls[k].length ? `<label><input id="cal_${k}" type="checkbox" ${walls.use[k] ? 'checked' : ''} style="width:auto"> ${text}</label>` : '');
+    p.innerHTML = walls.walls.length ? `${tick('walls', 'Add the walls it sees (red)')}${tick('doors', 'Add doors and windows, closed (orange)')}
+      <p class="help">Click a line to leave it out, or to bring it back.${map.walls ? ' The walls this room has already stay.' : ''}</p>` : '';
+    for (const k of ['walls', 'doors']) {
+      const box = p.querySelector(`#cal_${k}`);
+      if (box) box.onchange = () => { walls.use[k] = box.checked; redraw(); };
+    }
+  }
+  function clickWall(w) {
+    const key = nearestEdge(w.x, w.y, grid);
+    if (!['walls', 'doors'].some(k => walls.use[k] && walls[k].includes(key))) return;
+    if (!walls.out.delete(key)) walls.out.add(key);
+    redraw();
+  }
   redraw();
 
   // ---- point markers ----
@@ -125,13 +229,14 @@ export function openCalibration(rail, mapId, map, onDone) {
   const onDown = e => {
     if (!active) return false;
     if (rail.covers(e)) return true; // a press on a dimmed button is not for the map behind it
-    if (e.button !== 0 || (mode !== 'clicks' && mode !== 'startTile')) return 'pan';
+    if (e.button !== 0 || mode === 'finding' || mode === 'squares') return 'pan';
     if (endDrag) return true; // a second finger does nothing
     const mark = mode === 'clicks' && e.target.closest?.('.cal-marker');
     if (mark) { dragMarker(e, Number(mark.dataset.point)); return true; }
     return clickPoint(e, p => {
       if (!active) return;
       if (mode === 'clicks') placeMarker(p);
+      else if (mode !== 'startTile') clickWall(p);
       else { start = p; render(); }
     });
   };
@@ -152,13 +257,15 @@ export function openCalibration(rail, mapId, map, onDone) {
     const slider = document.querySelector(key === 'offX' ? '#tOffX' : '#tOffY');
     slider.max = size;
     slider.value = grid[key];
-    redraw();
+    gridMoved();
   };
   addEventListener('keydown', onKey);
   const cancel = () => {
     if (!active) return;
     removeEventListener('keydown', onKey);
     active = false;
+    clearTimeout(waiting);
+    walls.layer.remove();
     endDrag?.();
     offZoom();
     unregister();
@@ -195,16 +302,39 @@ export function openCalibration(rail, mapId, map, onDone) {
   }
 
   function build(p) {
+    if (mode === 'finding') {
+      p.innerHTML = '<h3>Calibrate grid</h3><p class="help" id="calFinding">Looking for the grid in your picture…</p>';
+      return;
+    }
+    if (mode === 'found') {
+      p.innerHTML = `<h3>Grid found</h3>
+        <p class="help">Do the <b>blue lines</b> lie on the ones in your picture? Scroll to zoom in.</p>
+        ${apart ? APART : ''}
+        <div id="calWalls"></div>
+        ${map.startTile ? KEEPS : ''}
+        <button class="primary" id="calKeep">${map.startTile ? 'Keep and save' : 'Keep'}</button>
+        <button id="calAdjust">Adjust</button>
+        <button id="calScratch">Undo and start from scratch</button>`;
+      wallChoices(p.querySelector('#calWalls'));
+      p.querySelector('#calKeep').onclick = e => { if (map.startTile) save(e); else { mode = 'startTile'; redraw(); render(); } };
+      p.querySelector('#calAdjust').onclick = () => { mode = 'tune'; redraw(); render(); };
+      p.querySelector('#calScratch').onclick = startAgain;
+      return;
+    }
     if (mode === 'clicks') {
       p.innerHTML = `<h3>Calibrate grid</h3>
+        ${failed ? '<p class="help"><b>No grid found for certain in this picture</b>, so line it up by hand.</p>' : ''}
+        ${failed && apart ? APART : ''}
         <p class="help">Click two corners where grid lines cross — far apart is more
         accurate, diagonal is fine. Drag to pan and pinch/scroll to zoom as usual;
         drag a point to move it.</p>
         <p class="help"><b>Points placed: ${clicks.length} / 2</b>${clicks.length === 2 ? `<br>Another click moves point ${turn + 1}.` : ''}</p>
         <button class="primary" id="calOk" ${clicks.length === 2 ? '' : 'disabled'}>OK</button>
-        <button id="calSkip">Skip (keep current)</button>`;
+        <button id="calSkip">Skip (keep current)</button>
+        ${finding ? '<button id="calAuto">Find it for me</button>' : ''}`;
+      if (finding) p.querySelector('#calAuto').onclick = showFound;
       p.querySelector('#calOk').onclick = () => { mode = 'squares'; render(); };
-      p.querySelector('#calSkip').onclick = () => { clearMarkers(); mode = 'tune'; redraw(); render(); };
+      p.querySelector('#calSkip').onclick = () => { clearMarkers(); findWalls(); mode = 'tune'; redraw(); render(); };
       return;
     }
     if (mode === 'squares') {
@@ -227,6 +357,7 @@ export function openCalibration(rail, mapId, map, onDone) {
         }
         grid = { ...grid, ...result };
         clearMarkers();
+        findWalls();
         mode = 'tune';
         redraw(); render();
       };
@@ -252,28 +383,30 @@ export function openCalibration(rail, mapId, map, onDone) {
       <label>Line color</label><input id="tColor" type="color" value="${grid.color}">
       <label>Opacity</label><input id="tOp" type="range" min="0" max="1" step="0.05" value="${grid.opacity}">
       <label><input id="tVis" type="checkbox" ${grid.visible ? 'checked' : ''} style="width:auto"> grid visible to everyone</label>
-      ${map.startTile ? `<p class="help">Fog, walls, tints and prepared reveals keep their place on the
-      picture and take the new squares there. Tokens don't move. Check the fog afterwards.</p>` : ''}
+      <div id="calWalls"></div>
+      ${map.startTile ? KEEPS : ''}
       <button id="tRedo">Redo points</button>${map.startTile ? '<button class="primary" id="calSave">Save grid</button>'
     : '<button class="primary" id="tNext">Next: start tile</button>'}`;
+    wallChoices(p.querySelector('#calWalls'));
     const bind = (sel, key, num = true) => p.querySelector(sel).oninput = e => {
-      grid[key] = num ? Number(e.target.value) : e.target.value; redraw();
+      grid[key] = num ? Number(e.target.value) : e.target.value; if (num) gridMoved(); else redraw();
     };
     // cellPx clamped ≥ 1: typing bypasses the min attribute, and cellPx <= 0
     // would corrupt every cell/fog computation campaign-wide
-    p.querySelector('#tCell').oninput = e => { grid.cellPx = Math.max(1, Number(e.target.value) || 1); redraw(); };
+    p.querySelector('#tCell').oninput = e => { grid.cellPx = Math.max(1, Number(e.target.value) || 1); gridMoved(); };
     bind('#tOffX', 'offX'); bind('#tOffY', 'offY');
     bind('#tColor', 'color', false); bind('#tOp', 'opacity');
     p.querySelector('#tVis').onchange = e => { grid.visible = e.target.checked; redraw(); };
     p.querySelector('#tRedo').onclick = () => { clearMarkers(); mode = 'clicks'; redraw(); render(); };
     if (map.startTile) p.querySelector('#calSave').onclick = save;
-    else p.querySelector('#tNext').onclick = () => { mode = 'startTile'; render(); };
+    else p.querySelector('#tNext').onclick = () => { findWalls(); mode = 'startTile'; redraw(); render(); };
   }
 
   async function save(e) {
     e.target.disabled = true; // once
+    if (mode === 'tune') findWalls(); // the grid may have moved this very moment
     let again;
-    try { again = await saveGrid(mapId, { grid, startTile: startTile() }, map.image); }
+    try { again = await saveGrid(mapId, { grid, startTile: startTile(), walls: chosenWalls() }, map.image); }
     catch (err) { toast(err.message); e.target.disabled = false; return; }
     cancel(); // nothing left to do here
     if (again && !onDone) toast('The grid is saved. Ctrl+Z (⌘Z) brings the old one back.');
@@ -281,4 +414,5 @@ export function openCalibration(rail, mapId, map, onDone) {
   }
 
   render();
+  find();
 }

@@ -119,6 +119,12 @@ export async function createCharacter(page, name) {
   await expect(page.locator('#lbChars .lobby-item', { hasText: name })).toBeVisible();
 }
 
+// Lining up the grid: undo what was found and do it by hand.
+export async function fromScratch(page) {
+  await page.locator('#calScratch').click();
+  await expect(page.locator('.popover h3')).toHaveText('Calibrate grid');
+}
+
 // From the lobby: a campaign taken through the whole setup wizard (upload,
 // crop, grid, start tile, fog step). Ends on the board as Dungeon Master and
 // returns the invite link.
@@ -128,17 +134,7 @@ export async function createCampaign(page, name) {
   await page.locator('#lbCampName').press('Enter');
   await page.locator('#suFile').setInputFiles({ name: 'test-map.png', mimeType: 'image/png', buffer: testMapPng() });
   await page.locator('#rcCreate').click();
-  await expect(page.locator('.popover h3')).toHaveText('Calibrate grid');
-
-  // Two grid corners ten squares apart each way.
-  await clickMap(page, 600, 100);
-  await clickMap(page, 1100, 600);
-  await page.locator('#calOk').click();
-  await page.locator('#calNx').fill('10');
-  await page.locator('#calNy').fill('10');
-  await page.locator('#calGo').click();
-  expect(Number(await page.locator('#tCell').inputValue())).toBeCloseTo(MAP.cell, 0);
-  await page.locator('#tNext').click();
+  await page.locator('#calKeep').click(); // the grid it found
   await clickMap(page, (startTile.col + 0.5) * MAP.cell, (startTile.row + 0.5) * MAP.cell);
   await page.locator('#calSave').click();
 

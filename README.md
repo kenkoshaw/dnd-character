@@ -23,7 +23,7 @@ to click, step by step.
   **Account** (top right) changes your display name, or deletes your account
   with your characters and the campaigns you run, after you enter your password.
 - Creating a campaign makes you its Dungeon Master and walks you through setup:
-  upload a map (drag across the picture to crop it), calibrate its grid, paint fog of war, then share the invite
+  upload a map (drag across the picture to crop it), check the grid and walls it finds, paint fog of war, then share the invite
   link it shows at the end.
 - **New character** asks whether to sync from a D&D Beyond sheet. Say yes and
   the name, picture, walk speed and HP are filled in for you to check and
@@ -33,10 +33,14 @@ to click, step by step.
   have none yet). Only the campaign's owner is offered Dungeon Master, or one
   of their own characters; ⌂ (top right) goes back to the lobby. In ⚙ Settings the DM
   can hide a character or remove it from the campaign (it stays with its player).
-- DM: upload map → place two points on grid intersections (pan/zoom freely,
+- DM: upload map → the app looks for the grid printed on it, and for black walls on a light floor, and shows both over the
+  picture: the grid in blue, walls in red, doors and windows in orange (closed; click one to leave it out, or untick
+  them; they all become plain walls, and **Window** in the wall tool turns one into a window). **Keep** them, **Adjust** the lines, or **Undo and start from scratch**. It needs straight lines (a picture turned by a degree or more
+  is too much) and leaves dark maps, round walls and slanting walls to you. Where it isn't certain of the grid, it goes straight to doing it by hand:
+  place two points on grid intersections (pan/zoom freely,
   further clicks move point 1 and point 2 in turn; drag a point to move it) → OK → fine-tune (**W A S D** move the grid pixel by pixel) → set start tile. New maps start
   fully revealed with the grid hidden — press to paint fog on, Ctrl+press
-  (⌘ on Mac) to reveal, press **Finished**, and toggle the grid as you like. Line the grid up again at any time with ▦ **Calibrate grid** (**G**), or right-click a
+  (⌘ on Mac) to reveal, press **Finished**, and toggle the grid as you like. Line the grid up again at any time with ▦ **Calibrate grid** (**G**; it looks for the grid first there too, and adds walls only if you tick them when the room has some), or right-click a
   room's tab → **Calibrate grid**: fog, walls, tints and prepared reveals keep their place on the picture and take
   the new squares there, tokens don't move, and Ctrl+Z (⌘Z) brings the old grid back. Move the start tile with 🚩 **Start tile** (**X**, also in the tab's menu): it is where
   characters who join or come into the room appear, and whoever is there already stays put. Walls (also for closed doors), monsters, and HP tracking live in the left rail.
