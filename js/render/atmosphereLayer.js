@@ -130,11 +130,14 @@ export function createAtmosphereLayer(worldEl, fogEl) {
   }
 
   // The torches: a glow each, cut off where walls stand in the way. A character's
-  // goes with their token, also while it is dragged or drifts.
+  // goes with their token, also while it is dragged or drifts. Runs once a frame
+  // for as long as one is on its way, and rests until wake() says that one may be.
   const glows = new Map(); // 'char:<id>' | 'spot:<id>' → {el, now: what it was drawn from}
   let walls = new Set(), windows = new Set(), wallsRead = 0; // counts up when the walls really change
+  function wake() { if (!frame && torch?.characters && !disposed) frame = requestAnimationFrame(follow); }
   function follow() {
     cancelAnimationFrame(frame);
+    frame = null;
     const lights = [];
     if (torch) {
       if (walls !== ctx.darkWalls) {
@@ -143,12 +146,9 @@ export function createAtmosphereLayer(worldEl, fogEl) {
       }
       for (const s of torch.spots) lights.push([`spot:${s.id}`, s.x, s.y]);
       if (torch.characters) {
-        frame = requestAnimationFrame(follow);
-        for (const token of worldEl.querySelectorAll('#characters .token')) {
-          const [dx = 0, dy = 0] = getComputedStyle(token).translate.split(' ').map(v => parseFloat(v) || 0); // its drift
-          const half = parseFloat(token.style.width) / 2;
-          lights.push([`char:${token.dataset.charId}`, parseFloat(token.style.left) + half + dx, parseFloat(token.style.top) + half + dy]);
-        }
+        const { list, moving } = ctx.layers.tokens.charactersNow();
+        for (const { id, x, y } of list) lights.push([`char:${id}`, x, y]);
+        if (moving) wake();
       }
     }
     const seen = new Set();
@@ -189,7 +189,7 @@ export function createAtmosphereLayer(worldEl, fogEl) {
   }
 
   return {
-    refresh, saved,
+    refresh, saved, wake,
     // atmosphere: to try out on this screen, or null to go back to what is saved
     preview: atmosphere => { draft = atmosphere && { room: ctx.viewMapId, atmosphere }; refresh(); },
     // room: another one opened; other: anything else may have changed, the fog too

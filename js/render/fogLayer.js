@@ -1,6 +1,7 @@
 import { cellRect, parseCellKey } from '../geometry.js';
 import { ctx } from '../campaign.js';
 import { darkness } from '../spread.js';
+import { sameKeys } from '../walls.js';
 
 // How far the players' fog reaches past the picture, in its px. Zoomed out to all
 // of the map it must still be a few px on screen, or a faint line shows its edge.
@@ -14,7 +15,10 @@ export function createFogLayer(worldEl, beforeEl) {
   const canvas = document.createElement('canvas');
   canvas.id = 'fogCanvas';
   worldEl.insertBefore(canvas, beforeEl); // between #monsters and #characters
+  // A graphics card that restarts gives it back empty, and players would see the whole map.
+  canvas.addEventListener('contextrestored', () => { drawn = null; draw(); });
 
+  let drawn = null; // what is on it: {look, open: a copy of the squares}, or null while light is spreading over it
   const color = isDm => (isDm ? 'rgba(0, 0, 0, .5)' : getComputedStyle(document.body).backgroundColor);
 
   function draw() {
@@ -22,14 +26,19 @@ export function createFogLayer(worldEl, beforeEl) {
     const isDm = ctx.role?.kind === 'dm';
     const edge = isDm ? 0 : edgeOf(ctx.mapSize);
     const w = ctx.mapSize.w + 2 * edge, h = ctx.mapSize.h + 2 * edge;
+    const open = (isDm && ctx.fogSession?.revealed) || ctx.revealed, fill = color(isDm);
+    // The room is written for every NPC that moves: draw again only when it matters.
+    const look = [w, h, fill, ctx.grid.cellPx, ctx.grid.offX, ctx.grid.offY].join();
+    if (!ctx.spread?.now() && drawn?.look === look && sameKeys(drawn.open, open)) return;
+    drawn = { look, open: new Set(open) };
     const g = canvas.getContext('2d');
     // Assigning width/height reallocs + clears even when unchanged — guard it.
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     else g.clearRect(0, 0, w, h);
     canvas.style.left = canvas.style.top = `${-edge}px`;
-    g.fillStyle = color(isDm);
+    g.fillStyle = fill;
     g.fillRect(0, 0, w, h);
-    for (const k of (isDm && ctx.fogSession?.revealed) || ctx.revealed) g.clearRect(...square(k, edge));
+    for (const k of open) g.clearRect(...square(k, edge));
     drawSpread();
   }
 
@@ -45,6 +54,7 @@ export function createFogLayer(worldEl, beforeEl) {
   function drawSpread() {
     const run = ctx.spread?.now();
     if (!run) { small = null; return; }
+    drawn = null;
     const { plan, front } = run, { samples, field } = plan, edge = edgeOf(ctx.mapSize);
     if (small?.plan !== plan) {
       small = { plan, canvas: document.createElement('canvas'), squares: new Path2D() };

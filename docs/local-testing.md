@@ -44,7 +44,7 @@ the design (join, leave, claim, DM powers, drags, signed-out reads). The root
 player signs up, makes a character and joins by the invite link, and each
 window sees the other's changes. One more file per feature plays that feature
 through with a DM window and a player window: `start-tile`, `walls`, `ping`,
-`measure`, `fog`, `tints`, `reveals`, `pins`, `atmosphere`, `spells`, `account`, `battle`, `damage`, `skills`, `ring-colour` and `live-previews`. `escaping.spec.js` plants script-carrying
+`measure`, `fog`, `tints`, `reveals`, `pins`, `atmosphere`, `spells`, `account`, `battle`, `damage`, `skills`, `ring-colour`, `live-previews` and `speed`. `escaping.spec.js` plants script-carrying
 values in the database and checks that none of them runs. The suite starts its own emulators (ports 9000 and 9099, so stop the ones
 above first) and serves the site on port 8090. Once:
 
@@ -66,3 +66,26 @@ npm --prefix tests/e2e test
 click or drag on the map, read or seed the emulated database) for new tests
 to reuse. `SITE_DIR=<folder>` tests
 another checkout of the site and `SITE_PORT=<port>` moves it off 8090. The root `node --test` does not run this suite.
+
+## Speed
+
+`tests/perf/` measures the app with a Dungeon Master and five players in one
+campaign: a large map, walls, windows, torches, twelve NPCs. Each window has a
+simulated connection of its own (good, usual or poor), and everything runs on
+the emulators. It needs the packages of the rules and the browser tests.
+
+```bash
+firebase emulators:exec --project demo-dnd "node tests/perf/measure.mjs"
+```
+
+- `latency`: how long until the others see a move, an attack, damage, a reveal or another tab.
+- `draw`: how much of each second a window is busy, on a processor slowed down four times.
+- `load`: how long until the sign-in form and the board are there.
+
+Name one or more to run only those. `SITE_DIR=<folder>` measures another
+checkout, to compare before and after; `OUT=<file>` keeps the numbers;
+`CHROMIUM=<path>` picks the browser.
+
+What it can't tell: the frame rate on a real graphics card, the load on
+Firebase's own servers, and connections that drop. Compare two runs made on the
+same machine, not the numbers with those of another.

@@ -43,11 +43,12 @@ export function createWorld(viewport) {
   // looking at all of the old one sees all of the new one; anyone zoomed in
   // stays where they are. fit: show all of it whatever the view was.
   function setArea(next, { fit = false } = {}) {
-    const sawAll = !area || view.zoom <= minZoom() * 1.001;
     const same = area && next && ['x', 'y', 'w', 'h'].every(k => area[k] === next[k]);
+    if (same && !fit) return; // nearly always: before minZoom, which makes the browser lay out the page
+    const sawAll = !area || view.zoom <= minZoom() * 1.001;
     area = next;
     if (!area) return;
-    if (fit || (sawAll && !same)) view.zoom = minZoom(); // apply() centres it
+    if (fit || sawAll) view.zoom = minZoom(); // apply() centres it
     apply();
   }
 
@@ -104,6 +105,7 @@ export function createWorld(viewport) {
 
   return {
     el, view, setArea,
+    dispose: () => window.removeEventListener('resize', apply),
     panBy: (dx, dy) => { view.panX += dx; view.panY += dy; apply(); },
     holdToPan: on => { panHeld = on; viewport.classList.toggle('panning', on); },
     registerHandler: fn => {

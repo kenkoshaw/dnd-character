@@ -33,11 +33,10 @@ export async function applyDamage(eventId, ev, pushed) {
     // The owner may have the campaign open twice: only one window may do this.
     const [mine] = await Promise.all([store.claim(`campaigns/${cid}/fx/${eventId}`), blowLands(ev), pushed]);
     if (!mine) return;
-    for (const { kind, id, change } of changes) {
-      if (ctx.cid !== cid) return;
-      if (kind === 'monster') await changeMonsterHp(id, change, ev.mapId);
-      else await changeCharacterHp(id, change);
-    }
+    if (ctx.cid !== cid) return;
+    // All at once: one after another, a fireball's last goblin would wait for every write before it.
+    await Promise.all(changes.map(({ kind, id, change }) => (kind === 'monster'
+      ? changeMonsterHp(id, change, ev.mapId) : changeCharacterHp(id, change))));
   } catch (err) { toast(err.message); }
 }
 

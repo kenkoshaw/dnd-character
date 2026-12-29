@@ -25,7 +25,8 @@ const CLICK_SLOP_PX = 5;     // a press that moves further than this is a drag
 const HEARD_MOVING = ['char']; // whose moves have footsteps: add 'monster' for NPCs
 const HOLD_MS = 500;         // on a touch screen a longer press is a ping (pingTool.js)
 
-export function createTokenLayer(worldEl) {
+// onMoved(): a character may stand somewhere else now, or is about to drift there.
+export function createTokenLayer(worldEl, { onMoved = () => {} } = {}) {
   const monstersEl = document.createElement('div');
   monstersEl.id = 'monsters';
   const charsEl = document.createElement('div');
@@ -40,7 +41,8 @@ export function createTokenLayer(worldEl) {
   let tipOwner = null;
   let hideTimer = null;
   let pointer = { x: -1, y: -1 };
-  addEventListener('pointermove', e => { pointer = { x: e.clientX, y: e.clientY }; }, { passive: true });
+  const track = e => { pointer = { x: e.clientX, y: e.clientY }; };
+  addEventListener('pointermove', track, { passive: true });
   // Panning, zooming and dragging move tokens away from a tooltip.
   const viewport = document.querySelector('#viewport') || document;
   viewport.addEventListener('pointerdown', () => hideTip());
@@ -66,6 +68,52 @@ export function createTokenLayer(worldEl) {
   }, true);
   const whoIs = el => (el.dataset.charId ? { kind: 'char', id: el.dataset.charId } : { kind: 'monster', id: el.dataset.monsterId });
   const elementOf = who => worldEl.querySelector(`[data-${who.kind === 'char' ? 'char' : 'monster'}-id="${CSS.escape(who.id)}"]`);
+
+  // What each token on the map was last drawn from. Every change to any token or
+  // to the map comes by here, so an element is built anew only when its own looks
+  // changed; one that only moved is moved.
+  const drawn = new Map(); // 'char:<id>' | 'monster:<id>' → { el, look: [values], drift, playing: its animation }
+  // look: everything its element is made of but its place. build() → a new element.
+  // tip: what its tooltip says; d: its drift, or null. → { el, drift, playing }
+  function show(layer, key, look, { x, y, side, turn, tip, build }, d) {
+    let it = drawn.get(key);
+    if (!it?.el.isConnected || it.look?.length !== look.length || it.look.some((v, i) => v !== look[i])) {
+      it?.el.remove();
+      it = { el: build(), look, drift: null, playing: null };
+      drawn.set(key, it);
+      const { el } = it;
+      el.style.width = el.style.height = `${side}px`;
+      layer.append(el);
+      el.addEventListener('mouseenter', () => showTip(el));
+      el.addEventListener('mouseleave', hideTipSoon);
+      resumeHit(el, key); // a rebuild must not cut a running hit shake short
+    }
+    const { el } = it, [kind, ...id] = key.split(':');
+    el.tipHtml = tip;
+    el.classList.toggle('turn', turn);
+    el.classList.toggle('selected', selected?.kind === kind && selected.id === id.join(':'));
+    el.style.left = `${x - side / 2}px`;
+    el.style.top = `${y - side / 2}px`;
+    if (it.drift !== d) {
+      it.playing?.cancel();
+      it.drift = d;
+      it.playing = d && playDrift(el, d);
+    }
+    return it;
+  }
+  // All of one kind have been shown: the others come off the map, and these lie
+  // over each other in the order of `shown` (their keys). Only what is out of
+  // place is moved, as that starts an element's loops anew. The dragged one,
+  // which isn't among them, stays where it is.
+  function finishLayer(layer, kind, shown) {
+    const held = draggingId ? drawn.get(`${kind}:${draggingId}`)?.el : null, past = el => (el && el === held ? el.nextSibling : el);
+    for (const [key, { el }] of drawn) if (key.startsWith(`${kind}:`) && !shown.has(key) && el !== held) { el.remove(); drawn.delete(key); }
+    let at = past(layer.firstChild);
+    for (const key of shown) {
+      const { el } = drawn.get(key);
+      if (el === at) at = past(at.nextSibling); else layer.insertBefore(el, at);
+    }
+  }
 
   // The token whose board is open.
   let selected = null;
@@ -104,9 +152,25 @@ export function createTokenLayer(worldEl) {
   function jumpTo(el, key, x, y) {
     drifts.delete(key);
     lastAt.set(key, { x, y });
-    el.getAnimations().forEach(a => { if (a.id === 'drift') a.cancel(); });
+    const it = drawn.get(key);
+    if (it?.el === el) { it.playing?.cancel(); it.playing = it.drift = null; }
     el.style.left = `${x - parseFloat(el.style.width) / 2}px`;
     el.style.top = `${y - parseFloat(el.style.height) / 2}px`;
+    onMoved();
+  }
+  // Where the characters on the map are at this moment → [{ id, x, y }], and
+  // whether any is still on its way there.
+  function charactersNow() {
+    const now = performance.now(), list = [];
+    let moving = false;
+    for (const [key, { el, drift: d }] of drawn) {
+      if (!key.startsWith('char:')) continue;
+      const half = parseFloat(el.style.width) / 2, x = parseFloat(el.style.left) + half, y = parseFloat(el.style.top) + half;
+      const on = d && !driftDone(d, now) ? driftAt(d, now) : null;
+      if (on) moving = true;
+      list.push({ id: key.slice(5), x: x + (on ? on.x - d.to.x : 0), y: y + (on ? on.y - d.to.y : 0) });
+    }
+    return { list, moving };
   }
   // Footsteps, once a character's saved place has changed: also for whoever
   // dragged it, who sees no drift. Being pushed isn't walking: that makes none.
@@ -151,8 +215,8 @@ export function createTokenLayer(worldEl) {
     const ended = [...carried.keys()].filter(id => !next.has(id));
     carried = next;
     for (const [id, p] of carried) {
-      const el = worldEl.querySelector(`[data-char-id="${CSS.escape(id)}"], [data-monster-id="${CSS.escape(id)}"]`);
-      if (el && id !== draggingId) jumpTo(el, `${el.dataset.charId ? 'char' : 'monster'}:${id}`, p.x, p.y);
+      const key = drawn.has(`char:${id}`) ? `char:${id}` : `monster:${id}`, el = drawn.get(key)?.el;
+      if (el && id !== draggingId) jumpTo(el, key, p.x, p.y);
     }
     if (!ended.length) return;
     renderCharacters(ctx.characters);
@@ -160,7 +224,7 @@ export function createTokenLayer(worldEl) {
   }
 
   // While I drag a token, anyone else's change redraws the tokens; a naive full
-  // re-render would destroy the element holding pointer capture and kill the
+  // re-render would move the element holding pointer capture and kill the
   // drag. draggingId guards against that.
   let draggingId = null;
 
@@ -184,22 +248,22 @@ export function createTokenLayer(worldEl) {
     const el = elementOf({ kind, id });
     if (!el || !ctx.characters?.[id]) return;
     const ch = withPreview(key, ctx.characters[id]);
+    if (drawn.has(key)) drawn.get(key).look = null; // no longer what it was built from
     const img = el.querySelector('img'), src = tokenImage(ch);
     if (img.getAttribute('src') !== src) img.src = src;
     const ring = el.querySelector('.hp-ring');
     if (ring && ch.ddb?.hp) ring.outerHTML = ringOf(ch);
   }
 
-  // Draws a token's conditions on it → what the tooltip says about them.
-  function dressToken(el, who) {
-    const active = conditionsOf(who);
-    if (!active.length) return '';
+  // Draws a token's conditions on it, as conditionsOf gives them.
+  function dressToken(el, active) {
+    if (!active.length) return;
     el.classList.add(...conditionClasses(active));
-    // Redraws are frequent: every loop carries on as if it had always been playing.
+    // It may be drawn again at any time: every loop carries on as if it had always been playing.
     el.style.setProperty('--since', `${-Math.round(performance.now())}ms`);
     el.insertAdjacentHTML('beforeend', conditionsSvg(active));
-    return active.map(c => `<div class="tip-cond">${[c.label, leftText(c.left)].filter(Boolean).join(' · ')}</div>`).join('');
   }
+  const conditionsTip = active => active.map(c => `<div class="tip-cond">${[c.label, leftText(c.left)].filter(Boolean).join(' · ')}</div>`).join('');
 
   const isOpen = p => { const c = cellOf(p.x, p.y, ctx.grid); return ctx.revealed.has(cellKey(c.col, c.row)); };
 
@@ -207,9 +271,9 @@ export function createTokenLayer(worldEl) {
   function renderCharacters(chars) {
     // The dragged element must stay ATTACHED — even a detach+reappend drops
     // its pointer capture, which cancels the drag at the next redraw.
-    const keep = draggingId ? charsEl.querySelector(`[data-char-id="${draggingId}"]`) : null;
-    for (const child of [...charsEl.children]) if (child !== keep) child.remove();
-    if (!ctx.grid) return;
+    const shown = new Set(), arriving = [];
+    onMoved();
+    if (!ctx.grid) { finishLayer(charsEl, 'char', shown); return; }
     // One Small/Medium creature per 5 ft square (5e SRD), with a small gap.
     const size = ctx.grid.cellPx * CHARACTER_SIZE;
     const seen = new Set(draggingId ? [`char:${draggingId}`] : []);
@@ -218,37 +282,39 @@ export function createTokenLayer(worldEl) {
       if (ch.hidden || id === draggingId) continue;
       if (roomOf(ch, fallbackRoom()) !== ctx.viewMapId) continue; // in another room
       const saved = ch.positions?.[ctx.viewMapId];
-      if (!saved) { maybeSpawn(id, ch); continue; }
+      if (!saved) { arriving.push(id); continue; }
       // Came out of a portal under fog: the other players aren't shown where.
       if (ctx.role?.kind !== 'dm' && cameInDark(ch, ctx.viewMapId) && !isOpen(saved)) continue;
       const pos = carried.get(id) || saved;
-      seen.add(`char:${id}`);
-      const el = document.createElement('div');
+      const key = `char:${id}`;
+      seen.add(key);
+      shown.add(key);
       // Linked to D&D Beyond: round health bar + HP in the tooltip (spec §5–6).
       const linked = Boolean(ch.ddb?.hp);
       const eff = linked ? effective(ch.ddb) : null;
-      el.className = linked ? 'token linked' : 'token';
-      if (ctx.battle?.turn?.key === charKey(id)) el.classList.add('turn');
-      if (selected?.kind === 'char' && selected.id === id) el.classList.add('selected');
-      el.dataset.charId = id;
-      el.style.cssText = `width:${size}px;height:${size}px;left:${pos.x - size / 2}px;top:${pos.y - size / 2}px`;
-      el.innerHTML = `<img src="${esc(tokenImage(ch))}" draggable="false">${linked ? ringOf(ch) : ''}`;
-      const conditions = dressToken(el, { kind: 'char', id });
-      el.tipHtml = () => `${esc(ch.name)}${linked ? ` · ${esc(hpText(eff))}` : ''}${conditions}`;
-      el.addEventListener('mouseenter', () => showTip(el));
-      el.addEventListener('mouseleave', hideTipSoon);
-      resumeHit(el, `char:${id}`); // a rebuild must not cut a running hit shake short
-      charsEl.appendChild(el);
-      const d = placeAt(`char:${id}`, pos.x, pos.y, saved.hop);
-      if (d) playDrift(el, d);
-      playSteps(stepsTo(`char:${id}`, saved));
+      const image = tokenImage(ch), ring = linked ? ringOf(ch) : '', active = conditionsOf({ kind: 'char', id });
+      show(charsEl, key, [size, image, ring, JSON.stringify(active)], {
+        x: pos.x, y: pos.y, side: size, turn: ctx.battle?.turn?.key === charKey(id),
+        tip: () => `${esc(ch.name)}${linked ? ` · ${esc(hpText(eff))}` : ''}${conditionsTip(active)}`,
+        build() {
+          const el = document.createElement('div');
+          el.className = linked ? 'token linked' : 'token';
+          el.dataset.charId = id;
+          el.innerHTML = `<img src="${esc(image)}" draggable="false">${ring}`;
+          dressToken(el, active);
+          return el;
+        },
+      }, placeAt(key, pos.x, pos.y, saved.hop));
+      playSteps(stepsTo(key, saved));
     }
+    finishLayer(charsEl, 'char', shown);
     forgetOthers('char', seen);
     refreshTip();
+    arriving.forEach(maybeSpawn); // last: a write comes straight back, and draws the characters again
   }
 
   // First arrival on a map: my own character spawns at the start tile.
-  function maybeSpawn(id, ch) {
+  function maybeSpawn(id) {
     // Deliberately redundant: the DM and the character's player may both
     // spawn-write; the value is deterministic (start-tile center) so the
     // writes converge.
@@ -267,9 +333,8 @@ export function createTokenLayer(worldEl) {
     if (library) libCache = library;
     // same dragging guard as renderCharacters: the dragged element must stay
     // ATTACHED or its pointer capture (and the drag) dies at the next redraw
-    const keep = draggingId ? monstersEl.querySelector(`[data-monster-id="${draggingId}"]`) : null;
-    for (const child of [...monstersEl.children]) if (child !== keep) child.remove();
-    if (!ctx.grid || !(ctx.grid.cellPx > 0)) return;
+    const shown = new Set();
+    if (!ctx.grid || !(ctx.grid.cellPx > 0)) { finishLayer(monstersEl, 'monster', shown); return; }
     const isDm = ctx.role?.kind === 'dm';
     const seen = new Set(draggingId ? [`monster:${draggingId}`] : []);
     for (const [id, saved] of Object.entries(monsters || {})) {
@@ -277,34 +342,38 @@ export function createTokenLayer(worldEl) {
       const m = { ...withPreview(`monster:${id}`, saved), ...carried.get(id) };
       const lib = libCache[m.libRef];
       if (!lib) continue;
-      seen.add(`monster:${id}`);
-      const d = placeAt(`monster:${id}`, m.x, m.y, saved.hop), steps = stepsTo(`monster:${id}`, saved);
+      const key = `monster:${id}`;
+      seen.add(key);
+      const d = placeAt(key, m.x, m.y, saved.hop), steps = stepsTo(key, saved);
       // Players: culled when its centre cell is fogged, once it has drifted
       // there from open ground (the fog covers it on the way).
       const leaving = !isDm && !isOpen(m);
       if (leaving && !(d && isOpen(d.from))) continue;
       const side = ctx.grid.cellPx * m.size; // size: 0.5 | 1 | 2 (cells)
-      const el = document.createElement('div');
-      el.className = 'token monster';
-      if (ctx.battle?.turn?.key === monsterKey(m.libRef)) el.classList.add('turn');
-      if (selected?.kind === 'monster' && selected.id === id) el.classList.add('selected');
-      el.dataset.monsterId = id;
-      el.style.cssText = `width:${side}px;height:${side}px;left:${m.x - side / 2}px;top:${m.y - side / 2}px`;
-      el.innerHTML = `<img src="${esc(lib.imageB64)}" draggable="false">${enemyRingSvg(m.hpVisible ? m.hp : null)}`;
-      const conditions = dressToken(el, { kind: 'monster', id });
-      el.tipHtml = () => {
+      shown.add(key);
+      const ring = enemyRingSvg(m.hpVisible ? m.hp : null), active = conditionsOf({ kind: 'monster', id });
+      const tip = () => {
+        const conditions = conditionsTip(active);
         if (!(isDm || m.hpVisible)) return esc(lib.label) + conditions;
         const pct = Math.max(0, Math.min(100, (m.hp.cur / m.hp.max) * 100));
         return `${esc(lib.label)} · ${esc(m.hp.cur)}/${esc(m.hp.max)}<div class="hpbar"><div style="width:${pct}%"></div></div>${conditions}`;
       };
-      el.addEventListener('mouseenter', () => showTip(el));
-      el.addEventListener('mouseleave', hideTipSoon);
-      resumeHit(el, `monster:${id}`);
-      monstersEl.appendChild(el);
-      const drifting = d && playDrift(el, d);
+      const it = show(monstersEl, key, [side, lib.imageB64, ring, JSON.stringify(active)], {
+        x: m.x, y: m.y, side, turn: ctx.battle?.turn?.key === monsterKey(m.libRef), tip,
+        build() {
+          const el = document.createElement('div');
+          el.className = 'token monster';
+          el.dataset.monsterId = id;
+          el.innerHTML = `<img src="${esc(lib.imageB64)}" draggable="false">${ring}`;
+          dressToken(el, active);
+          return el;
+        },
+      }, d);
       playSteps(steps); // only what is seen is heard
-      if (leaving) { el.style.pointerEvents = 'none'; drifting.onfinish = () => el.remove(); }
+      it.el.style.pointerEvents = leaving ? 'none' : '';
+      if (it.playing) it.playing.onfinish = leaving ? () => it.el.remove() : null;
     }
+    finishLayer(monstersEl, 'monster', shown);
     forgetOthers('monster', seen);
     refreshTip();
   }
@@ -322,12 +391,14 @@ export function createTokenLayer(worldEl) {
   function hideTipSoon() { clearTimeout(hideTimer); hideTimer = setTimeout(hideTip, 80); }
   function hideTip() { clearTimeout(hideTimer); tooltip.style.display = 'none'; tipOwner = null; }
 
-  // A redraw replaces the token elements, so the tooltip's token never gets
+  // A redraw can replace or move the tooltip's token, which then never gets
   // its mouseleave. Follow the same token if the pointer is still on it (HP
   // may have changed); otherwise close, as when undo moves it away.
   function refreshTip() {
-    if (!tipOwner || tipOwner.isConnected) return;
+    if (!tipOwner) return;
     const { charId, monsterId } = tipOwner.dataset;
+    if (!charId && !monsterId) { if (!tipOwner.isConnected) hideTip(); return; } // a pin's (pinLayer.js)
+    if (draggingId && (charId || monsterId) === draggingId) return;
     const next = worldEl.querySelector(charId ? `[data-char-id="${charId}"]` : `[data-monster-id="${monsterId}"]`);
     const under = el => {
       const r = el.getBoundingClientRect();
@@ -396,6 +467,7 @@ export function createTokenLayer(worldEl) {
       last = w;
       el.style.left = `${w.x - el.offsetWidth / 2}px`;
       el.style.top = `${w.y - el.offsetHeight / 2}px`;
+      onMoved();
       ctx.onDragUpdate?.({ start, current: w, speed, active: true });
       stream.send(last);
       if (portal) finish(false, portal); // into it: the drag is over, and the token comes out at the other end
@@ -470,5 +542,7 @@ export function createTokenLayer(worldEl) {
     };
   }
 
-  return { renderCharacters, renderMonsters, dragHandler, monstersEl, charsEl, showTip, hideTip, select, setCarried, forgetPlaces, expectPushes, preview, ringColorOf };
+  const dispose = () => { removeEventListener('pointermove', track); clearTimeout(hideTimer); tooltip.remove(); };
+
+  return { dispose, charactersNow, renderCharacters, renderMonsters, dragHandler, monstersEl, charsEl, showTip, hideTip, select, setCarried, forgetPlaces, expectPushes, preview, ringColorOf };
 }

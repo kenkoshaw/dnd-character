@@ -4,14 +4,16 @@ export function createMapLayer(worldEl) {
   img.id = 'mapImg';
   img.draggable = false;
   worldEl.appendChild(img);
+  let shown = null;
   return {
     setImage({ b64, w, h }) {
-      img.src = b64;
+      if (b64 !== shown) img.src = shown = b64; // the same one again would be read anew, all millions of its pixels
       worldEl.style.width = `${w}px`;
       worldEl.style.height = `${h}px`;
     },
     clear() {
       img.removeAttribute('src');
+      shown = null;
       worldEl.style.width = worldEl.style.height = '0px';
     },
   };

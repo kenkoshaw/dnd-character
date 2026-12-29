@@ -1,4 +1,5 @@
 import * as store from '../store.js';
+import { readMap } from '../mapFeed.js';
 import { ctx, toast } from '../campaign.js';
 import { openRoomCropper } from './rectCropper.js';
 import { createRoom } from '../roomOps.js';
@@ -27,7 +28,7 @@ export function runSetup(rail) {
         btn.id = 'suContinue';
         btn.textContent = 'Continue with the already-uploaded map';
         btn.onclick = async () => {
-          const m = await store.readOnce(`campaigns/${ctx.cid}/maps/${ctx.viewMapId}`);
+          const m = await readMap(ctx.cid, ctx.viewMapId);
           if (m) openCalibration(rail, ctx.viewMapId, m, stepFog);
         };
         p.appendChild(btn);
@@ -46,7 +47,7 @@ export function runSetup(rail) {
           });
           if (!mapId) return; // crop closed without creating a room
           ctx.setView(mapId);
-          const m = await store.readOnce(`campaigns/${ctx.cid}/maps/${mapId}`);
+          const m = await readMap(ctx.cid, mapId);
           openCalibration(rail, mapId, m, stepFog); // step 2 of 3 is calibration
         } catch (err) { toast(err.message); } finally { uploading = false; }
       };

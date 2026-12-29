@@ -4,7 +4,12 @@ export function createGridLayer(worldEl) {
   canvas.id = 'gridCanvas';
   worldEl.appendChild(canvas);
 
+  let drawn = '', redraw = () => {}; // the room is written for every NPC that moves: draw again only when it matters
   function draw(grid, mapW, mapH) {
+    const now = JSON.stringify([grid, mapW, mapH]);
+    if (now === drawn) return;
+    drawn = now;
+    redraw = () => { drawn = ''; draw(grid, mapW, mapH); };
     canvas.width = mapW; canvas.height = mapH;
     const g = canvas.getContext('2d');
     g.clearRect(0, 0, mapW, mapH);
@@ -19,5 +24,6 @@ export function createGridLayer(worldEl) {
     for (let y = startY; y <= mapH; y += grid.cellPx) { g.moveTo(0, y); g.lineTo(mapW, y); }
     g.stroke();
   }
+  canvas.addEventListener('contextrestored', () => redraw()); // the graphics card has restarted
   return { draw };
 }

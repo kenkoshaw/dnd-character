@@ -36,6 +36,7 @@ import { revealedArea } from './fogLogic.js';
 import { createSpreadPlay } from './spreadPlay.js';
 import { cleanTints } from './tints.js';
 import { cellOf, cellKey } from './geometry.js';
+import { subMap } from './mapFeed.js';
 import { calibrateRoom } from './tools/calibrate.js';
 import { createStartTool } from './tools/startTool.js';
 import { createWallTool } from './tools/wallTool.js';
@@ -96,13 +97,15 @@ export function enterCampaign(root, cid, meta) {
   root.appendChild(viewport);
 
   ctx.world = createWorld(viewport);
+  ctx.unsubs.push(ctx.world.dispose);
   ctx.layers = {
     map: createMapLayer(ctx.world.el),
     grid: createGridLayer(ctx.world.el),
     // later tasks append: monsters, fog, characters, overlay (this order)
   };
   ctx.layers.tint = createTintLayer(ctx.world.el, ctx.world.el.querySelector('#gridCanvas')); // on the picture, under all else
-  ctx.layers.tokens = createTokenLayer(ctx.world.el);
+  ctx.layers.tokens = createTokenLayer(ctx.world.el, { onMoved: () => ctx.layers.atmosphere?.wake() }); // torches go along
+  ctx.unsubs.push(ctx.layers.tokens.dispose);
   ctx.layers.fog = createFogLayer(ctx.world.el, ctx.layers.tokens.charsEl);
   ctx.layers.atmosphere = createAtmosphereLayer(ctx.world.el, ctx.world.el.querySelector('#fogCanvas')); // under the fog
   ctx.unsubs.push(ctx.layers.atmosphere.dispose);
@@ -338,8 +341,7 @@ export function enterCampaign(root, cid, meta) {
     ctx.startTool?.refresh();
     ctx.layers.atmosphere.refresh();
     if (!mapId) { ctx.layers.map.clear(); return; }
-    unsubMap = store.sub(`campaigns/${cid}/maps/${mapId}`, map => {
-      if (!map?.image) return;
+    unsubMap = subMap(cid, mapId, map => {
       ctx.grid = map.grid;
       ctx.mapSize = { w: map.image.w, h: map.image.h };
       ctx.startTile = map.startTile || null;
@@ -375,7 +377,7 @@ export function enterCampaign(root, cid, meta) {
       ctx.pins?.refresh();
       ctx.startTool?.refresh();
       ctx.tokenBoard?.refresh();
-    });
+    }, err => toast(err.message));
   }
 
   if (!meta.setupDone && meta.owner === ctx.uid) {
