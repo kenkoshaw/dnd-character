@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CHOICES, cleanAtmosphere, storedAtmosphere, sameAtmosphere, lightColor, SPOTS_MAX } from '../js/atmosphere.js';
-import { litOutline, torchSpot, burning } from '../js/light.js';
+import { litOutline, frameShadows, torchSpot, burning } from '../js/light.js';
 import { AMBIENCE } from '../js/fx/recordings.js';
 import { seamless } from '../js/fx/stretch.js';
 import { roomList } from '../js/rooms.js';
@@ -78,6 +78,22 @@ test('litOutline: walls that cross in the middle of long ones cast one shadow', 
   const cross = new Set(['h_1_1', 'h_2_1', 'h_3_1', 'v_2_0', 'v_2_1', 'v_2_2']); // across y = 50 (50 to 200), down x = 100 (0 to 150)
   const o = litOutline({ x: 75, y: 75 }, 100, cross, grid);
   assert.ok(lit(o, 20, -20) && !lit(o, 40, 0) && !lit(o, 0, -40) && !lit(o, 40, -40));
+});
+
+test('frameShadows: three uprights and a crossbar behind each window, and none out of reach', () => {
+  // The light at (75, 75), a window at x = 150 from y = 50 to 100.
+  const quads = frameShadows({ x: 75, y: 75 }, 300, new Set(['v_3_1']), grid);
+  assert.equal(quads.length, 4);
+  for (const q of quads) {
+    assert.ok(q.every(([x]) => x >= 75 - 1e-6)); // behind it
+    const area = q.reduce((sum, [x, y], i) => { const [a, b] = q[(i + 1) % 4]; return sum + x * b - y * a; }, 0);
+    assert.ok(area < 0); // all the same way round, or where they cross would be a hole
+  }
+  const cross = quads[3].map(([x]) => x);
+  assert.ok(Math.min(...cross) > 80 && Math.max(...cross) < 300 && Math.max(...cross) - Math.min(...cross) < 10);
+  assert.equal(frameShadows({ x: 75, y: 75 }, 300, new Set(['v_3_1', 'v_3_2']), grid).length, 8);
+  assert.deepEqual(frameShadows({ x: 75, y: 75 }, 60, new Set(['v_3_1']), grid), []);
+  assert.deepEqual(frameShadows({ x: 150, y: 20 }, 300, new Set(['v_3_1']), grid), []); // along its line
 });
 
 test('burning: a torch is out while its square is under fog, or when it was put out', () => {

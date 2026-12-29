@@ -111,6 +111,7 @@ test('windows: yellow walls that stop a token, but not light', async ({ browser 
   const shade = player.locator('[data-torch^=char] b');
   await expect(shade).toBeVisible();
   expect(await shade.evaluate(el => el.style.clipPath)).toContain('evenodd');
+  expect(await player.locator('[data-torch^=char] s').evaluate(el => el.style.clipPath.split('M').length - 1)).toBe(4); // the frame's shadows: [+]
   await dbPut(`campaigns/${cid}/maps/${room}/walls/v_10_6`, null);
   await expect(shade).toBeHidden();
   await dbPut(`campaigns/${cid}/maps/${room}/walls/v_10_6`, 'window');

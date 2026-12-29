@@ -1,6 +1,6 @@
 // Where light gets to before the walls stop it. Pure: no DOM, no Firebase.
 // Spaces as in geometry.js; walls: a Set of edge keys (walls.js).
-import { parseEdgeKey } from './walls.js';
+import { parseEdgeKey, edgeSegment } from './walls.js';
 import { cellOf, cellKey, cellRect } from './geometry.js';
 
 const EPS = 1e-6;
@@ -64,6 +64,35 @@ export function litOutline(p, reach, walls, grid) {
     }
     return [dx * far, dy * far];
   });
+}
+
+// The shadows a window's frame casts in the light that comes through it, on the far
+// side from the light: one square of window is [+], two beside each other [+|+]. The
+// upright bars fall straight away from the light and widen; the crossbar lies parallel
+// to the window, as far behind it as the light's distance and reach allow.
+const POST = 0.05, BAR = 0.03; // of a square: the frame at each end, and half of a bar in the middle
+const CROSS = 0.45, CROSS_MOST = 0.8; // how far the crossbar falls: of the way to the light's end, and at most, in distances from the light
+// p, reach: as for litOutline; windows: a Set of edge keys
+// → four-sided shapes [[x, y] × 4], relative to p, all turning the same way round
+export function frameShadows(p, reach, windows, grid) {
+  const out = [];
+  for (const key of windows) {
+    const s = edgeSegment(key, grid);
+    if (!s) continue;
+    const at = t => [s.x1 + (s.x2 - s.x1) * t - p.x, s.y1 + (s.y2 - s.y1) * t - p.y];
+    const [a, b] = [at(0), at(1)], away = Math.abs(s.y1 === s.y2 ? a[1] : a[0]);
+    const near = Math.hypot(...[0, 1].map(i => Math.max(0, Math.min(a[i], b[i]), -Math.max(a[i], b[i]))));
+    if (near >= reach || away < grid.cellPx / 50) continue; // out of reach, or seen from its end
+    const shape = (from, to, k1, k2) => {
+      const [c, d] = [at(from), at(to)], quad = [[c, k1], [d, k1], [d, k2], [c, k2]].map(([[x, y], k]) => [x * k, y * k]);
+      out.push(c[0] * d[1] - c[1] * d[0] > 0 ? quad : quad.reverse());
+    };
+    const end = 2 * reach / away; // surely past the edge of the light
+    for (const [from, to] of [[0, POST], [0.5 - BAR, 0.5 + BAR], [1 - POST, 1]]) shape(from, to, 1, end);
+    const k = 1 + Math.min(CROSS_MOST, (reach / away - 1) * CROSS), half = Math.min((k - 1) / 3, BAR * k * grid.cellPx / away);
+    shape(0, 1, k - half, k + half);
+  }
+  return out;
 }
 
 // The placed torches that burn: not put out, and on a square without fog.
