@@ -55,6 +55,19 @@ test('walls: a door much shorter than a new square is not lost', () => {
   assert.deepEqual(regridWalls({ v_5_1: true }, grid(20), grid(100)), { v_1_0: true });
 });
 
+test('windows stay windows on another grid, and none is lost', () => {
+  const wall = { ...on(wallKeysBetween({ col: 2, row: 4 }, { col: 12, row: 4 })), h_5_4: 'window' };
+  const panes = o => Object.keys(o).filter(k => o[k] === 'window');
+  assert.deepEqual(panes(regridWalls(wall, grid(50), grid(50, 49, 49))), ['h_4_3']);
+  assert.deepEqual(panes(regridWalls(wall, grid(50), grid(25))), ['h_10_8', 'h_11_8']);
+  for (let px = 20; px < 240; px += 7) {
+    const moved = regridWalls(wall, grid(50), grid(px, 3, 5));
+    assert.ok(panes(moved).length >= 1, `${px}`);
+    assert.deepEqual(keys(moved), keys(regridWalls(on(keys(wall)), grid(50), grid(px, 3, 5)))); // the wall itself is as before
+  }
+  assert.deepEqual(regridWalls({ h_4_2: 'window' }, grid(20), grid(100)), { h_0_0: 'window' });
+});
+
 test('a prepared reveal never ends up without squares', () => {
   const stored = bySquare('m', { reveals: { r: { name: 'Ambush', cells: { '0_0': true } }, npcs: { name: 'x' } } });
   assert.deepEqual(regrid(stored, grid(20), grid(100), size), {

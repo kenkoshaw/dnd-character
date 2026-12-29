@@ -223,11 +223,12 @@ test('the grid and walls of a new map are found: kept, left out, undone, and fou
 
   const maps = `campaigns/${page.url().split('#/c/')[1]}/maps`, id = Object.keys(await dbRead(maps))[0];
   const room = async () => dbRead(`${maps}/${id}`);
+  await dbPut(`${maps}/${id}/walls/h_7_2`, 'window');
   const first = await room();
   expect(first.grid.cellPx).toBeCloseTo(50, 1);
   expect(Object.keys(first.walls)).toHaveLength(141);
   expect(first.walls.h_6_2).toBeUndefined();
-  expect(first.walls.h_7_2).toBe(true);
+  expect(first.walls.h_8_2).toBe(true);
 
   // Again, on the map in use: its own walls stay, no others unless asked for, and Ctrl+Z takes them back.
   await page.keyboard.press('g');
@@ -236,6 +237,7 @@ test('the grid and walls of a new map are found: kept, left out, undone, and fou
   await page.locator('#calKeep').click();
   await expect(page.locator('.popover')).toHaveCount(0);
   await expect.poll(async () => Object.keys((await room()).walls).length).toBe(142);
+  expect((await room()).walls.h_7_2).toBe('window');
   await page.keyboard.press('Control+z');
   await expect.poll(async () => Object.keys((await room()).walls).length).toBe(141);
   expect(await room()).toEqual(first);

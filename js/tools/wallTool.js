@@ -1,4 +1,4 @@
-import { snapCorner, wallKeysBetween, pullAxis, pullEnd, nearestEdge, insideMap } from '../walls.js';
+import { WINDOW, wallChanges, snapCorner, wallKeysBetween, pullAxis, pullEnd, nearestEdge, insideMap } from '../walls.js';
 import * as store from '../store.js';
 import { ctx, toast } from '../campaign.js';
 import { sideAt } from '../portals.js';
@@ -13,6 +13,8 @@ import { esc } from '../ui/esc.js';
 //   change direction until release, which writes it. Ctrl/⌘ at press time
 //   erases along the line instead.
 // Other clients see the result only on release.
+// Its Window mode works the same and puts up windows: walls that let light through.
+// Either mode turns what the other put up into its own.
 // In its Portals mode a click puts up one end of a portal and the next click the
 // other end, in this room or, after changing tab, in another. The side of the
 // wall that is clicked is the side people walk in from and come out on.
@@ -22,7 +24,7 @@ export function createWallTool(rail, viewport) {
   const active = () => rail === ctx.rail && rail.getTool() === 'wall' && ctx.role?.kind === 'dm' && ctx.grid;
   const onMap = p => insideMap(p.x, p.y, ctx.grid, ctx.mapSize.w, ctx.mapSize.h);
   let pulling = false;
-  let mode = 'wall';  // | 'portal'
+  let mode = 'wall';  // | 'window' | 'portal'
   let first = null;   // {mapId, key, side}: the end put down, waiting for the other
   let chosen = null;  // {mapId, key}: the portal the strip at the bottom is about
 
@@ -32,6 +34,7 @@ export function createWallTool(rail, viewport) {
     return { mapId: ctx.viewMapId, key, side: sideAt(key, p, ctx.grid), way: 'both' };
   };
   const waitingHere = () => (first?.mapId === ctx.viewMapId ? [first] : []);
+  const changes = (keys, how) => wallChanges(keys, { walls: ctx.walls, windows: ctx.windows, keep: ctx.portals, kind: mode === 'window' ? WINDOW : true, ...how });
   function choose(who) {
     chosen = who;
     ctx.layers.portals.choose(who);
@@ -87,9 +90,9 @@ export function createWallTool(rail, viewport) {
       return;
     }
     if (!onMap(w)) { ctx.layers.walls.hidePreview(); return; }
-    const key = nearestEdge(w.x, w.y, ctx.grid);
+    const key = nearestEdge(w.x, w.y, ctx.grid), change = changes([key], { click: true })[key];
     ctx.layers.walls.showPreview({
-      keys: [key], erase: ctx.walls.has(key), corner: snapCorner(w.x, w.y, ctx.grid),
+      keys: change === undefined ? [] : [key], erase: change === null, corner: snapCorner(w.x, w.y, ctx.grid), pane: mode === 'window',
     });
   };
   const onLeave = () => {
@@ -118,12 +121,12 @@ export function createWallTool(rail, viewport) {
     const grid = ctx.grid;
     const startPoint = ctx.world.toWorld(e);
     const startCorner = snapCorner(startPoint.x, startPoint.y, grid);
-    const erase = e.ctrlKey || e.metaKey;
+    const erase = e.ctrlKey || e.metaKey, pane = mode === 'window';
     let axis = null;
     let keys = [];
     let moved = false; // false: still a click
     pulling = true;
-    ctx.layers.walls.showPreview({ erase, corner: startCorner });
+    ctx.layers.walls.showPreview({ erase, corner: startCorner, pane });
     // Capture keeps the release coming even outside the window (as the pan does).
     try { viewport.setPointerCapture(e.pointerId); } catch {}
 
@@ -133,7 +136,7 @@ export function createWallTool(rail, viewport) {
       const w = ctx.world.toWorld(ev);
       axis = pullAxis(startCorner, w, grid, axis);
       keys = axis ? wallKeysBetween(startCorner, pullEnd(startCorner, axis, w, grid)) : [];
-      if (preview) ctx.layers.walls.showPreview({ keys, erase, corner: startCorner });
+      if (preview) ctx.layers.walls.showPreview({ keys, erase, corner: startCorner, pane });
     };
     const move = ev => { if (ev.pointerId === e.pointerId) pull(ev); };
     const stop = () => {
@@ -150,17 +153,11 @@ export function createWallTool(rail, viewport) {
       stop(); // first: nothing below may leave the listeners behind
       if (ctx.viewMapId !== mapId || !ctx.grid) return; // the view changed: discard
       pull(ev, false); // the preview is already hidden
-      const updates = {};
-      if (!moved && onMap(startPoint)) {
-        // A click: the nearest side of the square goes up, or comes down.
-        const k = nearestEdge(startPoint.x, startPoint.y, grid);
-        if (ctx.walls.has(k)) updates[k] = null;
-        else if (!erase) updates[k] = true;
-      }
-      for (const k of keys) {
-        if (erase && ctx.walls.has(k)) updates[k] = null;
-        else if (!erase && !ctx.walls.has(k)) updates[k] = true;
-      }
+      // A click: the nearest side of the square goes up, or comes down.
+      const click = !moved && onMap(startPoint);
+      if (click) keys = [nearestEdge(startPoint.x, startPoint.y, grid)];
+      const updates = changes(keys, { erase, click });
+      if (pane && click && !erase && ctx.portals.has(keys[0])) toast('There is a portal in that wall. Remove it first.');
       const down = Object.keys(updates).filter(k => updates[k] === null);
       if (down.some(k => ctx.portals.has(k))) takeDown(mapId, down, { label: 'taking down the portal' }).catch(fail); // a pull or a click only ever does one of the two
       else if (Object.keys(updates).length)
@@ -179,19 +176,23 @@ export function createWallTool(rail, viewport) {
   function showOptions() {
     rail.showOptions(p => {
       p.innerHTML = `<b>Walls</b>
-        <span class="modes"><button data-mode="wall" aria-pressed="${mode === 'wall'}">🧱 Wall</button><button data-mode="portal" aria-pressed="${mode === 'portal'}">🌀 Portal</button></span>`;
+        <span class="modes"><button data-mode="wall" aria-pressed="${mode === 'wall'}">🧱 Wall</button><button data-mode="window" aria-pressed="${mode === 'window'}">🪟 Window</button><button data-mode="portal" aria-pressed="${mode === 'portal'}">🌀 Portal</button></span>`;
       p.querySelectorAll('[data-mode]').forEach(b => { b.onclick = () => { if (mode !== b.dataset.mode) setMode(b.dataset.mode); }; });
-      if (mode === 'portal') portalOptions(p); else wallOptions(p);
+      ({ wall: wallOptions, window: windowOptions, portal: portalOptions })[mode](p);
     });
   }
 
   function wallOptions(p) {
-    p.insertAdjacentHTML('beforeend', '<button id="wallsClear">Remove all walls in this room</button>');
+    p.insertAdjacentHTML('beforeend', '<button id="wallsClear">Remove all walls and windows in this room</button>');
     p.querySelector('#wallsClear').onclick = () => {
       if (!ctx.walls.size) return;
       takeDown(ctx.viewMapId, [...ctx.walls], { label: 'removing the walls' }).catch(fail);
-      toast('All walls in this room are gone. Ctrl+Z (⌘Z) undoes it.');
+      toast('All walls and windows in this room are gone. Ctrl+Z (⌘Z) undoes it.');
     };
+  }
+
+  function windowOptions(p) {
+    p.insertAdjacentHTML('beforeend', '<span>Click or pull, as for walls. Light shines through a window, but nothing else gets past it.</span>');
   }
 
   function portalOptions(p) {

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   edgeKey, parseEdgeKey, cornerPoint, snapCorner, wallKeysBetween, edgeSegment, bodyBlocked, slideTo, wallClearance, sameKeys,
-  segmentBlocked, cellInMap, insideMap, cutToPicture, reachable, mapCellCount, castRay, pullAxis, pullEnd, nearestEdge,
+  segmentBlocked, cellInMap, insideMap, cutToPicture, reachable, mapCellCount, castRay, pullAxis, pullEnd, nearestEdge, readWalls, wallChanges, WINDOW,
 } from '../js/walls.js';
 
 // Cell (col,row) spans x 10+50·col .. 60+50·col, y 20+50·row .. 70+50·row.
@@ -516,4 +516,19 @@ test('slideTo: squares that are not open stop a drag, however long the step', ()
   assert.ok(p.x < 100 && p.y < 100, `${p.x},${p.y}`);
   // a token whose own square is hidden stays put
   near(go({ x: 250, y: 50 }, { x: 350, y: 50 }, gap), 250, 50);
+});
+
+test('readWalls: a window is a wall, but not to light', () => {
+  const { walls, windows, darkWalls } = readWalls({ h_1_1: true, v_2_2: 'window' });
+  assert.deepEqual([[...walls], [...windows], [...darkWalls]], [['h_1_1', 'v_2_2'], ['v_2_2'], ['h_1_1']]);
+  assert.equal(readWalls(null).walls.size, 0);
+});
+
+test('wallChanges: a click toggles its own kind and turns the other into it', () => {
+  const at = { walls: new Set(['h_1_1', 'v_2_2']), windows: new Set(['v_2_2']) }, all = ['h_1_1', 'v_2_2', 'h_9_9'];
+  assert.deepEqual(wallChanges(all, { ...at, click: true }), { h_1_1: null, v_2_2: true, h_9_9: true });
+  assert.deepEqual(wallChanges(all, { ...at, click: true, kind: WINDOW }), { h_1_1: WINDOW, v_2_2: null, h_9_9: WINDOW });
+  assert.deepEqual(wallChanges(all, at), { v_2_2: true, h_9_9: true }); // a pull never takes down
+  assert.deepEqual(wallChanges(all, { ...at, kind: WINDOW, keep: new Set(['h_1_1']) }), { h_9_9: WINDOW });
+  assert.deepEqual(wallChanges(all, { ...at, kind: WINDOW, erase: true }), { h_1_1: null, v_2_2: null });
 });

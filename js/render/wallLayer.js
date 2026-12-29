@@ -3,7 +3,7 @@ import { edgeSegment, cornerPoint, sameKeys } from '../walls.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 
-// DM-only red lines on grid lines, above the fog wash. Players get nothing:
+// DM-only lines on grid lines, red for walls and yellow for windows, above the fog wash. Players get nothing:
 // the SVG stays empty for them. render() reads ctx.walls and skips the work
 // unless the walls, the room, the grid or the role changed.
 export function createWallLayer(worldEl, beforeEl) {
@@ -11,12 +11,14 @@ export function createWallLayer(worldEl, beforeEl) {
   svg.id = 'walls';
   worldEl.insertBefore(svg, beforeEl); // after the fog canvas, under the tokens
   const lines = document.createElementNS(NS, 'path');
+  const panes = document.createElementNS(NS, 'path');
+  panes.setAttribute('class', 'windows');
   const preview = document.createElementNS(NS, 'path');
   preview.setAttribute('class', 'wall-preview');
   const dot = document.createElementNS(NS, 'circle');
   dot.setAttribute('class', 'wall-dot');
   dot.style.display = 'none';
-  svg.append(lines, preview, dot);
+  svg.append(lines, panes, preview, dot);
 
   const pathOf = keys => {
     let d = '';
@@ -27,25 +29,27 @@ export function createWallLayer(worldEl, beforeEl) {
     return d;
   };
 
-  let shown = { sig: '', walls: new Set() };
+  let shown = { sig: '', walls: new Set(), windows: new Set() };
   function render() {
     const dm = ctx.role?.kind === 'dm' && ctx.grid?.cellPx > 0 && ctx.mapSize.w > 0;
     const sig = dm
       ? `${ctx.viewMapId}|${ctx.grid.cellPx}|${ctx.grid.offX}|${ctx.grid.offY}|${ctx.mapSize.w}|${ctx.mapSize.h}`
       : '';
-    if (sig === shown.sig && (!dm || sameKeys(shown.walls, ctx.walls))) return;
-    shown = { sig, walls: ctx.walls };
-    if (!dm) { lines.removeAttribute('d'); hidePreview(); return; }
+    if (sig === shown.sig && (!dm || (sameKeys(shown.walls, ctx.walls) && sameKeys(shown.windows, ctx.windows)))) return;
+    shown = { sig, walls: ctx.walls, windows: ctx.windows };
+    if (!dm) { lines.removeAttribute('d'); panes.removeAttribute('d'); hidePreview(); return; }
     svg.setAttribute('width', ctx.mapSize.w);
     svg.setAttribute('height', ctx.mapSize.h);
-    lines.setAttribute('d', pathOf(ctx.walls));
+    lines.setAttribute('d', pathOf(ctx.darkWalls));
+    panes.setAttribute('d', pathOf(ctx.windows));
   }
 
   // The wall tool's pull: keys to be added (or, erase, removed) and a dot on
   // the corner the press snapped to. Not part of render()'s change check.
-  function showPreview({ keys = [], erase = false, corner = null }) {
+  function showPreview({ keys = [], erase = false, corner = null, pane = false }) {
     preview.setAttribute('d', pathOf(keys));
     preview.classList.toggle('erase', erase);
+    preview.classList.toggle('pane', pane);
     if (corner) {
       const p = cornerPoint(corner, ctx.grid);
       dot.setAttribute('cx', p.x); dot.setAttribute('cy', p.y);

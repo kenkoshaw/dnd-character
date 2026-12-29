@@ -4,7 +4,7 @@
 // so they stay where they are by themselves. Pure logic; the writes are in regridOps.js.
 import { cellOf, cellRect, parseCellKey, cellKey } from './geometry.js';
 import { allCellKeys } from './fogLogic.js';
-import { edgeKey, parseEdgeKey, cornerPoint, snapCorner } from './walls.js';
+import { WINDOW, edgeKey, parseEdgeKey, cornerPoint, snapCorner } from './walls.js';
 
 // Are the squares the same? (Colour and opacity don't move anything.)
 export const sameSquares = (a, b) => ['cellPx', 'offX', 'offY'].every(k => a[k] === b[k]);
@@ -31,8 +31,9 @@ export function moveEdge(key, from, to) {
   return across ? edgeKey(kind, cell.col, corner.row) : edgeKey(kind, corner.col, cell.row);
 }
 
-// walls: {<edgeKey>: true}. Each straight stretch goes to the nearest corners of
+// walls: {<edgeKey>: true or 'window'}. Each straight stretch goes to the nearest corners of
 // the new grid as a whole, so walls that met still meet and no gap opens in one.
+// Windows stay windows, one new square long at the least.
 export function regridWalls(walls, from, to) {
   const lines = new Map(); // 'h_<row>' or 'v_<col>' → where along it there is a wall
   for (const key of Object.keys(walls)) {
@@ -43,8 +44,10 @@ export function regridWalls(walls, from, to) {
     lines.get(line).push(at);
   }
   const out = {};
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   for (const [line, places] of lines) {
     const [kind, n] = line.split('_'), across = kind === 'h', along = across ? 'col' : 'row', side = across ? 'row' : 'col';
+    const oldKey = at => (across ? edgeKey(kind, at, n) : edgeKey(kind, n, at));
     const corner = at => cornerPoint({ [along]: at, [side]: Number(n) }, from);
     places.sort((a, b) => a - b);
     for (let i = 0; i < places.length;) {
@@ -54,9 +57,16 @@ export function regridWalls(walls, from, to) {
       const first = snapCorner(a.x, a.y, to), last = snapCorner(b.x, b.y, to);
       if (first[along] === last[along]) { // too short for a new square: still a wall (a door)
         const mid = places[(i + end - 1) >> 1];
-        out[moveEdge(across ? edgeKey(kind, mid, n) : edgeKey(kind, n, mid), from, to)] = true;
+        out[moveEdge(oldKey(mid), from, to)] = walls[oldKey(mid)];
       }
-      for (let at = first[along]; at < last[along]; at++) out[across ? edgeKey(kind, at, first.row) : edgeKey(kind, first.col, at)] = true;
+      // Which square along the line, on one grid, holds the middle of square `at` of the other.
+      const [offFrom, offTo] = across ? [from.offX, to.offX] : [from.offY, to.offY];
+      const middle = (at, a, offA, b, offB) => Math.floor((offA + (at + 0.5) * a.cellPx - offB) / b.cellPx);
+      const newKey = at => (across ? edgeKey(kind, at, first.row) : edgeKey(kind, first.col, at));
+      for (let at = first[along]; at < last[along]; at++)
+        out[newKey(at)] = walls[oldKey(clamp(middle(at, to, offTo, from, offFrom), places[i], places[end - 1]))];
+      if (first[along] < last[along]) for (const at of places.slice(i, end))
+        if (walls[oldKey(at)] === WINDOW) out[newKey(clamp(middle(at, from, offFrom, to, offTo), first[along], last[along] - 1))] = WINDOW;
       i = end;
     }
   }
