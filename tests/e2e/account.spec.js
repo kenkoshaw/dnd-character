@@ -1,6 +1,19 @@
 import { test, expect } from '@playwright/test';
 import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, dbRead, charactersOf, signedUpNames, PASSWORD, agree } from './helpers.js';
 
+test('the Account window opened before the saved name has loaded', async ({ page }) => {
+  await signUp(page, 'Dana DM');
+  const shown = typed => page.evaluate(async typed => {
+    const { showAccountDialog } = await import('/js/ui/accountDialog.js');
+    const box = document.createElement('div'), dialog = showAccountDialog(box, { name: 'dana@example.test', onDeleted() {} });
+    if (typed) box.querySelector('#acName').value = typed;
+    dialog.setName('Dana DM');
+    return box.querySelector('#acName').value;
+  }, typed);
+  expect(await shown()).toBe('Dana DM');
+  expect(await shown('Dana the')).toBe('Dana the'); // what is being typed stays
+});
+
 test('account: rename, then delete with everything in it', async ({ browser }) => {
   const { dm, player, errors } = await openTwo(browser);
   await signUp(dm, 'Dana DM');
