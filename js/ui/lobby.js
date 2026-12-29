@@ -53,15 +53,15 @@ export function showLobby(root, user) {
   let chars = {};
   let campaigns = {};
   const loaded = { chars: false, campaigns: false };
-  let setAccountCounts = null; // the Account window's, once it has been opened
-  const countForAccount = () => setAccountCounts?.(
+  let accountDialog = null; // the Account window, once it has been opened
+  const countForAccount = () => accountDialog?.setCounts(
     loaded.chars ? Object.keys(chars).length : null,
     loaded.campaigns ? Object.keys(campaigns).length : null,
   );
   const resolve = createCampaignResolver();
   const unsubs = [
     store.sub(`users/${user.uid}`, profile => {
-      if (profile?.name) q('#lbName').textContent = profile.name;
+      if (profile?.name) { q('#lbName').textContent = profile.name; accountDialog?.setName(profile.name); }
       campaigns = profile?.campaigns || {};
       loaded.campaigns = true;
       renderCampaigns();
@@ -77,7 +77,7 @@ export function showLobby(root, user) {
 
   q('#lbSignOut').onclick = () => store.signOut();
   q('#lbAccount').onclick = () => {
-    setAccountCounts = showAccountDialog(wrap, {
+    accountDialog = showAccountDialog(wrap, {
       name: q('#lbName').textContent,
       onDeleted: () => note('Your account and everything in it were deleted.'),
     });

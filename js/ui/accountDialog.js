@@ -8,8 +8,9 @@ import { renameAccount, deleteAccount } from '../accountOps.js';
 // n: null while the lobby is still loading, so no number is shown
 const plural = (n, word) => `${n === null ? '' : `${n} `}${word}${n === 1 ? '' : 's'}`;
 
-// name: the current display name.
-// Returns setCounts(characters, campaigns): what a deletion would take along.
+// name: the current display name, as far as it is known yet.
+// Returns setCounts(characters, campaigns): what a deletion would take along; and
+// setName(name): the saved one has loaded. It leaves a name being typed alone.
 // onDeleted runs once the account is gone (the app then shows the sign-in screen).
 export function showAccountDialog(parent, { name, onDeleted }) {
   parent.querySelector('.modal-backdrop')?.remove();
@@ -71,8 +72,11 @@ export function showAccountDialog(parent, { name, onDeleted }) {
     }
   };
 
-  return (characters, campaigns) => {
-    m('#acChars').textContent = plural(characters, 'character');
-    m('#acCamps').textContent = plural(campaigns, 'campaign');
+  return {
+    setCounts(characters, campaigns) {
+      m('#acChars').textContent = plural(characters, 'character');
+      m('#acCamps').textContent = plural(campaigns, 'campaign');
+    },
+    setName(saved) { if (m('#acName').value === name) m('#acName').value = name = saved; },
   };
 }
