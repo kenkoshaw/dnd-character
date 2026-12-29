@@ -12,6 +12,7 @@ import { isFighting } from '../battle.js';
 import { SHOVE } from '../ddb.js';
 import { hasHealth, checkApplied } from '../damageOps.js';
 import { askPoints } from '../ui/ask.js';
+import { HOLD_MS } from '../actionKeys.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const NPC_COLOR = '#ff6a4a'; // a character aims in its ring's colour
@@ -80,7 +81,8 @@ export function createAttackTool(rail) {
     return () => { if (aim === mine) end(); };
   }
 
-  // An action's key is down: aims towards the mouse wherever it is, a panel included
+  // An action's key is down: aims towards the mouse wherever it is, a panel included.
+  // Nothing shows until it has been held for a while: a tap doesn't flash the line.
   // → { fire, cancel } for when the key is let go; null when it can't be aimed.
   // One that is put on a spot (an area, healing) needs the mouse on the map.
   function hold(attacker, attack) {
@@ -89,6 +91,10 @@ export function createAttackTool(rail) {
     const mine = aim;
     addEventListener('pointermove', onMove, { passive: true });
     mine.off.push(() => removeEventListener('pointermove', onMove));
+    const { root } = mine.svg;
+    root.remove();
+    const show = setTimeout(() => ctx.world.el.appendChild(root), HOLD_MS);
+    mine.off.push(() => clearTimeout(show));
     if (mouse) { mine.last = mouse; draw(); }
     return {
       cancel,
@@ -122,6 +128,7 @@ export function createAttackTool(rail) {
     };
     return {
       root,
+      line,
       solid: el('line', { 'stroke-linecap': 'round' }, line),
       dashed: el('line', { 'stroke-linecap': 'round' }, line),
       area: el('path', { 'fill-opacity': 0.16, 'stroke-opacity': 0.7 }),
@@ -293,6 +300,8 @@ export function createAttackTool(rail) {
     const mine = aim, { attack, mapId } = aim;
     if (!c) { end(); return; }
     const targets = rolledFor(c), { cid } = ctx;
+    // A tap: while the points are typed, the rings show who is hit, without the line.
+    if (!mine.svg.root.isConnected) mine.svg.line.style.display = 'none';
     end();
     const points = targets.length ? await askRolled(mine, targets, Boolean(c.help)) : [];
     if (!points) return;

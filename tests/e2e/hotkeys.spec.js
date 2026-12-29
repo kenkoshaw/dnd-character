@@ -45,17 +45,22 @@ test('tapping a key fires towards the mouse, however near or far; holding it aim
   const [x, y] = centre(8, 6);
 
   // the board needn't be open; the mouse far past the goblin, or just beside the own token's middle
+  await player.evaluate(() => { // when a key first went down, and when a line first showed
+    addEventListener('keydown', e => { if (!e.repeat) window.keyAt = performance.now(); }, true);
+    new MutationObserver(() => { if (document.querySelector('#aim')) window.aimAt ??= performance.now(); }).observe(document.querySelector('#fx').parentElement, { childList: true });
+  });
   await point(player, 14, 6);
   await player.keyboard.press('q');
   await expect.poll(() => shots(dm)).toBe(1);
+  expect(await player.evaluate(() => window.aimAt)).toBeUndefined(); // a tap doesn't flash it
   expect(await last()).toMatchObject({ attackName: 'Unarmed Strike', targetId: 'g1' });
   await expect(player.locator('#aim')).toHaveCount(0);
   await at(player, x + 5, y);
   await player.keyboard.down('q');
   for (let i = 0; i < 5; i++) await player.keyboard.down('q'); // held: the keyboard repeats it
   await expect(player.locator('#aim')).toHaveCount(1); // shows where it goes, and waits
+  expect(await player.evaluate(() => window.aimAt - window.keyAt)).toBeGreaterThanOrEqual(490);
   await expect(player.locator('#aim g circle')).toHaveCount(1);
-  await player.waitForTimeout(400);
   expect(await shots(dm)).toBe(1);
   await at(player, x - 5, y); // follows the mouse
   await expect(player.locator('#aim g circle')).toHaveCount(0);
@@ -126,7 +131,7 @@ test('a held key: Esc, a right-click or another key drops it; quick typing drops
   await expect.poll(() => shots(dm)).toBe(1);
   // held for a while, it gives way to the next key
   await keyboard.down('q');
-  await player.waitForTimeout(400);
+  await expect(aim).toHaveCount(1);
   await keyboard.down('w');
   await keyboard.up('q');
   await expect(aim).toHaveCount(1);
@@ -230,11 +235,16 @@ test('in a battle: a key asks for the damage first, and is not typed into the bo
   await expect(box).toHaveValue('');
   expect(await shots(dm)).toBe(0);
   await expect(player.locator('#aim g circle')).toBeVisible(); // still shows who
+  const line = player.locator('#aim > g').first();
+  await expect(line).not.toHaveCSS('display', 'none');
   await box.fill('2');
   await player.keyboard.press('Enter');
   await expect.poll(() => shots(dm)).toBe(1);
+  // a tap: only who it hits, no line
   await player.keyboard.press('q');
   await expect(box).toBeFocused();
+  await expect(player.locator('#aim g circle')).toBeVisible();
+  await expect(line).toHaveCSS('display', 'none');
   await player.keyboard.press('Escape');
   await expect(player.locator('.modal')).toHaveCount(0);
   await player.waitForTimeout(300);

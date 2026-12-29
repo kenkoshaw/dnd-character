@@ -1,12 +1,12 @@
 // Keyboard shortcuts on the board. Never while typing, while a dialog is open,
 // with a modifier held, or in the middle of a drag.
-// An action's key (js/actionKeys.js) shows where it goes while it is down and
-// fires it when let go, so a tap fires straight away.
+// An action's key (js/actionKeys.js) fires it when let go, so a tap fires
+// straight away. Held for longer, it shows where it goes first.
 import { ctx } from '../campaign.js';
+import { HOLD_MS } from '../actionKeys.js';
 import { esc } from './esc.js';
 
 const PAN_STEP = 80; // screen px per arrow key press
-const TAP_MS = 250; // an action's key down for less than this is a tap
 const ARROWS = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
 
 // Is this key press meant for a form field? (A slider takes no letters;
@@ -54,7 +54,7 @@ export function bindHotkeys(rail, viewport, keys, pressAction) {
     const action = !ctx.fogSession && pressAction(e.key.toLowerCase(), () => {
       // Quick typing presses the next key before the last is up: that one was a tap.
       // One held for longer gives way to the new one.
-      if (held) letGo(performance.now() - held.at < TAP_MS);
+      if (held) letGo(performance.now() - held.at < HOLD_MS);
     });
     if (action) {
       e.preventDefault();
