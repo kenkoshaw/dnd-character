@@ -234,7 +234,7 @@ to click, step by step.
 - Action keys: your actions have the keys **Q W E R T Y…** in the order of your
   board (V, C and P are left out: they do something else). Tapping one fires
   straight away in the direction of the mouse; your board needn't be open. Hold
-  it to see where the attack goes, and let go to fire; Esc or a right-click
+  it for half a second to see where the attack goes, and let go to fire; Esc or a right-click
   meanwhile cancels. In a battle the damage is asked for first, as always, and Esc there
   fires nothing. A placed area and healing go to the spot the mouse is on. The
   DM's keys are those of the NPC whose board is open, and go before a tool with
