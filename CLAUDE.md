@@ -49,7 +49,7 @@ python3 -m http.server 8080                            # serve the site; there i
 - One square is 5 ft. Movement and attack range count 5 ft per square, diagonals included (`distanceFt`). The ruler tool measures the straight line to the nearest foot (`straightFt`).
 - An attack's area (`js/area.js`) comes from the attack, never from the effect that plays.
 - An attack is aimed by direction: it always goes its full reach, or to what it hits. Only a placed area and healing go to the pointer (`toPointer` in `js/attack.js`).
-- An action's key fires towards the mouse when let go, so a tap fires straight away; held for half a second (`HOLD_MS` in `js/actionKeys.js`), it shows its aim first (`js/ui/hotkeys.js`). It goes before a tool with the same key. A new key for a player's tool must be added to `TAKEN` in `js/actionKeys.js`.
+- An action's key fires towards the mouse when let go, so a tap fires straight away; held for a fifth of a second (`HOLD_MS` in `js/actionKeys.js`), it shows its aim first (`js/ui/hotkeys.js`). It goes before a tool with the same key. A new key for a player's tool must be added to `TAKEN` in `js/actionKeys.js`.
 - The board never rolls dice or works out damage. In a battle the attacker types what they rolled before the effect plays; outside one, attacks change no health.
 - The campaign owner's browser takes typed damage off (`js/damageOps.js`), because players may not write monsters or each other's characters. It claims the event first (`store.claim`), so that two open windows don't do it twice.
 - Walls block movement, attacks and torchlight. Only the DM sees them.

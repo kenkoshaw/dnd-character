@@ -59,7 +59,7 @@ test('tapping a key fires towards the mouse, however near or far; holding it aim
   await player.keyboard.down('q');
   for (let i = 0; i < 5; i++) await player.keyboard.down('q'); // held: the keyboard repeats it
   await expect(player.locator('#aim')).toHaveCount(1); // shows where it goes, and waits
-  expect(await player.evaluate(() => window.aimAt - window.keyAt)).toBeGreaterThanOrEqual(490);
+  expect(await player.evaluate(() => window.aimAt - window.keyAt)).toBeGreaterThanOrEqual(190);
   await expect(player.locator('#aim g circle')).toHaveCount(1);
   expect(await shots(dm)).toBe(1);
   await at(player, x - 5, y); // follows the mouse
