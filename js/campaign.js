@@ -39,6 +39,7 @@ import { cellOf, cellKey } from './geometry.js';
 import { calibrateRoom } from './tools/calibrate.js';
 import { createStartTool } from './tools/startTool.js';
 import { createWallTool } from './tools/wallTool.js';
+import { readWalls } from './walls.js';
 import { cleanPortals, cameInDark, createDarkScreen } from './portals.js';
 import { createDarkWatch, roomName } from './portalOps.js';
 import { createPingTool } from './tools/pingTool.js';
@@ -66,7 +67,7 @@ import { createSoundPanel } from './ui/soundPanel.js';
 export const ctx = {
   cid: null, role: null, // {kind:'dm'} | {kind:'char', charId}
   uid: null, meta: null, // signed-in user; campaigns/<cid>/meta (DM = meta.owner)
-  grid: null, revealed: new Set(), tints: {}, walls: new Set(), portals: new Map(), viewMapId: null, mapSize: { w: 0, h: 0 },
+  grid: null, revealed: new Set(), tints: {}, walls: new Set(), windows: new Set(), darkWalls: new Set(), portals: new Map(), viewMapId: null, mapSize: { w: 0, h: 0 },
   characters: {},
   rooms: [], roomIndex: null, legacyActiveId: null, // see the Rooms block in enterCampaign
 };
@@ -320,7 +321,7 @@ export function enterCampaign(root, cid, meta) {
     ctx.grid = null; // no snapping/rendering against the old map's grid while the new map loads
     ctx.tints = {};
     ctx.layers.tint.draw();
-    ctx.walls = new Set();
+    Object.assign(ctx, readWalls(null));
     ctx.portals = new Map();
     ctx.mapSpells = {};
     refreshSpells();
@@ -342,11 +343,11 @@ export function enterCampaign(root, cid, meta) {
       ctx.grid = map.grid;
       ctx.mapSize = { w: map.image.w, h: map.image.h };
       ctx.startTile = map.startTile || null;
-      ctx.walls = new Set(Object.keys(map.walls || {}));
+      Object.assign(ctx, readWalls(map.walls));
       const revealed = new Set(Object.keys(map.fog || {}));
       newArea.squares({ room: mapId, grid: map.grid, revealed, locked: !ctx.rooms.find(r => r.id === mapId)?.unlocked });
       ctx.revealed = ctx.spread.next({
-        room: mapId, revealed, walls: ctx.walls, grid: ctx.grid,
+        room: mapId, revealed, walls: ctx.darkWalls, grid: ctx.grid,
         mapW: map.image.w, mapH: map.image.h, animate: ctx.role?.kind === 'char',
         from: mySquare(mapId), fresh: arriving === mapId,
       });
@@ -596,7 +597,7 @@ function startUi(root, role) {
     toolCleanups.push(() => { wallTool.dispose(); if (ctx.wallTool === wallTool) ctx.wallTool = null; });
     rail.onToolChange(t => { if (t !== 'wall') wallTool.putAway(); });
     tool('wall', '🧱', 'W', 'Walls', 'Click a side of a square to put up a wall, and again to take it down, like a door. '
-      + 'Press on a corner and pull for a long wall; hold Ctrl (⌘) to erase along the line. Only you see walls; they stop tokens and attacks. Portals, two walls that lead to each other, are in the bar at the bottom.',
+      + 'Press on a corner and pull for a long wall; hold Ctrl (⌘) to erase along the line. Only you see walls; they stop tokens, attacks and torchlight. In the bar at the bottom: windows, which let light through, and portals, two walls that lead to each other.',
     wallTool.pointerHandler, wallTool.showOptions);
     const lineUp = () => rail.leave(() => calibrateRoom(rail, ctx.viewMapId).catch(err => toast(err.message)));
     rail.button('▦', { name: 'Calibrate grid', text: 'Line up the squares with your map again, after a change of mind or a wrong count. Fog, walls and tokens keep their place.', keys: key('G', 'Calibrate grid', lineUp) }, lineUp);

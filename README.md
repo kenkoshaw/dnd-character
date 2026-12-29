@@ -42,6 +42,10 @@ to click, step by step.
   characters who join or come into the room appear, and whoever is there already stays put. Walls (also for closed doors), monsters, and HP tracking live in the left rail.
   A wall stops a token at its edge: it can overlap a twentieth of the token's width,
   and a dragged token slides along it. A 2×2 monster needs a gap two squares wide.
+- Windows (🧱 or **W**, then **Window**, DM only): yellow walls that let light through. They go up and come down as walls do,
+  by a click or a pull, and stop tokens and attacks as walls do, but torchlight shines through them, and so does the light that spreads
+  into newly revealed squares. A click or pull in **Window** turns a wall into a window, and one in **Wall** turns it back.
+  Players see the light, never the window. A portal can't be a window.
 - Portals (🧱 or **W**, then **Portal**, DM only): two pieces of wall that lead to each other. Click a wall, or a side
   of a square, and then the other end, in the same room or, after changing tab, in another. The side you click from is its open
   side, where the arrow is: dragging a token into the wall from there, or letting go of it pressed against the wall, brings it out at the open side of the other end,
@@ -75,7 +79,7 @@ to click, step by step.
   reloading the page. Ctrl/⌘+Z takes back the last stroke, or, after
   **Finished**, the whole change.
 - Light spreads into what you reveal (with **Finished** or a prepared reveal) on the players' screens, over one to
-  five seconds. It comes in through every gap in the wall between what they saw and the new squares. A wall
+  five seconds. It comes in through every gap and window in the wall between what they saw and the new squares. A wall
   without a gap: from the middle of the shared side. No wall: from all of the shared sides. Fog in between:
   from the middle of the new squares, in a circle. Walls inside the new area hold it up, NPCs show once it gets to them, and
   the view widens with it. Your own screen changes at once, as does hiding, and it is skipped for someone
@@ -187,7 +191,7 @@ to click, step by step.
     put it out or light it, drag it to move it, and right-click it (or drag it off the map) to take it away.
     One on a square under fog stays out, on your screen too, until you reveal that square. Players see
     the light only, never a mark for the torch. The bar is how far all of them reach, 5 to 80 ft.
-    Walls stop torchlight, so taking a wall down like a door lets it through; players don't see the walls,
+    Walls stop torchlight, windows don't, and taking a wall down like a door lets it through; players don't see the walls,
     but they do see where the light ends. Torches show once a map light dims the map.
   - **Weather**: rain, snow or mist, up to twice as thick as normal.
   - **Ambience** (rain, wind, a cave, a campfire, the night) and **Music** (dread, wonder, battle drums):

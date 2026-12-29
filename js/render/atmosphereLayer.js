@@ -2,7 +2,7 @@
 // Both lie on the map and the NPCs but under the fog, exactly as big as the map:
 // for a player hidden map stays the page's own colour, so they give away nothing
 // about its size. Characters are above the fog and never darkened. Torchlight, from
-// characters and from the DM's spots, shines in the map's light as far as the walls let it.
+// characters and from the DM's spots, shines in the map's light as far as the walls let it (windows do).
 import { ctx } from '../campaign.js';
 import { cleanAtmosphere, lightColor, NORMAL } from '../atmosphere.js';
 import { litOutline, burning } from '../light.js';
@@ -137,7 +137,7 @@ export function createAtmosphereLayer(worldEl, fogEl) {
     cancelAnimationFrame(frame);
     const lights = [];
     if (torch) {
-      if (walls !== ctx.walls) { if (!sameKeys(walls, ctx.walls)) wallsRead++; walls = ctx.walls; }
+      if (walls !== ctx.darkWalls) { if (!sameKeys(walls, ctx.darkWalls)) wallsRead++; walls = ctx.darkWalls; }
       for (const s of torch.spots) lights.push([`spot:${s.id}`, s.x, s.y]);
       if (torch.characters) {
         frame = requestAnimationFrame(follow);
@@ -168,7 +168,7 @@ export function createAtmosphereLayer(worldEl, fogEl) {
     glow.now = now;
     glow.el.style.setProperty('--reach', `${reach}px`);
     glow.el.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
-    const outline = litOutline({ x, y }, reach, ctx.walls, ctx.grid);
+    const outline = litOutline({ x, y }, reach, ctx.darkWalls, ctx.grid);
     glow.el.style.clipPath = outline ? `polygon(${outline.map(([px, py]) => `${(px + reach).toFixed(1)}px ${(py + reach).toFixed(1)}px`).join()})` : '';
   }
 

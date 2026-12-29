@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, mapPoint, clickMap, dbRead } from './helpers.js';
+import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, mapPoint, clickMap, dragMap, dbRead, dbPut } from './helpers.js';
 
 // The wall edges saved for the campaign's one room, sorted.
 const walls = async link => {
@@ -75,5 +75,58 @@ test('walls: click toggles, a pull can turn, players see nothing, no doors', asy
   await joinCampaign(player, link, 'Thorn');
   await expect(player.locator('#walls path').first()).not.toHaveAttribute('d', /M/);
   await expect(player.locator('#rail [data-tool="wall"]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('windows: yellow walls that stop a token, but not light', async ({ browser }) => {
+  const { dm, player, errors } = await openTwo(browser);
+  await signUp(dm, 'Dana DM');
+  const link = await createCampaign(dm, 'Panes'), cid = link.split('#/c/')[1];
+  await signUp(player, 'Pat Player');
+  await createCharacter(player, 'Thorn');
+  await joinCampaign(player, link, 'Thorn');
+  const room = Object.keys(await dbRead(`campaigns/${cid}/rooms`))[0];
+  const stored = () => dbRead(`campaigns/${cid}/maps/${room}/walls`);
+  await dbPut(`campaigns/${cid}/rooms/${room}/atmosphere`, { light: 'dark', lightAt: 70, torches: true, torchFt: 40 });
+
+  // Thorn stands at 425, 325: a wall on its right, pulled from corner to corner
+  await dm.locator('#rail [data-tool="wall"]').click();
+  await dragMap(dm, { x: 500, y: 200 }, { x: 500, y: 450 });
+  await expect.poll(async () => Object.keys(await stored() || {}).length).toBe(5);
+  // How far to the right the player's torch shines, from its clip path.
+  const right = () => player.locator('[data-torch^=char]').evaluate(el => {
+    const xs = el.style.clipPath.match(/[\d.]+px [\d.]+px/g)?.map(p => p.split(' ').map(parseFloat)) || [];
+    const mid = el.offsetWidth / 2;
+    return Math.round(Math.max(...xs.filter(([, y]) => Math.abs(y - mid) < 150).map(([x]) => x - mid)));
+  });
+  await expect.poll(right).toBe(75);
+
+  // the middle of it turns into a window: the light gets out
+  await dm.locator('[data-mode=window]').click();
+  await clickMap(dm, 500, 325);
+  await expect.poll(async () => (await stored()).v_10_6).toBe('window');
+  await expect(dm.locator('#walls .windows')).toHaveAttribute('d', /^M[^M]+$/);
+  await expect.poll(right).toBeGreaterThan(300);
+
+  // but Thorn doesn't, and its player sees no line
+  await expect(player.locator('#walls .windows')).not.toHaveAttribute('d', /M/);
+  await dragMap(player, { x: 425, y: 325 }, { x: 675, y: 325 });
+  await player.waitForTimeout(500);
+  const x = Object.values(await dbRead(`campaigns/${cid}/characters`))[0].positions[room].x;
+  expect(x).toBeLessThan(500);
+
+  // everything off and back again: still a window; then Wall makes it a wall, and a click in Window takes one down
+  await dm.locator('[data-mode=wall]').click();
+  await dm.locator('#wallsClear').click();
+  await expect.poll(stored).toBeNull();
+  await dm.keyboard.press('Control+z');
+  await expect.poll(async () => (await stored())?.v_10_6).toBe('window');
+  await clickMap(dm, 500, 325);
+  await expect.poll(async () => (await stored()).v_10_6).toBe(true);
+  await dm.locator('[data-mode=window]').click();
+  await clickMap(dm, 500, 275);
+  await expect.poll(async () => (await stored()).v_10_5).toBe('window');
+  await clickMap(dm, 500, 275);
+  await expect.poll(async () => Object.keys(await stored()).sort()).toEqual(['v_10_4', 'v_10_6', 'v_10_7', 'v_10_8']);
   expect(errors).toEqual([]);
 });

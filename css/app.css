@@ -190,7 +190,9 @@ button { cursor: pointer; }
 #viewport.aiming, #viewport.aiming .token { cursor: crosshair; }
 #walls { pointer-events: none; overflow: visible; }
 #walls path { fill: none; stroke: #ff2a2a; stroke-width: 4; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-#walls .wall-preview { stroke: #ffc46b; stroke-width: 6; opacity: .9; }
+#walls .windows { stroke: #ffe11a; }
+#walls .wall-preview { stroke: #ff8f80; stroke-width: 6; opacity: .9; }
+#walls .wall-preview.pane { stroke: #fff08a; }
 #walls .wall-preview.erase { stroke: #fff; stroke-dasharray: 6 8; }
 #walls .wall-dot { fill: #ffc46b; }
 #portals { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }

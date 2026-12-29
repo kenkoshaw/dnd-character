@@ -6,7 +6,7 @@ import { newId } from './accounts.js';
 import { roomOf, moveUpdate } from './rooms.js';
 import { recordMove } from './moves.js';
 import { cellOf, cellKey } from './geometry.js';
-import { cellInMap } from './walls.js';
+import { cellInMap, WINDOW } from './walls.js';
 import { cleanPortals, pairRecords, otherEnd, otherWay, comesOutAt, cameInDark, isLit, freeTint } from './portals.js';
 
 const keySet = v => new Set(Object.keys(v || {}));
@@ -68,7 +68,7 @@ export async function takeDown(mapId, keys, { walls = true, label = 'removing th
   const { updates, before } = await removal(cid, mapId, keys.map(k => ctx.portals.get(k)).filter(Boolean));
   if (walls) for (const k of keys) {
     updates[`${mapPath(cid, mapId)}/walls/${k}`] = null;
-    before[`${mapPath(cid, mapId)}/walls/${k}`] = true;
+    before[`${mapPath(cid, mapId)}/walls/${k}`] = ctx.windows.has(k) ? WINDOW : true;
   }
   const written = store.multi(updates);
   recordMove({ kind: 'restore', values: before, needs: `${mapPath(cid, mapId)}/grid`, label });
