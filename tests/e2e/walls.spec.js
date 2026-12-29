@@ -57,6 +57,27 @@ test('walls: click toggles, a pull keeps the side pressed, players see nothing, 
     if (erase) await dm.keyboard.up('Control');
     await expect.poll(() => walls(link)).toEqual([...(erase ? [] : ['h_6_12', 'h_7_12']), 'v_10_8', 'v_4_4', 'v_4_5', 'v_4_6', ...(erase ? [] : ['v_6_12'])]);
   }
+  // started on a wall, a pull only ever takes down: past the wall's end and round a corner too
+  const before = await walls(link);
+  await dbPut(`campaigns/${link.split('#/c/')[1]}/maps/${Object.keys(await dbRead(`campaigns/${link.split('#/c/')[1]}/rooms`))[0]}/walls/v_4_7`, 'window');
+  await expect.poll(() => walls(link)).toContain('v_4_7');
+  await go(202, 225);
+  await dm.mouse.down();
+  await go(202, 600);
+  await expect(dm.locator('#walls .wall-preview')).toHaveClass(/erase/);
+  await dm.mouse.up();
+  await expect.poll(() => walls(link)).toEqual(['v_10_8']);
+  await dm.keyboard.press('Control+z');
+  await expect.poll(() => walls(link)).toEqual([...before, 'v_4_7'].sort());
+  await go(202, 225);
+  await dm.mouse.down();
+  await go(350, 212);
+  await dm.mouse.up();
+  await expect.poll(() => walls(link)).toEqual(['v_10_8', 'v_4_5', 'v_4_6', 'v_4_7']);
+  await dm.keyboard.press('Control+z');
+  await expect.poll(() => walls(link)).toContain('v_4_4');
+  await dbPut(`campaigns/${link.split('#/c/')[1]}/maps/${Object.keys(await dbRead(`campaigns/${link.split('#/c/')[1]}/rooms`))[0]}/walls/v_4_7`, null);
+  await expect.poll(() => walls(link)).toEqual(before);
   // a pull that comes back is a click
   await go(302, 625);
   await dm.mouse.down();
