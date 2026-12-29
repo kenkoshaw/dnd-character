@@ -39,7 +39,7 @@ import { cellOf, cellKey } from './geometry.js';
 import { calibrateRoom } from './tools/calibrate.js';
 import { createStartTool } from './tools/startTool.js';
 import { createWallTool } from './tools/wallTool.js';
-import { cleanPortals, cameInDark } from './portals.js';
+import { cleanPortals, cameInDark, createDarkScreen } from './portals.js';
 import { createDarkWatch, roomName } from './portalOps.js';
 import { createPingTool } from './tools/pingTool.js';
 import { createMonsterTool } from './tools/monsterTool.js';
@@ -52,7 +52,7 @@ import { ensureRoomIndex } from './roomOps.js';
 import { bindMoveHere } from './ui/moveHere.js';
 import { bindUndoKey, resetMoves } from './moves.js';
 import { bindHotkeys, shortcutsHtml } from './ui/hotkeys.js';
-import { toggleBoard, fireAction } from './ui/tokenBoard.js';
+import { toggleBoard, pressAction } from './ui/tokenBoard.js';
 import { applyPush } from './pushOps.js';
 import { applyDamage } from './damageOps.js';
 import { createMemberWatcher } from './accounts.js';
@@ -229,7 +229,15 @@ export function enterCampaign(root, cid, meta) {
   // the tab it is looking at.
   ctx.viewMapId = null; ctx.roomIndex = null; ctx.legacyActiveId = null;
   ctx.rooms = []; ctx.followedRoom = undefined;
-  ctx.inDark = false; // my character came out of a portal where I can't see yet
+  // My character came out of a portal where I can't see yet: 'screen' while the dark
+  // fills the window, then 'looking' while I look round the open rooms, else null.
+  ctx.inDark = null;
+  const darkScreen = createDarkScreen();
+  let darkTimer = null, wasLooking = null; // the room to go back to for looking round
+  let darkAt = null;     // {place, room}: where my character is in the dark
+  let lockedIn = null;   // the locked room my character is in
+  let arriving = null;   // the room that opens round my character: light spreads from it
+  ctx.unsubs.push(() => clearTimeout(darkTimer));
   // Not while the DM is still setting up the first room.
   const newArea = createNewAreaWatch({ play: () => { if (ctx.role && (ctx.role.kind !== 'dm' || ctx.meta?.setupDone)) playSound('board/new-area'); } });
   const darkWatch = createDarkWatch(() => chooseView());
@@ -242,32 +250,62 @@ export function enterCampaign(root, cid, meta) {
     const isDm = ctx.role?.kind === 'dm';
     const me = ctx.role?.kind === 'char' ? ctx.characters[ctx.role.charId] : null;
     const charRoom = me ? roomOf(me, fallbackRoom()) : null;
+    const visibleIds = visibleRoomIds(ctx.rooms, isDm);
+    const spot = me?.positions?.[charRoom], place = [ctx.role?.charId, charRoom, spot?.x, spot?.y].join();
     const wasDark = ctx.inDark;
-    ctx.inDark = me ? darkWatch.check(ctx.role.charId, me, charRoom) : (darkWatch.stop(), false);
-    if (ctx.inDark) { // an empty window, whatever tab was open: nothing tells where this is
+    if (me) ctx.inDark = darkScreen.phase(darkWatch.check(ctx.role.charId, me, charRoom), place);
+    else { darkWatch.stop(); darkScreen.reset(); ctx.inDark = null; }
+    clearTimeout(darkTimer);
+    const cameFrom = darkAt;
+    darkAt = ctx.inDark ? { place, room: charRoom } : null;
+    if (ctx.inDark === 'screen') { // an empty window, whatever tab was open: nothing tells where this is
+      darkTimer = setTimeout(chooseView, darkScreen.left() + 20);
+      if (!wasDark) wasLooking = ctx.viewMapId;
+      lockedIn = null;
       ctx.followedRoom = undefined; // go there once it is revealed
       showDark(viewport);
       if (ctx.viewMapId) setView(null); else ctx.tabBar?.render();
       return;
     }
+    if (ctx.inDark) { // and still nothing does: no dot on a tab, no token (tokenLayer.js)
+      const next = pickView({ isDm, visibleIds, current: ctx.viewMapId || wasLooking });
+      showDark(viewport, { looking: Boolean(next) });
+      if (next !== ctx.viewMapId) setView(next); else ctx.tabBar?.render();
+      ctx.layers.atmosphere.refresh();
+      return;
+    }
     showDark(null);
-    if (wasDark && me) newArea.outOfTheDark();
+    // Its place was revealed, or the DM moved it to a lit one there; not when it was taken back out.
+    const canSee = Boolean(cameFrom) && (place === cameFrom.place || (charRoom === cameFrom.room && charRoom !== wasLooking));
+    if (canSee) newArea.outOfTheDark();
+    // A room that is opened round my character is shown as one it walked into.
+    const opened = me && visibleIds.includes(charRoom) && (canSee || lockedIn === charRoom);
+    lockedIn = me && ctx.rooms.some(r => r.id === charRoom && !r.unlocked) ? charRoom : null;
     const next = pickView({
-      isDm, visibleIds: visibleRoomIds(ctx.rooms, isDm), current: ctx.viewMapId,
-      charRoom, prevCharRoom: ctx.followedRoom, lastViewed: localStorage.getItem(`vtt_view_${cid}`),
+      isDm, visibleIds, current: ctx.viewMapId,
+      charRoom, prevCharRoom: opened ? undefined : ctx.followedRoom, lastViewed: localStorage.getItem(`vtt_view_${cid}`),
     });
     ctx.followedRoom = charRoom;
+    if (opened && next === charRoom && next !== ctx.viewMapId) arriving = next;
     if (next !== ctx.viewMapId) setView(next);
     else ctx.tabBar?.render(); // names, locks or my token's dot may have changed
     ctx.layers.atmosphere.refresh();
   }
   ctx.chooseView = chooseView;
   ctx.setView = setView;
-  ctx.unsubs.push(store.sub(`campaigns/${cid}/rooms`, v => { ctx.roomIndex = v; chooseView(); newArea.rooms(v, { quiet: ctx.inDark }); }));
+  ctx.unsubs.push(store.sub(`campaigns/${cid}/rooms`, v => { ctx.roomIndex = v; chooseView(); newArea.rooms(v, { quiet: ctx.inDark === 'screen' }); }));
   ctx.unsubs.push(store.sub(`campaigns/${cid}/activeMapId`, v => { ctx.legacyActiveId = v; chooseView(); }));
   ctx.unsubs.push(bindUndoKey());
 
+  // Where my character stands in this room, in squares, or null.
+  function mySquare(mapId) {
+    const me = ctx.role?.kind === 'char' ? ctx.characters[ctx.role.charId] : null;
+    const p = me && roomOf(me, fallbackRoom()) === mapId && me.positions?.[mapId];
+    return p && ctx.grid?.cellPx > 0 ? { x: (p.x - ctx.grid.offX) / ctx.grid.cellPx, y: (p.y - ctx.grid.offY) / ctx.grid.cellPx } : null;
+  }
+
   function setView(mapId) {
+    if (arriving !== mapId) arriving = null;
     if (ctx.fogSession && ctx.fogSession.mapId !== mapId) { // its room was deleted from another window
       ctx.fogSession.drop();
       toast('The room changed, so what you were painting is gone.');
@@ -310,7 +348,9 @@ export function enterCampaign(root, cid, meta) {
       ctx.revealed = ctx.spread.next({
         room: mapId, revealed, walls: ctx.walls, grid: ctx.grid,
         mapW: map.image.w, mapH: map.image.h, animate: ctx.role?.kind === 'char',
+        from: mySquare(mapId), fresh: arriving === mapId,
       });
+      arriving = null;
       ctx.layers.fog.draw();
       ctx.tints = cleanTints(map.tints);
       ctx.layers.tint.draw(); // skips itself unless the tints or the grid changed
@@ -363,7 +403,7 @@ export function closeCampaign() {
   document.querySelectorAll('.tooltip, .banner, .claim-banner, .ctx-menu')
     .forEach(el => el.remove());
   Object.assign(ctx, { cid: null, role: null, meta: null, rail: null, tabBar: null, characters: {}, board: null,
-    spread: null, chooseView: null, setView: null, fogSession: null, onDragUpdate: null, refreshRolePopup: null, openBoard: null, tokenBoard: null, revealPanel: null, pins: null, spellPanel: null, wallTool: null, inDark: false });
+    spread: null, chooseView: null, setView: null, fogSession: null, onDragUpdate: null, refreshRolePopup: null, openBoard: null, tokenBoard: null, revealPanel: null, pins: null, spellPanel: null, wallTool: null, inDark: null });
 }
 
 // Campaigns made before accounts have no owner: any signed-in user may
@@ -389,22 +429,26 @@ function renderClaimBanner() {
 }
 
 // What a player sees while their character is somewhere they can't see. el: null takes it away.
-function showDark(el) {
+// looking: a line at the top, over the open room they look round in meanwhile.
+function showDark(el, { looking = false } = {}) {
   const shown = document.querySelector('#dark');
   if (!el) { shown?.remove(); return; }
-  if (shown) return;
-  const div = document.createElement('div');
+  const div = shown || document.createElement('div');
+  if (shown && div.classList.contains('looking') === looking) return;
   div.id = 'dark';
-  div.innerHTML = '<p><b>Everything goes dark.</b><br>You came out somewhere else, and you can’t see a thing yet.</p>';
+  div.classList.toggle('looking', looking);
+  div.innerHTML = looking ? '<p><b>Your character is in the dark.</b> Look round the open rooms until they can see.</p>'
+    : '<p><b>Everything goes dark.</b><br>You came out somewhere else, and you can’t see a thing yet.</p>';
   el.appendChild(div);
 }
 
-// Tells the DM of characters that just came out of a portal into the dark.
+// Tells the DM of characters that just came out of a portal into the dark, not of
+// those moved on from one dark place to another.
 function tellOfArrivals(before, now) {
   for (const [id, ch] of Object.entries(now)) {
-    if (!before[id] || !cameInDark(ch, ch.room) || before[id].dark === ch.dark) continue;
+    if (!before[id] || !cameInDark(ch, ch.room) || cameInDark(before[id], before[id].room)) continue;
     const unlocked = ctx.rooms.find(r => r.id === ch.room)?.unlocked;
-    toast(`${ch.name} went through a portal to ${roomName(ch.room)} and can't see anything. ${unlocked ? 'Reveal their square' : 'Unlock the room and reveal their square'} to show it.`);
+    toast(`${ch.name} went through a portal to ${roomName(ch.room)} and can't see anything. ${unlocked ? 'Reveal their square' : 'Unlock the room and reveal their square'} to show it.`, 9000);
   }
 }
 
@@ -638,7 +682,7 @@ function startUi(root, role) {
   const shortcuts = () => rail.togglePopover('shortcuts', () => rail.showPopover(p => {
     p.innerHTML = shortcutsHtml(keys, [
       ...(isDm ? [['[ ]', 'Brush smaller or bigger'], ['Ctrl/⌘', 'Reveal fog, erase walls or rub out a tint (hold)'], ['Ctrl/⌘ Z', 'While painting: undo the last stroke']] : []),
-      ['Q W E…', isDm ? "Fire an NPC's action towards the mouse while its board is open. The key is on the action's card, and goes before a tool's" : "Fire one of your actions towards the mouse. Its key is on its card"],
+      ['Q W E…', isDm ? "Fire an NPC's action towards the mouse while its board is open; hold the key to aim first. The key is on the action's card, and goes before a tool's" : "Fire one of your actions towards the mouse; hold the key to aim first. Its key is on its card"],
       ['Click', 'A token: open its board'], ['Ctrl/⌘ Z', isDm ? 'Undo your last move, kill, fog change, tint, reveal or deleted pin' : 'Undo your last move'], ['Arrows', 'Move the map'], ['Space', 'Drag the map with any tool (hold)'],
       ['Esc', 'Put the tool away, close the panel'],
     ]) + '<button class="primary" id="tourStart">Show me the tutorial</button>';
@@ -647,7 +691,7 @@ function startUi(root, role) {
   top('?', { name: 'Shortcuts', text: 'Every keyboard shortcut.', keys: key('?', 'This list', shortcuts) }, shortcuts);
   top('⏏', { name: ctx.meta?.owner === ctx.uid ? 'Switch role' : 'Switch character', text: 'Play as another of your own characters.' }, () => rail.leave(() => switchRole(root)));
   top('⌂', { name: 'Lobby', text: 'Back to your characters and campaigns.' }, () => rail.leave(() => { location.hash = '#/'; }));
-  toolCleanups.push(bindHotkeys(rail, viewport, keys, k => fireAction(k, attackTool.shoot)));
+  toolCleanups.push(bindHotkeys(rail, viewport, keys, (k, before) => pressAction(k, attackTool.hold, before)));
 
   const battlePanel = createBattlePanel({
     onRender: () => {
@@ -667,10 +711,10 @@ function startUi(root, role) {
   }
 }
 
-export function toast(msg) {
+export function toast(msg, ms = 3500) {
   const t = document.createElement('div');
   t.className = 'toast';
   t.textContent = msg;
   document.body.appendChild(t);
-  setTimeout(() => t.remove(), 3500);
+  setTimeout(() => t.remove(), ms);
 }

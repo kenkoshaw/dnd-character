@@ -31,9 +31,9 @@ export function createTabBar(rail) {
   // rebuilding the tabs each time would cancel a DM's tab drag mid-reorder.
   function render() {
     if (rail !== ctx.rail) return; // a newer role owns the tabs
-    const visible = ctx.inDark ? [] : visibleRoomIds(ctx.rooms, isDm); // nothing says where my character is
+    const visible = ctx.inDark === 'screen' ? [] : visibleRoomIds(ctx.rooms, isDm); // nothing says where my character is
     const me = ctx.role?.kind === 'char' ? ctx.characters[ctx.role.charId] : null;
-    const myRoom = me ? roomOf(me, fallbackRoom()) : null;
+    const myRoom = me && !ctx.inDark ? roomOf(me, fallbackRoom()) : null;
     // DM: who came out of a portal into each room and can't see yet.
     const inDark = isDm ? Object.values(ctx.characters).filter(ch => !ch.hidden && cameInDark(ch, ch.room)).map(ch => [ch.room, ch.name]) : [];
     const state = JSON.stringify([ctx.rooms, ctx.viewMapId, myRoom, ctx.inDark, inDark]);

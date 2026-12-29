@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  cleanPortals, pairRecords, sideAt, portalEntered, portalPressed, portalNear, otherEnd, comesOutAt, isLit, cameInDark, arrowPath, freeTint, portalColor,
+  cleanPortals, pairRecords, sideAt, portalEntered, portalPressed, portalNear, otherEnd, comesOutAt, isLit, cameInDark, createDarkScreen, arrowPath, freeTint, portalColor,
 } from '../js/portals.js';
 
 const grid = { cellPx: 100, offX: 0, offY: 0 };
@@ -108,4 +108,26 @@ test('in the dark until the room is unlocked and the square is revealed', () => 
   assert.equal(cameInDark({ dark: 'crypt' }, 'crypt'), true);
   assert.equal(cameInDark({ dark: 'crypt' }, 'hall'), false);
   assert.equal(cameInDark({}, null), false);
+});
+
+test('in the dark: the dark screen for a while, then looking round, until the character can see', () => {
+  let time = 0;
+  const dark = createDarkScreen({ ms: 100, now: () => time });
+  assert.equal(dark.phase(false, 'hall'), null);
+  assert.equal(dark.phase(true, 'crypt'), 'screen');
+  assert.equal(dark.left(), 100);
+  time = 60;
+  assert.equal(dark.phase(false, 'crypt'), 'screen', 'revealed at once: the screen stays its time');
+  time = 100;
+  assert.equal(dark.phase(false, 'crypt'), null);
+  assert.equal(dark.phase(true, 'cave'), 'screen');
+  time = 250;
+  assert.equal(dark.phase(true, 'cave'), 'looking');
+  assert.equal(dark.phase(true, 'attic'), 'looking', 'moved on in the dark: not shown again');
+  assert.equal(dark.phase(false, 'attic'), null);
+  assert.equal(dark.phase(true, 'cellar'), 'screen', 'into the dark once more, after seeing');
+  time = 300;
+  assert.equal(dark.phase(true, 'attic'), 'screen');
+  assert.equal(dark.left(), 50, 'moved on meanwhile: it does not start again');
+  assert.equal(dark.phase(false, 'hall'), null, 'taken back out: no waiting');
 });

@@ -139,6 +139,28 @@ export function isLit({ unlocked, grid, revealed, pos }) {
   return revealed.has(cellKey(c.col, c.row));
 }
 
+// What a player is shown from when their character comes out in the dark: first the
+// dark screen for a while, even if the DM is quick to reveal the place, then the
+// open rooms to look round in until the character can see.
+export const DARK_MS = 7000;
+export function createDarkScreen({ ms = DARK_MS, now = () => performance.now() } = {}) {
+  let at = null, until = 0; // the dark spot it stands on
+  return {
+    // dark: can't the character see now? place: where it stands, as a string.
+    // → 'screen' | 'looking' | null
+    phase(dark, place) {
+      if (dark) {
+        if (at === null) until = now() + ms; // from one dark place to another: no second screen
+        at = place;
+      }
+      if (place !== at || (!dark && now() >= until)) at = null;
+      return at === null ? null : now() < until ? 'screen' : 'looking';
+    },
+    left: () => Math.max(0, until - now()),
+    reset() { at = null; },
+  };
+}
+
 // ---- how the DM sees one ----
 
 // One colour per pair, away from the walls' red. A pair keeps its number (`tint`).

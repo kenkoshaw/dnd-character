@@ -6,6 +6,8 @@
 //     a source, and without walls all of the shared side is
 //   - only walls between them: from the middle of the shared side
 //   - fog between them: from the middle of the new squares, in a circle
+//   - a player's own character stands in them, and could not see until now (it came
+//     out of a portal, or its room was locked): from the character
 // Separate new areas each follow their own case. Walls inside an area hold the
 // light up: it goes round them, and a part it can't get into lights up from the
 // middle of the wall it shares, once the light gets there.
@@ -86,11 +88,13 @@ function middleOf(group) {
   return { key: cellKey(near.col, near.row), at: inside(near) ? { x, y } : { x: near.col + 0.5, y: near.row + 0.5 } };
 }
 
-// before, after: Sets of revealed squares; walls: a Set of edge keys.
+// before, after: Sets of revealed squares; walls: a Set of edge keys. from: where the
+// player's character stands, in squares; it counts only when that square is a new one.
+// Parts of the map that its light can't reach follow later the further away they are.
 // → null when nothing new is on the map, else
 //   { cells: the new squares, reachedAt: Map(square → distance of its middle), far: the longest distance,
 //     col, row, cols, rows: the box of `field`, samples: spots to a square, field: distance per spot, by row }
-export function planSpread({ before, after, walls, grid, mapW, mapH }) {
+export function planSpread({ before, after, walls, grid, mapW, mapH, from = null }) {
   const cells = [...after].filter(k => {
     if (before.has(k)) return false;
     const { col, row } = parseCellKey(k);
@@ -174,6 +178,8 @@ export function planSpread({ before, after, walls, grid, mapW, mapH }) {
     return spots;
   }
 
+  const fromKey = from && cellKey(Math.floor(from.x), Math.floor(from.y));
+  const fromNew = Boolean(from) && cells.includes(fromKey);
   let parts = 0;
   for (const area of groups(cells)) {
     // A part: squares of the area with no wall that keeps them apart.
@@ -184,9 +190,10 @@ export function planSpread({ before, after, walls, grid, mapW, mapH }) {
     });
     const lit = new Set();
     const light = (p, seeds) => { flow(seeds); p.list.forEach(k => lit.add(k)); };
-    const touching = waiting.filter(p => p.open.length || p.walled.length);
+    const start = fromNew && waiting.find(p => p.list.includes(fromKey));
+    const touching = start ? [start] : waiting.filter(p => p.open.length || p.walled.length);
     for (const p of touching) {
-      light(p, p.open.length
+      light(p, start ? around(from, p.id) : p.open.length
         ? p.open.flatMap(({ col, row, side }) => Array.from({ length: n }, (_, i) => {
           const x = (col - c0) * n + [i, i, 0, n - 1][side], y = (row - r0) * n + [0, n - 1, i, i][side];
           return [y * W + x, 0.5];
@@ -196,7 +203,8 @@ export function planSpread({ before, after, walls, grid, mapW, mapH }) {
     waiting = waiting.filter(p => !touching.includes(p));
     if (!touching.length) {
       const { key, at } = middleOf(area), p = waiting.find(q => q.list.includes(key));
-      light(p, around(at, p.id));
+      const wait = fromNew ? n * Math.hypot(at.x - from.x, at.y - from.y) : 0;
+      light(p, around(at, p.id).map(([i, d]) => [i, wait + d]));
       waiting = waiting.filter(q => q !== p);
     }
     while (waiting.length) {

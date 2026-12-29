@@ -120,6 +120,7 @@ export function createAtmosphereLayer(worldEl, fogEl) {
       if (css && lightEl.hidden) { lightEl.hidden = false; lightEl.offsetWidth; } // drawn once as daylight, to fade from
       if (!css && !lightEl.hidden) hideTimer = setTimeout(() => { lightEl.hidden = true; }, atOnce ? 0 : CHANGE_MS);
       lightEl.style.backgroundColor = css || '#fff';
+      if (atOnce) lightEl.offsetWidth; // drawn now: the next refresh would fade it in from daylight
     }
     lightEl.dataset.light = css ? now.light : '';
     // In full daylight a torch adds nothing, so there is none to draw.

@@ -50,8 +50,12 @@ to click, step by step.
   end or remove it. Each pair has its own colour, and only you see them. They take characters and NPCs; Ctrl/⌘+Z takes the trip back.
   Taking down one of the two walls ends the pair.
 - A character that comes out in a locked room, or on a square under fog, is in the dark: its player sees an empty window, with no
-  tabs, until you unlock the room **and** reveal the square it stands on. You get a message, and the room's tab
+  tabs, for 7 seconds, and then looks round the open rooms, where nothing tells them where their character is; it can't be moved
+  or attack meanwhile. Once you unlock the room **and** reveal the square it stands on, their window goes there, and light spreads
+  out from the character and through the gaps in walls, in the room's own light, weather and tints. Moving it from one dark place to another
+  doesn't show the dark screen again. You get a message when it goes into the dark, and the room's tab
   says how many are in the dark there. The other players don't see its token on the hidden square.
+- Unlock a room that a character was already moved to, and its player's window goes there in the same way.
 - Tutorial: it starts by itself when a Dungeon Master sets up a map, and when a player joins a
   campaign, until it has been finished or skipped once in that browser. Each pop-up points at what to click and goes on
   by itself once that is done; **Skip tutorial** is always there, **Skip step** wherever the setup can do without the step, and
@@ -219,9 +223,10 @@ to click, step by step.
   on D&D Beyond, then press **Resync**. The DM can resync anyone with ↻ in
   ⚙ Settings. Needs the one-off proxy setup in `docs/ddb-proxy-setup.md`.
 - Action keys: your actions have the keys **Q W E R T Y…** in the order of your
-  board (V, C and P are left out: they do something else). Pressing one fires
-  at once in the direction of the mouse; your board needn't be open. Holding it
-  fires once. In a battle the damage is asked for first, as always, and Esc there
+  board (V, C and P are left out: they do something else). Tapping one fires
+  straight away in the direction of the mouse; your board needn't be open. Hold
+  it to see where the attack goes, and let go to fire; Esc or a right-click
+  meanwhile cancels. In a battle the damage is asked for first, as always, and Esc there
   fires nothing. A placed area and healing go to the spot the mouse is on. The
   DM's keys are those of the NPC whose board is open, and go before a tool with
   the same letter.
