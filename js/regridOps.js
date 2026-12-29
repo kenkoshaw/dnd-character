@@ -14,14 +14,24 @@ async function readRoom(mapId) {
   return { grid, startTile, fogInit, stored: bySquare(mapId, { fog, walls, tints, portals, reveals }) };
 }
 
+// A room's walls less the ones that came with the grid; a portal's stay.
+function without(stored, at, keys) {
+  const walls = { ...stored[`${at}/walls`] }, portals = stored[`${at}/portals`] || {};
+  for (const k of keys) if (!portals[k]) delete walls[k];
+  return Object.keys(walls).length ? walls : null;
+}
+
+// walls: edge keys on the new grid to put up as well (what the finder saw).
 // size: the map's {w, h}. One write, so nobody sees the new grid with the old fog.
 // → true when there was a grid in use, which Ctrl/⌘+Z then brings back
-export async function saveGrid(mapId, { grid, startTile }, size) {
+export async function saveGrid(mapId, { grid, startTile, walls = [] }, size) {
   const base = `campaigns/${ctx.cid}`, at = `maps/${mapId}`;
   const was = await readRoom(mapId);
   const isNew = !was.fogInit && !was.stored[`${at}/fog`];
   const moved = !sameSquares(was.grid, grid);
   const written = moved ? regrid(was.stored, was.grid, grid, size) : {};
+  const wallsAt = `${at}/walls`, had = (moved ? written : was.stored)[wallsAt] || {}, added = walls.filter(k => !had[k]);
+  if (added.length) written[wallsAt] = { ...had, ...Object.fromEntries(added.map(k => [k, true])) };
   // A new room begins with the whole map revealed: the DM paints fog on it afterwards.
   if (isNew) written[`${at}/fog`] = Object.fromEntries(allCellKeys(grid, size.w, size.h).map(k => [k, true]));
   await store.patch(base, { ...written, [`${at}/grid`]: grid, [`${at}/startTile`]: startTile, [`${at}/fogInit`]: true });
@@ -29,8 +39,9 @@ export async function saveGrid(mapId, { grid, startTile }, size) {
   recordMove({
     kind: 'restore', needs: `${base}/${at}/grid`, label: 'the grid change',
     values: async () => {
-      const now = moved ? await readRoom(mapId) : null;
-      const back = moved ? regridBack({ before: was.stored, written, now: now.stored, grid: now.grid, old: was.grid, size }) : {};
+      const now = moved || added.length ? await readRoom(mapId) : null;
+      const back = moved ? regridBack({ before: was.stored, written, now: now.stored, grid: now.grid, old: was.grid, size })
+        : now ? { [wallsAt]: without(now.stored, at, added) } : {};
       return Object.fromEntries(Object.entries({ ...back, [`${at}/grid`]: was.grid, [`${at}/startTile`]: was.startTile })
         .map(([path, value]) => [`${base}/${path}`, value]));
     },

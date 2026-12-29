@@ -62,6 +62,7 @@ python3 -m http.server 8080                            # serve the site; there i
 - Newly revealed squares light up gradually for players only (`js/spread.js`). Meanwhile their `ctx.revealed` holds just the squares the light has reached, so whatever asks it follows the light. Opening a room, hiding squares and the DM's own screen are at once.
 - A prepared reveal lives in `reveals/<mapId>`, never under `maps/` (every player's browser loads that). Only the DM's browser reads it. While one is being painted it holds `ctx.fogSession`, like the fog tool.
 - Tints (`js/tints.js`) are only a look. A square stores the name of its tint; its shade and specks follow from the square, so every browser draws the same. Painting them holds `ctx.fogSession`, like the fog tool.
+- The finder (`js/mapFinder.js`) runs first whenever a grid is lined up. What it finds is only shown until the DM keeps it, and doing it by hand is always one click away.
 - Lining up the grid holds `ctx.calibration`: no tool is on and nothing else can be pressed. Anything new that is stored by square must be added to `bySquare` in `js/regrid.js`, or it moves when the grid changes.
 - Private pins live in `pins/<mapId>`, never under `maps/`, for the same reason. Only the DM's browser reads them, and nothing about them goes to `fx`, `drags` or a player's screen.
 - Conditions are shown, never enforced. Nobody writes when one counts down: what is left is worked out from the battle's round (`roundsLeft` in `js/conditions.js`).
@@ -90,7 +91,7 @@ python3 -m http.server 8080                            # serve the site; there i
 | Prepared reveals | `js/reveals.js`, `js/revealOps.js`, `js/ui/revealPanel.js` (the DM's list), `js/tools/revealTool.js` (painting one; shares `js/tools/brush.js` with fog), `js/render/revealLayer.js` |
 | The DM's private pins | `js/pins.js`, `js/pinOps.js`, `js/ui/pinPanel.js` (list and note), `js/render/pinLayer.js`, `js/tools/pinTool.js` (placing, dragging) |
 | A room's light, weather, ambience and music | `js/atmosphere.js` (the choices and strengths), `js/light.js` (where walls stop torchlight), `js/render/atmosphereLayer.js` (light and weather), `js/tools/torchTool.js` (placing torches), `js/fx/ambience.js` (loops), `js/ui/atmospherePanel.js` |
-| Lining up the grid | `js/tools/calibrate.js` (the steps), `js/regrid.js` (what is stored by square, onto the new squares), `js/regridOps.js` (saving, undo) |
+| Lining up the grid | `js/tools/calibrate.js` (the steps), `js/mapFinder.js` (finding the grid and walls in the picture), `js/render/foundWalls.js`, `js/regrid.js` (what is stored by square, onto the new squares), `js/regridOps.js` (saving, undo) |
 | The start tile | `js/tools/startTool.js`; clicks that leave dragging to the map: `js/tools/clickPoint.js` |
 | Tinted squares | `js/tints.js` (the colours and shades), `js/tools/tintTool.js` (painting; shares `js/tools/brush.js` with fog), `js/render/tintLayer.js` |
 | Handouts | `js/handouts.js`, `js/handoutOps.js`, `js/ui/handoutPanel.js` (the DM's list and form), `js/ui/handoutView.js` (on screen) |

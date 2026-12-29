@@ -1,10 +1,12 @@
-// Proof of concept: finds a printed grid and black walls on a map picture.
-// Plain arithmetic on the pixels. Pure: no DOM, no Firebase, no network.
-// In: { data (RGBA), width, height }, as canvas getImageData gives it.
-// Out: the app's own shapes, grid { cellPx, offX, offY } and wall keys h_c_r / v_c_r.
+// Finds a printed grid, and black walls, on a map picture by plain arithmetic on
+// its pixels. Pure: no DOM, no Firebase. What it is sure of is shown to the DM to
+// keep, adjust or undo (js/tools/calibrate.js).
+// It needs straight, square grids turned by no more than a degree, and walls that
+// are black (solid or hatched) on a light floor and run along grid lines.
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
+// { data (RGBA), width, height }, as a canvas gives them → the brightness of each pixel.
 export function toGray({ data, width: w, height: h }) {
   const g = new Float32Array(w * h);
   for (let i = 0; i < g.length; i++) g[i] = 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2];
@@ -50,13 +52,11 @@ function flatten(p) {
     const a = Math.max(0, i - win), b = Math.min(n, i + win + 1);
     q[i] = p[i] - (cum[b] - cum[a]) / (b - a);
   }
-  let sd = 0;
-  for (const v of q) sd += v * v;
-  sd = Math.sqrt(sd / n) || 1;
-  // no single line may decide it
-  for (let i = 0; i < n; i++) q[i] = clamp(q[i] / sd, -3, 3);
   const s = new Float32Array(n);
-  for (let i = 1; i < n - 1; i++) s[i] = (q[i - 1] + 2 * q[i] + q[i + 1]) / 4;
+  let sd = 0;
+  for (let i = 1; i < n - 1; i++) { s[i] = (q[i - 1] + 2 * q[i] + q[i + 1]) / 4; sd += s[i] ** 2; }
+  sd = Math.sqrt(sd / n) || 1;
+  for (let i = 0; i < n; i++) s[i] /= sd;
   return s;
 }
 
@@ -95,19 +95,24 @@ function refine(p, size, off) {
   return { size: s, off: (Sx - s * Sk) / S, hits, lines };
 }
 
+const TOP = 3;
+const capped = v => clamp(v, -TOP, TOP);
 const mod = (a, m) => ((a % m) + m) % m;
 
-// → { cellPx, offX, offY, score, sizeX, sizeY, sure }. Scores under SURE are guesses:
-// right answers scored 5.6 to 10 on the test pictures, wrong ones 2.9 to 3.6.
-export const SURE = 5;
+// → { cellPx, offX, offY, sure, clear }.
+// Clear: how much of the best possible the lines stand out in the weaker direction (0 to 1).
+// Sure: enough of it, or a little less of it over many lines. Set on about 100 pieces of
+// maps: right answers had 0.53 to 1; all but one of those without a grid fell short.
+const isSure = (part, z) => part >= 0.63 || (part >= 0.52 && z >= 7.5);
 export function detectGrid(gray, { minCell = 14 } = {}) {
   const { w, h } = gray, t = turned(gray);
   let best = null;
   for (const sign of [1, -1]) { // lines darker than the floor, then lighter
     const px = flatten(lineProfile(gray, sign)), py = flatten(lineProfile(t, sign));
+    const cx = px.map(capped), cy = py.map(capped); // no single line may decide it
     const step = 1 + 0.5 / Math.max(w, h);
     for (let s = minCell; s <= Math.min(w, h) / 4; s *= step) {
-      const a = comb(px, s), b = comb(py, s);
+      const a = comb(cx, s), b = comb(cy, s);
       const score = Math.min(a.z, b.z) * 0.5 + (a.z + b.z) * 0.25; // both ways must agree
       if (!best || score > best.score) best = { score, s, a, b, px, py, sign };
     }
@@ -116,10 +121,9 @@ export function detectGrid(gray, { minCell = 14 } = {}) {
   const cellPx = (x.size * x.hits + y.size * y.hits) / (x.hits + y.hits);
   // one size for both ways: keep the middle line of each where it was found
   const keep = (r, len) => { const k = Math.round((len / 2 - r.off) / r.size); return mod(r.off + 0.5 + k * r.size - k * cellPx, cellPx); }; // + 0.5: from a pixel's number to its middle
-  return {
-    cellPx, offX: keep(x, w), offY: keep(y, h), score: best.score, sure: best.score >= SURE,
-    sizeX: x.size, sizeY: y.size, linesX: `${x.hits}/${x.lines}`, linesY: `${y.hits}/${y.lines}`, lighter: best.sign < 0,
-  };
+  const part = (z, len) => z / (TOP * Math.sqrt(len / best.s));
+  const least = Math.min(part(best.a.z, w), part(best.b.z, h));
+  return { cellPx, offX: keep(x, w), offY: keep(y, h), sure: isSure(least, best.score), clear: least };
 }
 
 const part = ({ g, w }, x0, y0, W, H) => {
@@ -130,16 +134,17 @@ const part = ({ g, w }, x0, y0, W, H) => {
 
 // Two floors on one sheet are often drawn on grids that don't meet. True when the halves of
 // the picture disagree by more than an eighth of a square: such a sheet needs a room for each.
-export function gridsDisagree(gray, grid) {
-  const { w, h } = gray, W = w >> 1, H = h >> 1, s = grid.cellPx;
+export function gridsDisagree(gray) {
+  const { w, h } = gray, W = w >> 1, H = h >> 1;
   return [[[0, 0, W, h], [W, 0, W, h]], [[0, 0, w, H], [0, H, w, H]]].some(pair => {
     const [a, b] = pair.map(([x, y, pw, ph]) => {
       const d = detectGrid(part(gray, x, y, pw, ph));
-      if (!d.sure || Math.abs(d.cellPx / s - 1) > 0.02) return null;
+      if (d.clear < 0.35) return null; // both halves having squares of one size is proof as well
       const near = (o, start, len) => { const k = Math.round((len / 2 - o) / d.cellPx); return start + o + k * d.cellPx; };
-      return { x: near(d.offX, x, pw), y: near(d.offY, y, ph) }; // a crossing in the middle of this half
+      return { s: d.cellPx, x: near(d.offX, x, pw), y: near(d.offY, y, ph) }; // a crossing in the middle of this half
     });
-    if (!a || !b) return false;
+    if (!a || !b || Math.abs(a.s / b.s - 1) > 0.02) return false;
+    const { s } = a;
     const apart = v => { const m = mod(v, s); return Math.min(m, s - m) / s; };
     return apart(a.x - b.x) > 0.125 || apart(a.y - b.y) > 0.125;
   });
@@ -148,7 +153,7 @@ export function gridsDisagree(gray, grid) {
 // ---- walls ----
 
 // The picture at another size (each new pixel is the average, or a blend, of the old ones).
-export function resize({ g, w, h }, f) {
+function resize({ g, w, h }, f) {
   const W = Math.round(w * f), H = Math.round(h * f), out = new Float32Array(W * H);
   const n = Math.max(1, Math.ceil(1 / f));
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -248,13 +253,17 @@ const ends = k => { const [t, c, r] = k.split('_'); return t === 'h' ? [`${c},${
 
 // Pillars, crates and hatched rock leave short bits. A wall belongs to a group of `least` sides
 // (doors join groups), and a single side that sticks out of a wall into nothing is not one.
+// Nothing at all when no group makes up even a small room: trees and rocks do that.
+const ROOM = 12;
 function dropBits(found, doors, least) {
   const all = new Set([...found, ...doors]), by = new Map(), seen = new Set(), keep = new Set();
+  let most = 0;
   for (const k of all) for (const e of ends(k)) by.set(e, [...(by.get(e) || []), k]);
   for (const k of all) {
     if (seen.has(k)) continue;
     const group = [k]; seen.add(k);
     for (let i = 0; i < group.length; i++) for (const e of ends(group[i])) for (const o of by.get(e)) if (!seen.has(o)) { seen.add(o); group.push(o); }
+    most = Math.max(most, group.length);
     if (group.length < least) continue;
     for (const x of group) {
       const [a, b] = ends(x).map(e => by.get(e).filter(o => o !== x));
@@ -262,7 +271,7 @@ function dropBits(found, doors, least) {
       if ((a.length && b.length) || joined.some(o => o[0] === x[0])) if (found.has(x)) keep.add(x);
     }
   }
-  return keep;
+  return most < ROOM ? new Set() : keep;
 }
 
 // Doors and windows: a gap of up to 6 sides in a straight wall, with something drawn across all of it.
@@ -281,11 +290,14 @@ function openings(walls, drawn) {
   return out;
 }
 
-// → { walls: Set of keys, openings: Set of keys, why }
+// → { walls: Set of edge keys (walls.js), openings: Set of keys, the doors and windows in them }.
+// Both empty on a dark picture, where black walls don't stand out, and on tiny squares.
 export function detectWalls(gray, grid) {
-  const f = CELL / grid.cellPx, { g, w, h } = resize(gray, f);
+  const none = { walls: new Set(), openings: new Set() }, f = CELL / grid.cellPx;
+  if (!(f > 0) || gray.w * gray.h * f * f > 12e6) return none;
+  const { g, w, h } = resize(gray, f);
   const paper = Float32Array.from(g).sort()[Math.floor(g.length * 0.8)];
-  if (paper < 130) return { walls: new Set(), openings: new Set(), why: 'dark picture: black walls do not stand out' };
+  if (paper < 130) return none;
   const ink = new Uint8Array(w * h), dark = new Float32Array(w * h);
   for (let i = 0; i < ink.length; i++) { ink[i] = g[i] < paper * 0.45 ? 1 : 0; dark[i] = clamp((paper * 0.9 - g[i]) / (paper * 0.8), 0, 1); }
   const G = { offX: grid.offX * f, offY: grid.offY * f };
@@ -300,5 +312,9 @@ export function detectWalls(gray, grid) {
   const sides = new Set(found.keys());
   const walls = dropBits(sides, openings(sides, solid), 4);
   const doors = openings(walls, solid);
-  return { walls, openings: doors, solid, banded };
+  const onMap = keys => new Set([...keys].filter(k => {
+    const [t, c, r] = k.split('_'), x = G.offX + (+c + (t === 'h') / 2) * CELL, y = G.offY + (+r + (t === 'v') / 2) * CELL;
+    return x > 0 && y > 0 && x < w && y < h;
+  }));
+  return { walls: onMap(walls), openings: onMap(doors) };
 }

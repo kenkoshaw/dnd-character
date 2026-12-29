@@ -37,6 +37,10 @@ test('the tutorial leads a new DM from the picture to the extras, and a new play
   await press(dm, 'Next');
   await rings(dm, dm.locator('#rcCreate'));
   await dm.locator('#rcCreate').click();
+  await says(dm, 'Check the lines', 'Click Keep');
+  await rings(dm, dm.locator('#calKeep'));
+  await shot(dm, 'dm-3-found');
+  await dm.locator('#calScratch').click(); // by hand after all
   await says(dm, 'Line up the squares', 'two grid lines cross');
   await clickMap(dm, 15 * CELL, 8 * CELL);
   await clickMap(dm, 28 * CELL, 18 * CELL);
@@ -47,7 +51,7 @@ test('the tutorial leads a new DM from the picture to the extras, and a new play
   await dm.locator('#calNx').fill('13');
   await dm.locator('#calNy').fill('10');
   await dm.locator('#calGo').click();
-  await says(dm, 'Check the lines');
+  await says(dm, 'Check the lines', 'Next: start tile');
   await dm.locator('#tNext').click();
   await says(dm, 'Where do they begin?', 'where the characters start');
   await clickMap(dm, at(6, 14).x, at(6, 14).y);
