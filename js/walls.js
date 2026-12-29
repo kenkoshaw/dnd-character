@@ -1,6 +1,7 @@
 // Walls, the map edge and ray casting. Pure: no DOM, no Firebase.
 // Spaces as in geometry.js: world px, grid = { cellPx, offX, offY }.
-// A wall is one grid-line edge, stored as maps/<mapId>/walls/<key>: true.
+// A wall is one grid-line edge, stored as maps/<mapId>/walls/<key>: true, or
+// 'window' for one that lets light through and is a wall in every other way.
 //   h_<col>_<row>  top edge of cell (col,row): corner (col,row) → (col+1,row)
 //   v_<col>_<row>  left edge of cell (col,row): corner (col,row) → (col,row+1)
 // Corner (col,row) is at world (offX + col·cellPx, offY + row·cellPx).
@@ -10,6 +11,14 @@ import { cellOf, cellKey } from './geometry.js';
 const EPS = 1e-6; // px: float slack so "touching" survives rounding
 const TIE = 1e-9; // ray parameter: stops this close together are a tie (earlier kind wins)
 const KEY_RE = /^([hv])_(-?\d+)_(-?\d+)$/;
+
+export const WINDOW = 'window';
+// Stored walls → Sets of edge keys: all of them, the windows, and those that stop light.
+export function readWalls(stored) {
+  const walls = new Set(Object.keys(stored || {}));
+  const windows = new Set([...walls].filter(k => stored[k] === WINDOW));
+  return { walls, windows, darkWalls: new Set([...walls].filter(k => !windows.has(k))) };
+}
 
 export const edgeKey = (kind, col, row) => `${kind}_${col}_${row}`;
 
@@ -382,7 +391,24 @@ export function castRay(from, to, { walls, grid, isOpen, targets = [] } = {}) {
   return { end, hitId, stoppedBy };
 }
 
-// ---- the wall tool's press-hold-pull ----
+// ---- the wall tool ----
+
+// What a click or a pull changes in the walls → {<key>: true | 'window' | null}.
+//   kind   true or WINDOW: what is being put up. A wall of the other kind turns into it
+//   erase  take down whatever is there
+//   click  one of this kind that is there already comes down
+//   keep   Map or Set of keys no window goes into (portals)
+export function wallChanges(keys, { walls, windows, kind = true, erase = false, click = false, keep = new Set() }) {
+  const out = {};
+  for (const k of keys) {
+    const same = walls.has(k) && windows.has(k) === (kind === WINDOW);
+    if (erase || (click && same)) { if (walls.has(k)) out[k] = null; }
+    else if (!same && !(kind === WINDOW && keep.has(k))) out[k] = kind;
+  }
+  return out;
+}
+
+// Its press-hold-pull:
 
 // Which way the wall runs from its start corner: the axis the pointer is
 // further along, 'h' (a wall running across) or 'v' (running down). null
