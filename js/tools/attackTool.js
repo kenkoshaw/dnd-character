@@ -1,11 +1,11 @@
 import * as store from '../store.js';
 import { sessionId } from '../session.js';
 import { ctx, toast, fallbackRoom } from '../campaign.js';
-import { cellKey } from '../geometry.js';
+import { cellKey, CHARACTER_SIZE } from '../geometry.js';
 import { cellInMap } from '../walls.js';
 import { roomOf } from '../rooms.js';
 import {
-  aimProblem, computeAim, visibleMonsterTargets, characterTargets, inTheWay, computeAreaAim, computeHelpAim, helps, chosenEffect, chosenLook, characterLook, fxEvent, FX_LIFETIME_MS,
+  aimProblem, computeAim, visibleMonsterTargets, characterTargets, inTheWay, computeAreaAim, computeHelpAim, lineStart, helps, chosenEffect, chosenLook, characterLook, fxEvent, FX_LIFETIME_MS,
 } from '../attack.js';
 import { areaText, fromSelf } from '../area.js';
 import { isFighting } from '../battle.js';
@@ -14,7 +14,7 @@ import { hasHealth, checkApplied } from '../damageOps.js';
 import { askPoints } from '../ui/ask.js';
 
 const NS = 'http://www.w3.org/2000/svg';
-const COLOR = '#ff6a4a';
+const NPC_COLOR = '#ff6a4a'; // a character aims in its ring's colour
 const RING = '#ffd23f';
 
 // A placed area (area.js) as an SVG path.
@@ -24,7 +24,7 @@ function outline({ circle: c, points }) {
 }
 
 // Aim mode. start(attacker, attack) (attacker {kind:'char'|'monster', id})
-// puts a line from the attacker towards the pointer, as far as it reaches: solid
+// puts a line from the edge of the attacker's token towards the pointer, as far as it reaches: solid
 // to normal range, dashed to long range, stopped by walls, fog (players) and the first
 // target; an area attack (area.js) shows its area instead of stopping at
 // tokens, and one that helps (attack.js) goes to the friend under the pointer,
@@ -43,17 +43,17 @@ export function createAttackTool(rail) {
   const track = e => { if (e.pointerType === 'mouse') mouse = { clientX: e.clientX, clientY: e.clientY }; };
   addEventListener('pointermove', track, { passive: true, capture: true });
 
-  // Where the attacker is now: {mapId, pos, extra} or null (gone or not on a map).
-  // extra: squares a big token reaches beyond the usual one-square reach.
+  // Where the attacker is now: {mapId, pos, extra, side} or null (gone or not on a map).
+  // extra: squares a big token reaches beyond the usual one-square reach. side: its token's, in squares.
   function whereIs(attacker) {
     if (attacker.kind === 'char') {
       const ch = ctx.characters?.[attacker.id];
       const mapId = ch && !ch.hidden ? roomOf(ch, fallbackRoom()) : null;
       const pos = mapId && ch.positions?.[mapId];
-      return pos ? { mapId, pos, extra: 0 } : null;
+      return pos ? { mapId, pos, extra: 0, side: CHARACTER_SIZE } : null;
     }
     const m = ctx.monsterData?.[attacker.id];
-    return m ? { mapId: ctx.viewMapId, pos: { x: m.x, y: m.y }, extra: Math.max(0, ((m.size || 1) - 1) / 2) } : null;
+    return m ? { mapId: ctx.viewMapId, pos: { x: m.x, y: m.y }, extra: Math.max(0, ((m.size || 1) - 1) / 2), side: m.size || 1 } : null;
   }
 
   function start(attacker, attack, onEnd = null) {
@@ -117,9 +117,9 @@ export function createAttackTool(rail) {
     };
     return {
       root,
-      solid: el('line', { stroke: COLOR, 'stroke-linecap': 'round' }),
-      dashed: el('line', { stroke: COLOR, 'stroke-linecap': 'round' }),
-      area: el('path', { fill: COLOR, 'fill-opacity': 0.16, stroke: COLOR, 'stroke-opacity': 0.7 }),
+      solid: el('line', { 'stroke-linecap': 'round' }),
+      dashed: el('line', { 'stroke-linecap': 'round' }),
+      area: el('path', { 'fill-opacity': 0.16, 'stroke-opacity': 0.7 }),
       hits: root.appendChild(document.createElementNS(NS, 'g')),
       label: el('text', { fill: '#fff', 'paint-order': 'stroke', stroke: '#000' }),
     };
@@ -188,12 +188,14 @@ export function createAttackTool(rail) {
     const z = ctx.world.view.zoom;
     const set = (e, attrs) => { for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); e.style.display = ''; };
     const { attack } = aim, self = fromSelf(attack.area);
-    if (self) solid.style.display = 'none';
-    else set(solid, { x1: me.pos.x, y1: me.pos.y, x2: r.solidEnd.x, y2: r.solidEnd.y, 'stroke-width': 4 / z });
+    const color = aim.attacker.kind === 'char' ? ctx.layers.tokens.ringColorOf(aim.attacker.id) : NPC_COLOR;
+    const start = self ? null : lineStart(me.pos, r.solidEnd, me.side / 2 * ctx.grid.cellPx);
+    if (!start) solid.style.display = 'none';
+    else set(solid, { stroke: color, x1: start.x, y1: start.y, x2: r.solidEnd.x, y2: r.solidEnd.y, 'stroke-width': 4 / z });
     if (!self && (r.solidEnd.x !== r.end.x || r.solidEnd.y !== r.end.y))
-      set(dashed, { x1: r.solidEnd.x, y1: r.solidEnd.y, x2: r.end.x, y2: r.end.y, 'stroke-width': 4 / z, 'stroke-dasharray': `${10 / z} ${7 / z}` });
+      set(dashed, { stroke: color, x1: r.solidEnd.x, y1: r.solidEnd.y, x2: r.end.x, y2: r.end.y, 'stroke-width': 4 / z, 'stroke-dasharray': `${10 / z} ${7 / z}` });
     else dashed.style.display = 'none';
-    if (r.place) set(area, { d: outline(r.place), 'stroke-width': 2 / z });
+    if (r.place) set(area, { d: outline(r.place), fill: color, stroke: color, 'stroke-width': 2 / z });
     else area.style.display = 'none';
     const { lit } = c;
     while (hits.childElementCount > lit.length) hits.lastChild.remove();

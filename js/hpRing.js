@@ -12,9 +12,12 @@ export function ringDash(cur, max) {
   return [fraction * CIRCUMFERENCE, CIRCUMFERENCE];
 }
 
-// color must be a #rrggbb value (it comes from an <input type="color">).
+// The colour of a character's ring, and of what goes with it (the health bar on
+// its board, the line it aims with): its own when it is a #rrggbb value, else green.
+export const ringColor = color => (/^#[0-9a-f]{6}$/i.test(color) ? color : '#52c46a');
+
 export function ringSvg(cur, max, color) {
-  const safe = /^#[0-9a-f]{6}$/i.test(color) ? color : '#52c46a';
+  const safe = ringColor(color);
   const [arc, gap] = ringDash(cur, max);
   const track = cur <= 0 ? '#e05050' : safe;
   return `<svg class="hp-ring" viewBox="0 0 100 100" aria-hidden="true">

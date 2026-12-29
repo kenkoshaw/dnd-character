@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, dbRead, dbPut } from './helpers.js';
+import { openTwo, signUp, createCharacter, createCampaign, joinCampaign, dbRead, dbPut, mapPoint } from './helpers.js';
 
 const OLD = '#52c46a', PICKED = '#3366ff', SAVED = '#ff8800';
 
@@ -59,5 +59,22 @@ test('ring colour: the player sees it while picking, the others once it is saved
   await expect(player.locator('.popover')).toHaveCount(0);
   for (const page of [dm, player]) await shows(page, SAVED);
   expect(await stored()).toBe(SAVED);
+
+  // the health bar on the board has it, in both windows, and so has the line aimed with
+  const bar = page => page.locator('.board .hpbar > div').first();
+  await player.keyboard.press('c');
+  await expect(bar(player)).toHaveCSS('background-color', 'rgb(255, 136, 0)');
+  await player.keyboard.press('c');
+  const c = await player.locator('#characters .token').evaluate(el => ({ x: el.offsetLeft + el.offsetWidth / 2, y: el.offsetTop + el.offsetHeight / 2, r: el.offsetWidth / 2 }));
+  const p = await mapPoint(player, c.x + 100, c.y);
+  await player.mouse.move(p.x, p.y);
+  await player.keyboard.down('q');
+  const line = player.locator('#aim line').first();
+  await expect(line).toHaveAttribute('stroke', SAVED);
+  expect(Math.abs(Number(await line.getAttribute('x1')) - c.x - c.r)).toBeLessThanOrEqual(1); // from the ring, not the middle
+  await player.keyboard.press('Escape');
+  await player.keyboard.up('q');
+  await dm.locator('#characters .token').click();
+  await expect(bar(dm)).toHaveCSS('background-color', 'rgb(255, 136, 0)');
   expect(errors).toEqual([]);
 });

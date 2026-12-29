@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ringDash, ringSvg, RING_RADIUS, enemyRingSvg } from '../js/hpRing.js';
+import { ringDash, ringSvg, ringColor, RING_RADIUS, enemyRingSvg } from '../js/hpRing.js';
 
 const C = 2 * Math.PI * RING_RADIUS;
 
@@ -19,6 +19,11 @@ test('ringSvg: starts at 12 o\'clock, rejects non-hex colours, red track at 0 HP
   assert.match(svg, /stroke="#3366ff" stroke-width/);
   assert.match(ringSvg(10, 38, 'red" onload="x'), /stroke="#52c46a"/);
   assert.match(ringSvg(0, 38, '#3366ff'), /stroke="#e05050" stroke-opacity/);
+});
+
+test('ringColor: its own, or green when it has none or it is no colour', () => {
+  assert.equal(ringColor('#3366ff'), '#3366ff');
+  for (const bad of [undefined, null, 'red', '#fff', '#3366ff;x']) assert.equal(ringColor(bad), '#52c46a');
 });
 
 test('enemyRingSvg: a full black ring; health only when given', () => {

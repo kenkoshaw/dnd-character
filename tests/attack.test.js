@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  reachPx, maxRangeFt, distFt, visibleMonsterTargets, characterTargets, aimProblem, computeAim,
+  reachPx, maxRangeFt, distFt, visibleMonsterTargets, characterTargets, aimProblem, computeAim, lineStart,
   chosenEffect, chosenLook, characterLook, lookWrites, inTheWay, computeHelpAim, helps, eventHits, eventHealth, fxEvent, playableEvent, cleanMonsterAttack, monsterAttackList, newAttackKey, skillEdit,
   FX_MAX_AGE_MS,
 } from '../js/attack.js';
@@ -426,4 +426,24 @@ test('eventHealth: the points typed for the tokens hit, damage or healing', () =
   assert.deepEqual(eventHealth(fxEvent({ ...base, target: g1 })), []);
   // another browser's event is not trusted: a token it didn't hit, one named twice, no number
   assert.deepEqual(eventHealth({ ...area, points: [{ kind: 'monster', id: 'other', n: 5 }, { ...g1, n: 3 }, { ...g1, n: 3 }, { ...g2, n: -4 }, null] }), [{ ...g1, change: -3 }]);
+});
+
+test('computeAim: feet count to the nearest square of a big target, and so does disadvantage', () => {
+  const g = { cellPx: 100, offX: 0, offY: 0 }, from = { x: 1050, y: 1050 };
+  const aim = (mine, theirs, empty, attack) => {
+    const x = from.x + (mine / 2 + empty + theirs / 2) * 100;
+    return computeAim({ from, pointer: { x, y: from.y }, attack, extraCells: (mine - 1) / 2, grid: g, targets: [{ kind: 'monster', id: 't', x, y: from.y, r: theirs * 50 }] });
+  };
+  for (const mine of [1, 2, 3]) for (const theirs of [1, 2, 3, 4]) {
+    const beside = aim(mine, theirs, 0, { range: 5 });
+    assert.deepEqual([beside.target?.id, beside.ft], ['t', 5], `${mine} on ${theirs}`);
+    assert.equal(aim(mine, theirs, 1, { range: 5 }).target, null);
+    assert.deepEqual([3, 4].map(n => aim(mine, theirs, n, { range: 20, long: 60 })).map(r => [r.ft, r.longRange]), [[20, false], [25, true]]);
+  }
+});
+
+test('lineStart: at the edge of the token, nothing when the line ends before it', () => {
+  assert.deepEqual(lineStart({ x: 0, y: 0 }, { x: 30, y: 40 }, 25), { x: 15, y: 20 });
+  assert.equal(lineStart({ x: 0, y: 0 }, { x: 10, y: 0 }, 25), null);
+  assert.equal(lineStart({ x: 0, y: 0 }, { x: 0, y: 0 }, 25), null);
 });

@@ -227,7 +227,8 @@ to click, step by step.
   jump, HP, attacks and portrait, and draws a health ring round your token
   (upload a picture in the panel to use your own instead). Pick a picture
   or the ring's colour in the panel: your token changes as you pick, and
-  everyone else sees it once you press **Save**. Take damage
+  everyone else sees it once you press **Save**. The health bar on your board and
+  the line you aim with have the ring's colour too. Take damage
   on D&D Beyond, then press **Resync**. The DM can resync anyone with ↻ in
   ⚙ Settings. Needs the one-off proxy setup in `docs/ddb-proxy-setup.md`.
 - Action keys: your actions have the keys **Q W E R T Y…** in the order of your
@@ -261,9 +262,11 @@ to click, step by step.
   never included. Press **Resync** once for a character linked before this existed. Attacks are added per NPC in
   👾 NPCs (click one in the list to edit it). The mouse gives
   the direction only: the line always runs as far as the attack reaches, or to
-  what it will hit. An area you place and healing go to the spot you point at. The
+  what it will hit. It starts at the edge of the token, in the colour of your health
+  ring (orange for NPCs). An area you place and healing go to the spot you point at. The
   line is solid to normal range and dashed to long range, counting 5 ft per
-  square including diagonals. A weapon's "20/60" means 20 ft normally and up to
+  square including diagonals, from the edge of the attacker's space to the nearest
+  square of the target, however big either is. A weapon's "20/60" means 20 ft normally and up to
   60 ft with disadvantage; 20 is not a minimum, so closer targets are fine
   (D&D also gives disadvantage on a ranged attack with an enemy within 5 ft,
   which the board doesn't point out). Walls, fog (for players) and the first enemy
