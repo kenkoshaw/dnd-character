@@ -17,6 +17,7 @@ const NS = 'http://www.w3.org/2000/svg';
 const NPC_COLOR = '#ff6a4a'; // a character aims in its ring's colour
 const RING = '#ffd23f';
 const LINE_WIDTH = 3.2; // px on screen, at any zoom
+const LINE_OPACITY = 0.75;
 
 // A placed area (area.js) as an SVG path.
 function outline({ circle: c, points }) {
@@ -109,17 +110,20 @@ export function createAttackTool(rail) {
   function makeSvg() {
     const root = document.createElementNS(NS, 'svg');
     root.id = 'aim';
-    const el = (tag, attrs) => {
+    // Both parts of the line in one group, so that they don't show darker where they meet.
+    const line = root.appendChild(document.createElementNS(NS, 'g'));
+    line.setAttribute('opacity', LINE_OPACITY);
+    const el = (tag, attrs, parent = root) => {
       const e = document.createElementNS(NS, tag);
       for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
       e.style.display = 'none';
-      root.appendChild(e);
+      parent.appendChild(e);
       return e;
     };
     return {
       root,
-      solid: el('line', { 'stroke-linecap': 'round' }),
-      dashed: el('line', { 'stroke-linecap': 'round' }),
+      solid: el('line', { 'stroke-linecap': 'round' }, line),
+      dashed: el('line', { 'stroke-linecap': 'round' }, line),
       area: el('path', { 'fill-opacity': 0.16, 'stroke-opacity': 0.7 }),
       hits: root.appendChild(document.createElementNS(NS, 'g')),
       label: el('text', { fill: '#fff', 'paint-order': 'stroke', stroke: '#000' }),
