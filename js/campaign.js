@@ -598,7 +598,7 @@ function startUi(root, role) {
     toolCleanups.push(() => { wallTool.dispose(); if (ctx.wallTool === wallTool) ctx.wallTool = null; });
     rail.onToolChange(t => { if (t !== 'wall') wallTool.putAway(); });
     tool('wall', '🧱', 'W', 'Walls', 'Click a side of a square to put up a wall, and again to take it down, like a door. '
-      + 'Hold and pull for a long wall: it starts with the side you pressed; hold Ctrl (⌘) to erase along the line. Only you see walls; they stop tokens, attacks and torchlight. In the bar at the bottom: windows, which let light through, and portals, two walls that lead to each other.',
+      + 'Hold and pull for a long wall: it starts with the side you pressed; from a wall that is there, the pull takes down everything along it, as holding Ctrl (⌘) does. Only you see walls; they stop tokens, attacks and torchlight. In the bar at the bottom: windows, which let light through, and portals, two walls that lead to each other.',
     wallTool.pointerHandler, wallTool.showOptions);
     const lineUp = () => rail.leave(() => calibrateRoom(rail, ctx.viewMapId).catch(err => toast(err.message)));
     rail.button('▦', { name: 'Calibrate grid', text: 'Line up the squares with your map again, after a change of mind or a wrong count. Fog, walls and tokens keep their place.', keys: key('G', 'Calibrate grid', lineUp) }, lineUp);

@@ -10,8 +10,9 @@ import { esc } from '../ui/esc.js';
 //   down if one is there already (a door that opens).
 // - Press on a side of a square, hold and pull: the wall runs from that side,
 //   which is always part of it, along its line or round the corner, and may
-//   change direction until release, which writes it. Ctrl/⌘ at press time
-//   erases along the line instead.
+//   change direction until release, which writes it. Started on a side
+//   that a click would take down, or with Ctrl/⌘, it takes down all along the
+//   line instead, to the end of the pull.
 // Other clients see the result only on release.
 // Its Window mode works the same and puts up windows: walls that let light through.
 // Either mode turns what the other put up into its own.
@@ -125,7 +126,8 @@ export function createWallTool(rail, viewport) {
     const startPoint = ctx.world.toWorld(e);
     if (!onMap(startPoint)) return true;
     const start = nearestEdge(startPoint.x, startPoint.y, grid);
-    const erase = e.ctrlKey || e.metaKey, pane = mode === 'window';
+    const pane = mode === 'window';
+    const erase = e.ctrlKey || e.metaKey || changes([start], { click: true })[start] === null; // for the whole pull
     let axis = null;
     let keys = [start];
     let moved = false; // false: still a click
@@ -163,6 +165,7 @@ export function createWallTool(rail, viewport) {
       if (pane && click && !erase && ctx.portals.has(keys[0])) toast('There is a portal in that wall. Remove it first.');
       const down = Object.keys(updates).filter(k => updates[k] === null);
       if (down.some(k => ctx.portals.has(k))) takeDown(mapId, down, { label: 'taking down the portal' }).catch(fail); // a pull or a click only ever does one of the two
+      else if (down.length && !click) takeDown(mapId, down, { label: 'taking down the walls' }).catch(fail); // can be undone; a click is a door opening
       else if (Object.keys(updates).length)
         store.patch(`campaigns/${ctx.cid}/maps/${mapId}/walls`, updates);
     };
