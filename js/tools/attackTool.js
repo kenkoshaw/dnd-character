@@ -16,6 +16,7 @@ import { askPoints } from '../ui/ask.js';
 const NS = 'http://www.w3.org/2000/svg';
 const NPC_COLOR = '#ff6a4a'; // a character aims in its ring's colour
 const RING = '#ffd23f';
+const LINE_WIDTH = 3.2; // px on screen, at any zoom
 
 // A placed area (area.js) as an SVG path.
 function outline({ circle: c, points }) {
@@ -191,9 +192,9 @@ export function createAttackTool(rail) {
     const color = aim.attacker.kind === 'char' ? ctx.layers.tokens.ringColorOf(aim.attacker.id) : NPC_COLOR;
     const start = self ? null : lineStart(me.pos, r.solidEnd, me.side / 2 * ctx.grid.cellPx);
     if (!start) solid.style.display = 'none';
-    else set(solid, { stroke: color, x1: start.x, y1: start.y, x2: r.solidEnd.x, y2: r.solidEnd.y, 'stroke-width': 4 / z });
+    else set(solid, { stroke: color, x1: start.x, y1: start.y, x2: r.solidEnd.x, y2: r.solidEnd.y, 'stroke-width': LINE_WIDTH / z });
     if (!self && (r.solidEnd.x !== r.end.x || r.solidEnd.y !== r.end.y))
-      set(dashed, { stroke: color, x1: r.solidEnd.x, y1: r.solidEnd.y, x2: r.end.x, y2: r.end.y, 'stroke-width': 4 / z, 'stroke-dasharray': `${10 / z} ${7 / z}` });
+      set(dashed, { stroke: color, x1: r.solidEnd.x, y1: r.solidEnd.y, x2: r.end.x, y2: r.end.y, 'stroke-width': LINE_WIDTH / z, 'stroke-dasharray': `${10 / z} ${7 / z}` });
     else dashed.style.display = 'none';
     if (r.place) set(area, { d: outline(r.place), fill: color, stroke: color, 'stroke-width': 2 / z });
     else area.style.display = 'none';
