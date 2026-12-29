@@ -5,7 +5,7 @@
 // characters and from the DM's spots, shines in the map's light as far as the walls let it (windows do).
 import { ctx } from '../campaign.js';
 import { cleanAtmosphere, lightColor, NORMAL } from '../atmosphere.js';
-import { litOutline, burning } from '../light.js';
+import { litOutline, frameShadows, burning } from '../light.js';
 import { sameKeys } from '../walls.js';
 import { setAmbience } from '../fx/ambience.js';
 
@@ -160,7 +160,7 @@ export function createAtmosphereLayer(worldEl, fogEl) {
     if (!glow) {
       const el = document.createElement('div');
       el.dataset.torch = key;
-      el.append(document.createElement('i'), document.createElement('b')); // the light, and the shade over what came through a window
+      el.append(document.createElement('i'), document.createElement('b'), document.createElement('s')); // the light, the shade over what came through a window, and the shadows of its frame
       el.style.setProperty('--n', glows.size);
       lightEl.append(el);
       glows.set(key, glow = { el });
@@ -179,11 +179,13 @@ export function createAtmosphereLayer(worldEl, fogEl) {
     glow.el.style.clipPath = outline ? `polygon(${points([...outline, ...ends.flatMap(end => [outline[0], end]), outline[0]])})` : '';
     // What lies outside the outline it would have if windows were walls has come through one.
     const near = ctx.windows.size ? litOutline({ x, y }, reach, ctx.walls, ctx.grid) : null;
-    const shade = glow.el.lastChild;
-    shade.hidden = !near;
+    const [, shade, frame] = glow.el.children;
+    shade.hidden = frame.hidden = !near;
     if (!near) return;
     const all = points(outline || [[-reach, -reach], [reach, -reach], [reach, reach], [-reach, reach]]), direct = points(near);
     shade.style.clipPath = `polygon(evenodd, ${[...all, all[0], ...direct, direct[0]]})`;
+    frame.style.clipPath = `path("${frameShadows({ x, y }, reach, ctx.windows, ctx.grid)
+      .map(quad => `M${quad.map(([px, py]) => `${(px + reach).toFixed(1)} ${(py + reach).toFixed(1)}`).join('L')}Z`).join('')}")`;
   }
 
   return {
