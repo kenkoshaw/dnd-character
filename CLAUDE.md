@@ -28,6 +28,7 @@ python3 -m http.server 8080                            # serve the site; there i
 - Always: the unit tests.
 - When the screen or live updates between players change: the browser tests.
 - When `database.rules.json` changes: the rules tests.
+- When drawing or what is fetched changes a lot: `tests/perf`, before and after (`docs/local-testing.md`, "Speed").
 
 ## Code rules
 
@@ -37,6 +38,9 @@ python3 -m http.server 8080                            # serve the site; there i
 - Every stored value put into `innerHTML` (names, labels, numbers, URLs) goes through `esc()` from `js/ui/esc.js`. `tests/e2e/escaping.spec.js` checks this.
 - Every subscription made for a campaign is pushed to `ctx.unsubs`, so leaving the campaign stops it.
 - Write character data to `charDataPath(cid, charId)` (`js/paths.js`), never to a path built by hand. Characters made before accounts keep their data elsewhere.
+- A map's picture never changes: another picture is another room. `subMap` and `readMap` (`js/mapFeed.js`) fetch it once and keep it in the browser. Never subscribe to or read a whole `maps/<mapId>`.
+- The token layer keeps a token's element until its looks change (`show` in `js/render/tokenLayer.js`): what it is drawn from goes in `look`, or it won't be redrawn. Don't write to the database in the middle of drawing: the write comes straight back and draws again inside it.
+- The torchlight loop rests while nobody moves. Whatever moves a token without a redraw calls `onMoved`.
 - Use `store.serverNow()` for times that other browsers compare.
 - Ask questions with `askConfirm` and `askText` (`js/ui/ask.js`), never the browser's own pop-ups.
 - Appearance choices (ring colour, picture, NPC size) preview live for the person choosing. Others see them after **Save**; closing without saving restores the old look. Follow `preview` in `js/render/tokenLayer.js`.
@@ -77,6 +81,7 @@ python3 -m http.server 8080                            # serve the site; there i
 |---|---|
 | Start-up and routing | `js/main.js`, `js/ui/authScreen.js`, `js/ui/lobby.js` |
 | The board and its shared state (`ctx`) | `js/campaign.js`, `js/world.js` (pan, zoom, pointer events) |
+| Following a room's map, its picture kept in the browser | `js/mapFeed.js` |
 | Drawing, one file per layer | `js/render/` |
 | DM and player tools | `js/tools/` |
 | Panels and dialogs | `js/ui/` (`rail.js` buttons, `tokenBoard.js` token board, `skillPopup.js` skill window, `colorPicker.js`) |

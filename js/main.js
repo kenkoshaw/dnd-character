@@ -9,6 +9,8 @@ const emulator = ['localhost', '127.0.0.1'].includes(location.hostname)
   && new URLSearchParams(location.search).has('emu');
 store.init(firebaseConfig, { emulator });
 watchForUpdates();
+// On the way to a campaign: fetch the board now, while Firebase checks who this is.
+if (location.hash.startsWith('#/c/')) import('./campaign.js').catch(() => {}); // route() asks again, and says so
 
 let user; // undefined until Firebase Auth reports; then {uid, name, email} or null
 let closeScreen = null; // tears down the lobby's or the campaign's subscriptions

@@ -1,7 +1,7 @@
 // All Firebase access lives here. Everything else imports store, never firebase.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {
-  getDatabase, ref, onValue, set, update, remove, get, onDisconnect, query, orderByChild, equalTo, runTransaction,
+  getDatabase, ref, onValue, set, update, remove, get, onDisconnect, query, orderByChild, orderByKey, equalTo, endBefore, startAfter, runTransaction,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 import { onChildAdded, push } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 import {
@@ -62,6 +62,11 @@ export function subWhere(path, child, value, cb) {
 // One read of the children of `path` whose `child` equals `value`.
 export const readWhere = async (path, child, value) =>
   (await get(query(ref(db, path), orderByChild(child), equalTo(value)))).val();
+
+// The children of `path` whose keys come before, or after, `key`: side is 'before' or 'after'.
+const keysOf = (path, side, key) => query(ref(db, path), orderByKey(), side === 'before' ? endBefore(key) : startAfter(key));
+export const subKeys = (path, side, key, cb) => onValue(keysOf(path, side, key), snap => cb(snap.val()));
+export const readKeys = async (path, side, key) => (await get(keysOf(path, side, key))).val();
 
 // Arm presence cleanup for an arbitrary path (e.g. in-flight drag streams):
 // if this tab dies, the server deletes the node.

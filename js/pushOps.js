@@ -22,7 +22,18 @@ export async function applyPush(ev) {
   if (!(store.serverNow() - ev.at <= FX_MAX_AGE_MS)) return;
   const cid = ctx.cid;
   await blowLands(ev);
-  try { for (const hit of pushes) if (ctx.cid === cid) await push(ev, hit); } catch (err) { toast(err.message); }
+  try {
+    const written = [];
+    // One by one, as each may stand in the next one's way. In the room on screen
+    // this window knows at once where the last one went; elsewhere only once it is saved.
+    for (const hit of pushes) {
+      if (ctx.cid !== cid) break;
+      const saved = await push(ev, hit);
+      written.push(saved?.written);
+      if (ev.mapId !== ctx.viewMapId) await saved?.written;
+    }
+    await Promise.all(written);
+  } catch (err) { toast(err.message); }
 }
 
 // The room's grid, walls, size and monsters, also when it isn't the one on screen.
@@ -34,7 +45,7 @@ async function roomState(mapId) {
   return { grid, walls: new Set(Object.keys(walls || {})), mapSize: { w, h }, monsters: monsters || {} };
 }
 
-// hit: {kind, id, x, y}, one token it pushes and where that stood.
+// hit: {kind, id, x, y}, one token it pushes and where that stood. → { written: a promise }, or nothing
 async function push(ev, hit) {
   const { grid, walls, mapSize, monsters } = await roomState(ev.mapId);
   if (!grid) return;
@@ -63,5 +74,5 @@ async function push(ev, hit) {
   recordMove(target.kind === 'char'
     ? { kind: 'char', id: target.id, label: target.name, before: { room: ev.mapId, dark: cameInDark(ctx.characters[target.id], ev.mapId), ...before } }
     : { kind: 'monster', mapId: ev.mapId, id: target.id, label: target.name, before });
-  await written;
+  return { written };
 }

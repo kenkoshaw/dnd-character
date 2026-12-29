@@ -6,20 +6,27 @@ import { cellOf, cellKey, cellRect } from './geometry.js';
 const EPS = 1e-6;
 const TURN = 1e-5; // radians to either side of a corner: past it, and against the wall before it
 
+// Every torch goes through all the walls at each step of whoever carries it: read a key only once.
+const edges = new Map(); // edge key → {kind, col, row} or null
+function edgeOf(key) {
+  if (!edges.has(key)) edges.set(key, parseEdgeKey(key));
+  return edges.get(key);
+}
+
 // The walls within reach, as long straight pieces, and the corners along them.
 // All relative to the light. A piece: {across: true for one that runs left to right, at, from, to}.
 function wallsNear(p, reach, walls, grid) {
   const lines = new Map(), corners = new Map();
-  const corner = (x, y) => { if (Math.abs(x) <= reach && Math.abs(y) <= reach) corners.set(`${x.toFixed(2)},${y.toFixed(2)}`, [x, y]); };
+  const corner = (col, row, x, y) => { if (Math.abs(x) <= reach && Math.abs(y) <= reach) corners.set(col * 100003 + row, [x, y]); }; // each once
   for (const key of walls) {
-    const e = parseEdgeKey(key);
+    const e = edgeOf(key);
     if (!e) continue;
     const across = e.kind === 'h', s = grid.cellPx;
     const x = grid.offX + e.col * s - p.x, y = grid.offY + e.row * s - p.y;
     const at = across ? y : x, from = across ? x : y;
     if (Math.abs(at) > reach || from > reach || from + s < -reach) continue;
-    corner(x, y);
-    if (across) corner(x + s, y); else corner(x, y + s);
+    corner(e.col, e.row, x, y);
+    if (across) corner(e.col + 1, e.row, x + s, y); else corner(e.col, e.row + 1, x, y + s);
     const line = `${e.kind}${across ? e.row : e.col}`;
     if (!lines.has(line)) lines.set(line, []);
     lines.get(line).push({ across, at, from, to: from + s });

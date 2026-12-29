@@ -3,6 +3,7 @@
 import * as store from './store.js';
 import { processMapCanvas } from './imageUtil.js';
 import { cellRect } from './geometry.js';
+import { keepPicture } from './mapFeed.js';
 import { storedAtmosphere } from './atmosphere.js';
 import { endsElsewhere } from './portalOps.js';
 import {
@@ -31,6 +32,7 @@ export async function createRoom(cid, canvas, name, { unlocked }) {
   const order = nextOrder(roomList(await store.readOnce(`campaigns/${cid}/rooms`), null));
   const mapId = crypto.randomUUID().replaceAll('-', '');
   await store.write(`campaigns/${cid}/maps/${mapId}`, { name, image, grid: { ...NEW_GRID } });
+  await keepPicture(cid, mapId, image); // or it would be fetched back at once
   await store.write(`campaigns/${cid}/rooms/${mapId}`, { name, unlocked, order });
   return mapId;
 }

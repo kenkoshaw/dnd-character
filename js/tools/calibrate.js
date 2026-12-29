@@ -4,7 +4,7 @@ import { mapPixels } from '../imageUtil.js';
 import { nearestEdge } from '../walls.js';
 import { sameSquares } from '../regrid.js';
 import { createFoundWalls } from '../render/foundWalls.js';
-import * as store from '../store.js';
+import { readMap } from '../mapFeed.js';
 import { ctx, toast } from '../campaign.js';
 import { saveGrid } from '../regridOps.js';
 import { clickPoint, CLICK_PX } from './clickPoint.js';
@@ -16,7 +16,7 @@ export async function calibrateRoom(rail, mapId) {
   if (!mapId) { toast('Open a room with a map first.'); return; }
   rail.setTool(null); // before the map loads: no tool may draw on it meanwhile
   if (ctx.viewMapId !== mapId) ctx.setView(mapId);
-  const map = await store.readOnce(`campaigns/${ctx.cid}/maps/${mapId}`);
+  const map = await readMap(ctx.cid, mapId);
   if (map && rail === ctx.rail && ctx.viewMapId === mapId) openCalibration(rail, mapId, map);
 }
 
