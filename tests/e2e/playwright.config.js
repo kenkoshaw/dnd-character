@@ -22,7 +22,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: `python3 -m http.server ${port} --directory "${site}"`,
+    command: `python3 "${fileURLToPath(new URL('serve.py', import.meta.url))}" ${port} "${site}"`,
     url: `http://localhost:${port}/index.html`,
     reuseExistingServer: false,
     stdout: 'ignore',
