@@ -33,7 +33,8 @@ export function maxRangeFt(attack) {
 }
 
 // Distance in feet between two points as the table counts it: whole squares,
-// 5 ft each, diagonals included. extraCells is taken off for a big attacker.
+// 5 ft each, diagonals included. extraCells is taken off for a big attacker and
+// a big target (centre to centre becomes nearest square to nearest square).
 export function distFt(a, b, cellPx, extraCells = 0) {
   const cells = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) / cellPx - extraCells;
   return Math.max(0, Math.round(cells)) * 5;
@@ -116,7 +117,7 @@ function toward(p, q, step) {
 //             edge, else at end (a hair before a wall)
 //   solidEnd  where the solid part of the line stops (normal range); end is
 //             past it when the line also has a dashed part (long range)
-//   ft        distance shown: to the target's centre, else to the end
+//   ft        distance shown: to the target's nearest square, else to the end
 //   longRange true when ft is past the normal range (needs a long range)
 export function computeAim({ from, pointer, attack, toPointer = false, extraCells = 0, grid, walls, isOpen, mapSize = null, targets = [] }) {
   const dx = pointer.x - from.x, dy = pointer.y - from.y;
@@ -128,7 +129,8 @@ export function computeAim({ from, pointer, attack, toPointer = false, extraCell
   const ray = castRay(from, mapSize ? cutToPicture(from, to, mapSize) : to, { walls, grid, isOpen, targets });
   const hit = ray.hitId === null ? null : targets.find(t => t.id === ray.hitId) || null;
   const landing = hit ? toward(ray.end, hit, grid.cellPx / 2) : ray.stoppedBy === 'wall' ? toward(ray.end, from, grid.cellPx / 25) : ray.end;
-  const ft = distFt(from, hit || ray.end, grid.cellPx, extraCells);
+  const hitExtra = hit ? Math.max(0, hit.r / grid.cellPx - 0.5) : 0; // as extraCells, for the target
+  const ft = distFt(from, hit || ray.end, grid.cellPx, extraCells + hitExtra);
   const rayLen = Math.hypot(ray.end.x - from.x, ray.end.y - from.y);
   const solidEnd = rayLen > normal && len > 0
     ? { x: from.x + dx / len * normal, y: from.y + dy / len * normal }
@@ -138,6 +140,13 @@ export function computeAim({ from, pointer, attack, toPointer = false, extraCell
     target: hit ? { kind: hit.kind, id: hit.id } : null,
     ft, longRange: maxRangeFt(attack) > range && ft > range,
   };
+}
+
+// Where the drawn line leaves the attacker: at its token's edge, `radius` px from
+// its centre. null when it ends before that, so there is no line to draw.
+export function lineStart(from, end, radius) {
+  const d = Math.hypot(end.x - from.x, end.y - from.y);
+  return d > radius ? toward(from, end, radius) : null;
 }
 
 // The same for an attack that covers an area. Tokens don't stop it: it goes to

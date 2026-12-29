@@ -10,7 +10,7 @@ import { slideTo, wallClearance } from '../walls.js';
 import { portalEntered, portalPressed, cameInDark } from '../portals.js';
 import { goThrough } from '../portalOps.js';
 import { esc } from '../ui/esc.js';
-import { ringSvg, enemyRingSvg } from '../hpRing.js';
+import { ringSvg, ringColor, enemyRingSvg } from '../hpRing.js';
 import { effective, tokenImage, hpText } from '../ddb.js';
 import { resumeHit } from '../fx/effects.js';
 import { playMoveSound } from '../fx/sounds.js';
@@ -172,6 +172,8 @@ export function createTokenLayer(worldEl) {
     const eff = effective(ch.ddb);
     return ringSvg(eff.hpCur, eff.hpMax, ch.ringColor);
   };
+  // The colour of a character's ring on this screen, one being tried out included.
+  const ringColorOf = id => ringColor(withPreview(`char:${id}`, ctx.characters?.[id]).ringColor);
   // changes: the fields to show instead of the saved ones, or null to stop.
   function preview(kind, id, changes) {
     const key = `${kind}:${id}`;
@@ -468,5 +470,5 @@ export function createTokenLayer(worldEl) {
     };
   }
 
-  return { renderCharacters, renderMonsters, dragHandler, monstersEl, charsEl, showTip, hideTip, select, setCarried, forgetPlaces, expectPushes, preview };
+  return { renderCharacters, renderMonsters, dragHandler, monstersEl, charsEl, showTip, hideTip, select, setCarried, forgetPlaces, expectPushes, preview, ringColorOf };
 }

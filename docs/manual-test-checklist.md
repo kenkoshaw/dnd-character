@@ -110,7 +110,7 @@
 - [ ] Delete campaign (typed name) → data gone; players sent to the lobby;
       refresh shows "Campaign not found"
 - [ ] Reconnect banner on network loss; queued moves replay after
-- [ ] D&D Beyond: link by URL; panel shows walk/jump/HP/attacks; ring on the token in both windows
+- [ ] D&D Beyond: link by URL; panel shows walk/jump/HP/attacks; ring on the token in both windows, and the health bar on its board in the ring's colour
 - [ ] Take damage on D&D Beyond → Resync (player) or ↻ (DM roster) → ring shrinks anticlockwise
 - [ ] Walk override drives the ruler and survives Resync; clearing it restores the synced value
 - [ ] Attacks synced from D&D Beyond show their dice and fixed bonus, the same as the sheet's attack list (a longsword with Strength 16 "1d8 + 3 (1d10 + 3 two-handed)", a monk's unarmed strike the Martial Arts die); Magic Missile has a card, "3 × (1d4 + 1)"; a character synced earlier shows them after Resync
@@ -139,9 +139,9 @@
 - [ ] No Doors button in the rail; a room that had doors shows none
 - [ ] Walls are visible only to the DM; a player's drag stops before a wall, and so does the DM's drag of a monster, in and out of battle; Move here never routes through one; the wall overlaps a stopped token by a twentieth of its width at most, and dragging on slides it along the wall
 - [ ] The map's edge is as fog, for the DM's NPCs too: a dragged token stops with its middle at the edge and slides along it, and stays there when dropped; an attack's line and effect end there
-- [ ] Attacks, aiming: an attack on your own board (C), an attack on a monster's board (DM) and its right-click "Attack: <name>" all start aim mode (crosshair cursor, line from the token to the pointer)
+- [ ] Attacks, aiming: an attack on your own board (C), an attack on a monster's board (DM) and its right-click "Attack: <name>" all start aim mode (crosshair cursor, line from the token's edge towards the pointer, in the character's ring colour, orange for an NPC)
 - [ ] Attack ranges: a 20/60 weapon reads "20/60 ft" on the board, in 🧝 and in 👾 NPCs; an attack with one range reads "5 ft"
-- [ ] Aim line: always the full reach in the mouse's direction, however near the mouse, up to the first thing it hits; for a placed area or healing, to the mouse; solid to normal range, dashed to long range, label shows attack name · feet (· disadv. past normal range); 5 ft per square, diagonals included (a diagonal line reaches as many squares as a straight one)
+- [ ] Aim line: always the full reach in the mouse's direction, however near the mouse, up to the first thing it hits; for a placed area or healing, to the mouse; solid to normal range, dashed to long range, label shows attack name · feet (· disadv. past normal range); 5 ft per square, diagonals included (a diagonal line reaches as many squares as a straight one); a big NPC right beside you reads 5 ft
 - [ ] Aim stops: at a wall, at the first hidden square (player), at the first monster the player can see; DM monster attacks ignore fog, stop at walls and at the first character; a shot goes past allies unless the pointer is on one; the shooter never gets a ring; every token that will be hit lights up yellow
 - [ ] Area attacks (Fireball, Burning Hands, an NPC's cone): the area is drawn while aiming, with the size on the attack's card whatever effect is chosen; everyone in it lights up and shakes in every window, allies too (and the attacker, when it is placed on the map), but nobody behind a wall; tokens don't stop it; a player gets no ring on a monster they can't see; Edit changes the area or takes it off, and it survives Resync
 - [ ] A shot into a wall lands on the near side of the wall; a shot into open ground or fog has no impact (an area attack always has)

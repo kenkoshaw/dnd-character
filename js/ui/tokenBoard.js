@@ -8,6 +8,7 @@ import { ctx, toast } from '../campaign.js';
 import { esc } from './esc.js';
 import { effective, tokenImage, hpText, attackText, boardActions, SHOVE, ago } from '../ddb.js';
 import { monsterAttackList, chosenEffect, characterLook, lookWrites, skillEdit, cleanMonsterAttack } from '../attack.js';
+import { ringColor } from '../hpRing.js';
 import { effectIcon } from '../fx/icons.js';
 import { charDataPath } from '../paths.js';
 import { setAttackHidden } from '../ddbSync.js';
@@ -94,7 +95,8 @@ function open(rail, who, openMonsters) {
 
 const head = (image, name) => `<div class="card-head"><img class="card-portrait" src="${esc(image)}" alt=""><h3>${esc(name)}</h3></div>`;
 const stats = rows => `<dl class="card-stats">${rows.filter(Boolean).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
-const hpBar = (cur, max) => `<div class="hpbar"><div style="width:${Math.max(0, Math.min(100, cur / max * 100)) || 0}%"></div></div>`;
+// color: a character's bar has its ring's; without one it is an NPC's red.
+const hpBar = (cur, max, color = null) => `<div class="hpbar"><div style="width:${Math.max(0, Math.min(100, cur / max * 100)) || 0}%${color ? `;background:${esc(color)}` : ''}"></div></div>`;
 // keys: Map skill → its key, or null on a board that isn't theirs to use.
 const cards = (skills, keys) => `<div class="skills">${skills.map(s => {
   const key = keys?.get(s.key)?.toUpperCase();
@@ -131,7 +133,7 @@ function characterHtml(who, ch) {
     return rows.length || plain ? `<label>${title}</label>${skills.length ? cards(skills, keys) : ''}${plain ? `<div class="help">${skills.length ? 'Also: ' : ''}${plain}</div>` : ''}` : '';
   };
   return `${head(tokenImage(ch), ch.name)}
-    ${linked ? hpBar(eff.hpCur, eff.hpMax) : ''}
+    ${linked ? hpBar(eff.hpCur, eff.hpMax, ringColor(ch.ringColor)) : ''}
     ${stats([linked && ['Health', hpText(eff)], ['Walk', `${linked ? eff.walk ?? ch.speed : ch.speed} ft`],
       linked && eff.jumpLong !== null && ['Jump', `${eff.jumpLong} ft long · ${eff.jumpHigh} ft high`]])}
     ${CONDITIONS_HERE}
