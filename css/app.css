@@ -149,6 +149,7 @@ button { cursor: pointer; }
 .atmosphere-light.at-once { transition: none; }
 .atmosphere-light > div { position: absolute; left: calc(var(--reach) * -1); top: calc(var(--reach) * -1); width: calc(var(--reach) * 2); height: calc(var(--reach) * 2); mix-blend-mode: screen; }
 .atmosphere-light i { position: absolute; inset: 0; background: radial-gradient(closest-side, #fff0d2, #eec088 45%, #6a4526 75%, #000); animation: torch-flicker 2.7s ease-in-out calc(var(--n) * -.9s) infinite; }
+.atmosphere-light b { position: absolute; inset: 0; background: #000; opacity: .5; } /* light through a window is dimmer than through a doorway */
 @keyframes torch-flicker { 0%, 100% { transform: scale(1); opacity: 1; } 18% { transform: scale(.97); opacity: .92; } 31% { transform: scale(1.01); opacity: .98; } 52% { transform: scale(.98); opacity: .9; } 74% { transform: scale(1.015); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .atmosphere-weather > div, .atmosphere-weather i, .atmosphere-light i { animation: none !important; } }
 .mood { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
