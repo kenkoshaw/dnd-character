@@ -18,7 +18,7 @@ const NS = 'http://www.w3.org/2000/svg';
 const NPC_COLOR = '#ff6a4a'; // a character aims in its ring's colour
 const RING = '#ffd23f';
 const LINE_WIDTH = 3.2; // px on screen, at any zoom
-const LINE_OPACITY = 0.75;
+const LINE_OPACITY = 0.5;
 
 // A placed area (area.js) as an SVG path.
 function outline({ circle: c, points }) {

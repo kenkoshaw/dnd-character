@@ -5,7 +5,7 @@
 // Keys every player already uses for something else (campaign.js).
 export const TAKEN = ['v', 'c', 'p'];
 // A key down for this long is held: the aim shows. Let go before, it was a tap.
-export const HOLD_MS = 500;
+export const HOLD_MS = 200;
 export const ACTION_KEYS = [...'qwertyuiopasdfghjklzxcvbnm1234567890'].filter(k => !TAKEN.includes(k));
 
 // What was pressed, as an action's key, or null when it can't be one.
