@@ -48,7 +48,7 @@ to click, step by step.
   A wall stops a token at its edge: it can overlap a twentieth of the token's width,
   and a dragged token slides along it. A 2×2 monster needs a gap two squares wide.
 - Windows (🧱 or **W**, then **Window**, DM only): yellow walls that let light through. They go up and come down as walls do,
-  by a click or a pull, and stop tokens and attacks as walls do, but torchlight shines through them, and so does the light that spreads
+  by a click or a pull, and stop tokens and attacks as walls do, but torchlight shines through them, half as bright as through a doorway, and so does the light that spreads
   into newly revealed squares. A click or pull in **Window** turns a wall into a window, and one in **Wall** turns it back.
   Players see the light, never the window. A portal can't be a window.
 - Portals (🧱 or **W**, then **Portal**, DM only): two pieces of wall that lead to each other. Click a wall, or a side

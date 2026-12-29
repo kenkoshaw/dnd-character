@@ -132,12 +132,15 @@ export function createAtmosphereLayer(worldEl, fogEl) {
   // The torches: a glow each, cut off where walls stand in the way. A character's
   // goes with their token, also while it is dragged or drifts.
   const glows = new Map(); // 'char:<id>' | 'spot:<id>' → {el, now: what it was drawn from}
-  let walls = new Set(), wallsRead = 0; // counts up when the walls really change
+  let walls = new Set(), windows = new Set(), wallsRead = 0; // counts up when the walls really change
   function follow() {
     cancelAnimationFrame(frame);
     const lights = [];
     if (torch) {
-      if (walls !== ctx.darkWalls) { if (!sameKeys(walls, ctx.darkWalls)) wallsRead++; walls = ctx.darkWalls; }
+      if (walls !== ctx.darkWalls) {
+        if (!sameKeys(walls, ctx.darkWalls) || !sameKeys(windows, ctx.windows)) wallsRead++;
+        ({ darkWalls: walls, windows } = ctx);
+      }
       for (const s of torch.spots) lights.push([`spot:${s.id}`, s.x, s.y]);
       if (torch.characters) {
         frame = requestAnimationFrame(follow);
@@ -157,7 +160,7 @@ export function createAtmosphereLayer(worldEl, fogEl) {
     if (!glow) {
       const el = document.createElement('div');
       el.dataset.torch = key;
-      el.append(document.createElement('i'));
+      el.append(document.createElement('i'), document.createElement('b')); // the light, and the shade over what came through a window
       el.style.setProperty('--n', glows.size);
       lightEl.append(el);
       glows.set(key, glow = { el });
@@ -169,7 +172,18 @@ export function createAtmosphereLayer(worldEl, fogEl) {
     glow.el.style.setProperty('--reach', `${reach}px`);
     glow.el.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
     const outline = litOutline({ x, y }, reach, ctx.darkWalls, ctx.grid);
-    glow.el.style.clipPath = outline ? `polygon(${outline.map(([px, py]) => `${(px + reach).toFixed(1)}px ${(py + reach).toFixed(1)}px`).join()})` : '';
+    const points = list => list.map(([px, py]) => `${(px + reach).toFixed(1)}px ${(py + reach).toFixed(1)}px`);
+    // It goes to two corners of the glow and back along the same line, which adds nothing to it:
+    // with a wall as its outermost edge, Chromium draws a bright line on from the wall's ends.
+    const ends = [[-reach, -reach], [reach, reach]];
+    glow.el.style.clipPath = outline ? `polygon(${points([...outline, ...ends.flatMap(end => [outline[0], end]), outline[0]])})` : '';
+    // What lies outside the outline it would have if windows were walls has come through one.
+    const near = ctx.windows.size ? litOutline({ x, y }, reach, ctx.walls, ctx.grid) : null;
+    const shade = glow.el.lastChild;
+    shade.hidden = !near;
+    if (!near) return;
+    const all = points(outline || [[-reach, -reach], [reach, -reach], [reach, reach], [-reach, reach]]), direct = points(near);
+    shade.style.clipPath = `polygon(evenodd, ${[...all, all[0], ...direct, direct[0]]})`;
   }
 
   return {

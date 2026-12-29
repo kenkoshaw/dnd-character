@@ -107,6 +107,14 @@ test('windows: yellow walls that stop a token, but not light', async ({ browser 
   await expect.poll(async () => (await stored()).v_10_6).toBe('window');
   await expect(dm.locator('#walls .windows')).toHaveAttribute('d', /^M[^M]+$/);
   await expect.poll(right).toBeGreaterThan(300);
+  // dimmer than through a doorway: there is a shade over what came through, and none once it is a gap
+  const shade = player.locator('[data-torch^=char] b');
+  await expect(shade).toBeVisible();
+  expect(await shade.evaluate(el => el.style.clipPath)).toContain('evenodd');
+  await dbPut(`campaigns/${cid}/maps/${room}/walls/v_10_6`, null);
+  await expect(shade).toBeHidden();
+  await dbPut(`campaigns/${cid}/maps/${room}/walls/v_10_6`, 'window');
+  await expect(shade).toBeVisible();
 
   // but Thorn doesn't, and its player sees no line
   await expect(player.locator('#walls .windows')).not.toHaveAttribute('d', /M/);
