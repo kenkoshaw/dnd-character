@@ -82,11 +82,11 @@ export function createUndoStack(max = 20) {
 }
 
 // The write that undoes one move entry:
-//   {kind:'char', id, before:{room, x, y}} | {kind:'monster', mapId, id, before:{x, y}}
+//   {kind:'char', id, before:{room, x, y, dark?: it couldn't see there}} | {kind:'monster', mapId, id, before:{x, y}}
 export function undoWrite(cid, entry) {
-  const { x, y } = entry.before;
+  const { x, y, room, dark } = entry.before;
   if (entry.kind === 'char') {
-    return { path: `campaigns/${cid}/characters/${entry.id}`, value: moveUpdate(entry.before.room, x, y) };
+    return { path: `campaigns/${cid}/characters/${entry.id}`, value: moveUpdate(room, x, y, dark ? room : null) };
   }
   return { path: `campaigns/${cid}/maps/${entry.mapId}/monsters/${entry.id}`, value: { x, y } };
 }

@@ -52,7 +52,8 @@ to click, step by step.
 - A character that comes out in a locked room, or on a square under fog, is in the dark: its player sees an empty window, with no
   tabs, for 7 seconds, and then looks round the open rooms, where nothing tells them where their character is; it can't be moved
   or attack meanwhile. Once you unlock the room **and** reveal the square it stands on, their window goes there, and light spreads
-  out from the character and through the gaps in walls, in the room's own light, weather and tints. You get a message, and the room's tab
+  out from the character and through the gaps in walls, in the room's own light, weather and tints. Moving it from one dark place to another
+  doesn't show the dark screen again. You get a message when it goes into the dark, and the room's tab
   says how many are in the dark there. The other players don't see its token on the hidden square.
 - Unlock a room that a character was already moved to, and its player's window goes there in the same way.
 - Tutorial: it starts by itself when a Dungeon Master sets up a map, and when a player joins a

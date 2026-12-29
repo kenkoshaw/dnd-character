@@ -2,6 +2,7 @@
 // so the campaign owner's browser does it: it sees every attack event, checks
 // it, and moves the target. With the owner away, nothing is pushed. Typed
 // damage works the same way (damageOps.js).
+import { cameInDark } from './portals.js';
 import * as store from './store.js';
 import { ctx, fallbackRoom, toast } from './campaign.js';
 import { roomOf } from './rooms.js';
@@ -60,7 +61,7 @@ async function push(ev, hit) {
     : `campaigns/${ctx.cid}/maps/${ev.mapId}/monsters/${target.id}`, { x: to.x, y: to.y });
   const before = { x: target.x, y: target.y };
   recordMove(target.kind === 'char'
-    ? { kind: 'char', id: target.id, label: target.name, before: { room: ev.mapId, ...before } }
+    ? { kind: 'char', id: target.id, label: target.name, before: { room: ev.mapId, dark: cameInDark(ctx.characters[target.id], ev.mapId), ...before } }
     : { kind: 'monster', mapId: ev.mapId, id: target.id, label: target.name, before });
   await written;
 }
