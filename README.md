@@ -44,7 +44,7 @@ to click, step by step.
   (⌘ on Mac) to reveal, press **Finished**, and toggle the grid as you like. Line the grid up again at any time with ▦ **Calibrate grid** (**G**; it looks for the grid first there too, and adds walls only if you tick them when the room has some), or right-click a
   room's tab → **Calibrate grid**: fog, walls, tints and prepared reveals keep their place on the picture and take
   the new squares there, tokens don't move, and Ctrl+Z (⌘Z) brings the old grid back. Move the start tile with 🚩 **Start tile** (**X**, also in the tab's menu): it is where
-  characters who join or come into the room appear, and whoever is there already stays put. Walls (also for closed doors), monsters, and HP tracking live in the left rail.
+  characters who join or come into the room appear, and whoever is there already stays put. Walls (also for closed doors: click a side of a square, or hold and pull for a longer one that starts with that side), monsters, and HP tracking live in the left rail.
   A wall stops a token at its edge: it can overlap a twentieth of the token's width,
   and a dragged token slides along it. A 2×2 monster needs a gap two squares wide.
 - Windows (🧱 or **W**, then **Window**, DM only): yellow walls that let light through. They go up and come down as walls do,

@@ -1,5 +1,5 @@
 import { ctx } from '../campaign.js';
-import { edgeSegment, cornerPoint, sameKeys } from '../walls.js';
+import { edgeSegment, sameKeys } from '../walls.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -15,10 +15,7 @@ export function createWallLayer(worldEl, beforeEl) {
   panes.setAttribute('class', 'windows');
   const preview = document.createElementNS(NS, 'path');
   preview.setAttribute('class', 'wall-preview');
-  const dot = document.createElementNS(NS, 'circle');
-  dot.setAttribute('class', 'wall-dot');
-  dot.style.display = 'none';
-  svg.append(lines, panes, preview, dot);
+  svg.append(lines, panes, preview);
 
   const pathOf = keys => {
     let d = '';
@@ -44,20 +41,13 @@ export function createWallLayer(worldEl, beforeEl) {
     panes.setAttribute('d', pathOf(ctx.windows));
   }
 
-  // The wall tool's pull: keys to be added (or, erase, removed) and a dot on
-  // the corner the press snapped to. Not part of render()'s change check.
-  function showPreview({ keys = [], erase = false, corner = null, pane = false }) {
+  // The wall tool's pull: keys to be added (or, erase, removed). Not part of render()'s change check.
+  function showPreview({ keys = [], erase = false, pane = false }) {
     preview.setAttribute('d', pathOf(keys));
     preview.classList.toggle('erase', erase);
     preview.classList.toggle('pane', pane);
-    if (corner) {
-      const p = cornerPoint(corner, ctx.grid);
-      dot.setAttribute('cx', p.x); dot.setAttribute('cy', p.y);
-      dot.setAttribute('r', 5 / ctx.world.view.zoom);
-      dot.style.display = '';
-    } else dot.style.display = 'none';
   }
-  function hidePreview() { preview.removeAttribute('d'); dot.style.display = 'none'; }
+  function hidePreview() { preview.removeAttribute('d'); }
 
   return { render, showPreview, hidePreview };
 }

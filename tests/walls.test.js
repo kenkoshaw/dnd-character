@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   edgeKey, parseEdgeKey, cornerPoint, snapCorner, wallKeysBetween, edgeSegment, bodyBlocked, slideTo, wallClearance, sameKeys,
-  segmentBlocked, cellInMap, insideMap, cutToPicture, reachable, mapCellCount, castRay, pullAxis, pullEnd, nearestEdge, readWalls, wallChanges, WINDOW,
+  segmentBlocked, cellInMap, insideMap, cutToPicture, reachable, mapCellCount, castRay, pullWall, nearestEdge, readWalls, wallChanges, WINDOW,
 } from '../js/walls.js';
 
 // Cell (col,row) spans x 10+50·col .. 60+50·col, y 20+50·row .. 70+50·row.
@@ -431,33 +431,6 @@ test('castRay: a zero-length ray ends where it starts', () => {
 
 // ---- the wall tool's press-hold-pull ----
 
-test('pullAxis: nothing within a quarter square of the corner, then the axis further along', () => {
-  const corner = { col: 2, row: 2 }; // world (110, 120)
-  assert.equal(pullAxis(corner, { x: 110, y: 120 }, grid), null);
-  assert.equal(pullAxis(corner, { x: 120, y: 128 }, grid), null);   // 10 and 8 px
-  assert.equal(pullAxis(corner, { x: 122.5, y: 120 }, grid), null); // exactly a quarter (12.5): not over
-  assert.equal(pullAxis(corner, { x: 124, y: 120 }, grid), 'h');
-  assert.equal(pullAxis(corner, { x: 96, y: 120 }, grid), 'h');
-  assert.equal(pullAxis(corner, { x: 110, y: 140 }, grid), 'v');
-  assert.equal(pullAxis(corner, { x: 110, y: 100 }, grid), 'v');
-  assert.equal(pullAxis(corner, { x: 140, y: 155 }, grid), 'v');   // further down than across
-  assert.equal(pullAxis(corner, { x: 150, y: 140 }, grid), 'h');   // further across
-  assert.equal(pullAxis(corner, { x: 140, y: 150 }, grid), 'h');   // tie → across
-});
-
-test('pullAxis: the direction can change mid-pull, once the other axis clearly leads', () => {
-  const corner = { col: 2, row: 2 }; // world (110, 120)
-  // pulled right (h), then the pointer swings down past the diagonal
-  assert.equal(pullAxis(corner, { x: 210, y: 130 }, grid, 'h'), 'h');
-  assert.equal(pullAxis(corner, { x: 160, y: 173 }, grid, 'h'), 'h'); // down leads by 3 px: within the slack (5)
-  assert.equal(pullAxis(corner, { x: 160, y: 176 }, grid, 'h'), 'v'); // leads by 6 px: now a wall running down
-  // and back again
-  assert.equal(pullAxis(corner, { x: 166, y: 176 }, grid, 'v'), 'v'); // equal: stays
-  assert.equal(pullAxis(corner, { x: 172, y: 176 }, grid, 'v'), 'h'); // across leads by 6 px
-  // back near the corner: no wall, whatever it was
-  assert.equal(pullAxis(corner, { x: 115, y: 125 }, grid, 'v'), null);
-});
-
 test('nearestEdge: the side of the square nearest the point', () => {
   // Square (2,1) spans x 110..160, y 70..120.
   assert.equal(nearestEdge(135, 75, grid), 'h_2_1');   // near its top
@@ -470,14 +443,30 @@ test('nearestEdge: the side of the square nearest the point', () => {
   assert.deepEqual(edgeSegment(nearestEdge(135, 75, grid), grid), { x1: 110, y1: 70, x2: 160, y2: 70 });
 });
 
-test('pullEnd: the corner nearest the pointer along the axis', () => {
-  const start = { col: 2, row: 1 }; // world (110, 70)
-  assert.deepEqual(pullEnd(start, 'h', { x: 235, y: 200 }, grid), { col: 5, row: 1 }); // y ignored
-  assert.deepEqual(pullEnd(start, 'h', { x: -30, y: 70 }, grid), { col: -1, row: 1 });
-  assert.deepEqual(pullEnd(start, 'v', { x: 400, y: 205 }, grid), { col: 2, row: 4 }); // x ignored
-  assert.deepEqual(pullEnd(start, 'v', { x: 110, y: -20 }, grid), { col: 2, row: -1 });
-  // a full pull: press, pull right to x=235, keys come out in order
-  assert.deepEqual(wallKeysBetween(start, pullEnd(start, 'h', { x: 235, y: 70 }, grid)), ['h_2_1', 'h_3_1', 'h_4_1']);
+test('pullWall: the side pressed is always part of the wall, whichever way it is pulled', () => {
+  // h_2_1 runs from (110, 70) to (160, 70).
+  const pull = (x, y, current, from = { x: 120, y: 72 }) => pullWall('h_2_1', from, { x, y }, grid, current);
+  assert.deepEqual(pull(125, 72), { axis: 'h', keys: ['h_2_1'] });
+  assert.deepEqual(pull(180, 75).keys, ['h_2_1']); // not yet halfway into the next square
+  assert.deepEqual(pull(235, 80).keys, ['h_2_1', 'h_3_1', 'h_4_1']);
+  assert.deepEqual(pull(30, 60).keys, ['h_0_1', 'h_1_1', 'h_2_1']);
+  // away from its line: round the corner, at the end nearest the press
+  assert.deepEqual(pull(130, 170), { axis: 'v', keys: ['h_2_1', 'v_2_1', 'v_2_2'] });
+  assert.deepEqual(pull(130, 20).keys, ['h_2_1', 'v_2_0']);
+  assert.deepEqual(pull(130, 170, null, { x: 150, y: 72 }).keys, ['h_2_1', 'v_3_1', 'v_3_2']);
+  assert.deepEqual(pull(130, 88), { axis: 'v', keys: ['h_2_1'] });
+  // a side running down
+  const down = (x, y) => pullWall('v_2_1', { x: 111, y: 80 }, { x, y }, grid).keys;
+  assert.deepEqual(down(112, 220), ['v_2_1', 'v_2_2', 'v_2_3']);
+  assert.deepEqual(down(210, 90), ['v_2_1', 'h_2_1', 'h_3_1']);
+});
+
+test('pullWall: near the diagonal it keeps the way it ran', () => {
+  const axis = (x, y, current) => pullWall('h_2_1', { x: 150, y: 72 }, { x, y }, grid, current).axis;
+  assert.equal(axis(210, 123, 'h'), 'h'); // down leads by 3 px: within a tenth of a square
+  assert.equal(axis(210, 128, 'h'), 'v');
+  assert.equal(axis(213, 120, 'v'), 'v');
+  assert.equal(axis(218, 120, 'v'), 'h');
 });
 
 test('bodyBlocked and slideTo: a wall overlaps a token by a twentieth of its width at most', () => {

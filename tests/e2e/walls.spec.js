@@ -7,7 +7,7 @@ const walls = async link => {
   return Object.keys(Object.values(maps)[0].walls || {}).sort();
 };
 
-test('walls: click toggles, a pull can turn, players see nothing, no doors', async ({ browser }) => {
+test('walls: click toggles, a pull keeps the side pressed, players see nothing, no doors', async ({ browser }) => {
   const { dm, player, errors } = await openTwo(browser);
   await signUp(dm, 'Dana DM');
   const link = await createCampaign(dm, 'Walls');
@@ -33,21 +33,45 @@ test('walls: click toggles, a pull can turn, players see nothing, no doors', asy
   await clickMap(dm, 502, 425);
   await expect.poll(() => walls(link)).toEqual(['v_10_8']);
 
-  // pull right three squares, then swing down three: ends as a wall running down only
-  const a = await mapPoint(dm, 200, 200), b = await mapPoint(dm, 350, 206), c = await mapPoint(dm, 206, 350);
-  await dm.mouse.move(a.x, a.y);
+  // press beside a corner and pull along the line, then away from it: the side pressed stays part of the wall
+  const at = (x, y) => mapPoint(dm, x, y);
+  const go = async (x, y) => { const p = await at(x, y); await dm.mouse.move(p.x, p.y, { steps: 6 }); };
+  const shown = () => dm.locator('#walls .wall-preview').evaluate(el => (el.getAttribute('d') || '').split('M').length - 1);
+  await go(202, 215);
+  await expect(dm.locator('#walls circle')).toHaveCount(0); // a line, no dot
+  expect(await shown()).toBe(1);
   await dm.mouse.down();
-  await dm.mouse.move(b.x, b.y, { steps: 6 });
-  await dm.mouse.move(c.x, c.y, { steps: 6 });
+  await go(350, 212);
+  expect(await shown()).toBe(4); // that side, and three squares across
+  await go(206, 350);
+  expect(await shown()).toBe(3);
   await dm.mouse.up();
   await expect.poll(() => walls(link)).toEqual(['v_10_8', 'v_4_4', 'v_4_5', 'v_4_6']);
+  // round the corner, and off again
+  for (const erase of [false, true]) {
+    if (erase) await dm.keyboard.down('Control');
+    await go(302, 610);
+    await dm.mouse.down();
+    await go(400, 612);
+    await dm.mouse.up();
+    if (erase) await dm.keyboard.up('Control');
+    await expect.poll(() => walls(link)).toEqual([...(erase ? [] : ['h_6_12', 'h_7_12']), 'v_10_8', 'v_4_4', 'v_4_5', 'v_4_6', ...(erase ? [] : ['v_6_12'])]);
+  }
+  // a pull that comes back is a click
+  await go(302, 625);
+  await dm.mouse.down();
+  await go(302, 725);
+  await go(302, 625);
+  await dm.mouse.up();
+  await expect.poll(() => walls(link)).toContain('v_6_12');
+  await clickMap(dm, 302, 625);
+  await expect.poll(() => walls(link)).not.toContain('v_6_12');
 
   // Ctrl-pull erases along the line
   await dm.keyboard.down('Control');
-  await dm.mouse.move(a.x, a.y);
+  await go(202, 225);
   await dm.mouse.down();
-  const d = await mapPoint(dm, 203, 300);
-  await dm.mouse.move(d.x, d.y, { steps: 5 });
+  await go(203, 300);
   await dm.mouse.up();
   await dm.keyboard.up('Control');
   await expect.poll(() => walls(link)).toEqual(['v_10_8', 'v_4_6']);
@@ -89,9 +113,9 @@ test('windows: yellow walls that stop a token, but not light', async ({ browser 
   const stored = () => dbRead(`campaigns/${cid}/maps/${room}/walls`);
   await dbPut(`campaigns/${cid}/rooms/${room}/atmosphere`, { light: 'dark', lightAt: 70, torches: true, torchFt: 40 });
 
-  // Thorn stands at 425, 325: a wall on its right, pulled from corner to corner
+  // Thorn stands at 425, 325: a wall on its right, pulled down from its first side
   await dm.locator('#rail [data-tool="wall"]').click();
-  await dragMap(dm, { x: 500, y: 200 }, { x: 500, y: 450 });
+  await dragMap(dm, { x: 500, y: 225 }, { x: 500, y: 450 });
   await expect.poll(async () => Object.keys(await stored() || {}).length).toBe(5);
   // How far to the right the player's torch shines, from its clip path.
   const right = () => player.locator('[data-torch^=char]').evaluate(el => {

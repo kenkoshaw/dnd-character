@@ -1,4 +1,4 @@
-import { WINDOW, wallChanges, snapCorner, wallKeysBetween, pullAxis, pullEnd, nearestEdge, insideMap } from '../walls.js';
+import { WINDOW, wallChanges, pullWall, nearestEdge, insideMap } from '../walls.js';
 import * as store from '../store.js';
 import { ctx, toast } from '../campaign.js';
 import { sideAt } from '../portals.js';
@@ -8,8 +8,8 @@ import { esc } from '../ui/esc.js';
 // DM-only. Two ways to work:
 // - Click a side of a square: a wall one square long goes up there, or comes
 //   down if one is there already (a door that opens).
-// - Press on a grid corner, hold and pull: the wall runs from the corner
-//   along whichever way the pointer is further, across or down, and may
+// - Press on a side of a square, hold and pull: the wall runs from that side,
+//   which is always part of it, along its line or round the corner, and may
 //   change direction until release, which writes it. Ctrl/⌘ at press time
 //   erases along the line instead.
 // Other clients see the result only on release.
@@ -79,8 +79,14 @@ export function createWallTool(rail, viewport) {
     }
   }
 
-  // Before a press: light up the side a click would change (dashed when the
-  // click would take a wall down) and the corner a pull would start from.
+  // What a click on a side would change, and a pull would start from: dashed
+  // when a click would take the wall down.
+  function showSide(key, erase = false) {
+    const change = changes([key], { click: true, erase })[key];
+    ctx.layers.walls.showPreview({ keys: change === undefined ? [] : [key], erase: change === null, pane: mode === 'window' });
+  }
+
+  // Before a press: light up the side under the pointer.
   const onHover = e => {
     if (pulling || !active()) return;
     const w = ctx.world.toWorld(e);
@@ -90,10 +96,7 @@ export function createWallTool(rail, viewport) {
       return;
     }
     if (!onMap(w)) { ctx.layers.walls.hidePreview(); return; }
-    const key = nearestEdge(w.x, w.y, ctx.grid), change = changes([key], { click: true })[key];
-    ctx.layers.walls.showPreview({
-      keys: change === undefined ? [] : [key], erase: change === null, corner: snapCorner(w.x, w.y, ctx.grid), pane: mode === 'window',
-    });
+    showSide(nearestEdge(w.x, w.y, ctx.grid));
   };
   const onLeave = () => {
     if (pulling || !active()) return;
@@ -120,13 +123,14 @@ export function createWallTool(rail, viewport) {
     const mapId = ctx.viewMapId;
     const grid = ctx.grid;
     const startPoint = ctx.world.toWorld(e);
-    const startCorner = snapCorner(startPoint.x, startPoint.y, grid);
+    if (!onMap(startPoint)) return true;
+    const start = nearestEdge(startPoint.x, startPoint.y, grid);
     const erase = e.ctrlKey || e.metaKey, pane = mode === 'window';
     let axis = null;
-    let keys = [];
+    let keys = [start];
     let moved = false; // false: still a click
     pulling = true;
-    ctx.layers.walls.showPreview({ erase, corner: startCorner, pane });
+    showSide(start, erase);
     // Capture keeps the release coming even outside the window (as the pan does).
     try { viewport.setPointerCapture(e.pointerId); } catch {}
 
@@ -134,9 +138,9 @@ export function createWallTool(rail, viewport) {
       moved = moved || Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > CLICK_PX;
       if (!moved) return;
       const w = ctx.world.toWorld(ev);
-      axis = pullAxis(startCorner, w, grid, axis);
-      keys = axis ? wallKeysBetween(startCorner, pullEnd(startCorner, axis, w, grid)) : [];
-      if (preview) ctx.layers.walls.showPreview({ keys, erase, corner: startCorner, pane });
+      ({ axis, keys } = pullWall(start, startPoint, w, grid, axis));
+      if (!preview) return;
+      if (keys.length === 1) showSide(start, erase); else ctx.layers.walls.showPreview({ keys, erase, pane });
     };
     const move = ev => { if (ev.pointerId === e.pointerId) pull(ev); };
     const stop = () => {
@@ -153,9 +157,8 @@ export function createWallTool(rail, viewport) {
       stop(); // first: nothing below may leave the listeners behind
       if (ctx.viewMapId !== mapId || !ctx.grid) return; // the view changed: discard
       pull(ev, false); // the preview is already hidden
-      // A click: the nearest side of the square goes up, or comes down.
-      const click = !moved && onMap(startPoint);
-      if (click) keys = [nearestEdge(startPoint.x, startPoint.y, grid)];
+      // A click, or a pull that went nowhere: that side goes up, or comes down.
+      const click = keys.length === 1;
       const updates = changes(keys, { erase, click });
       if (pane && click && !erase && ctx.portals.has(keys[0])) toast('There is a portal in that wall. Remove it first.');
       const down = Object.keys(updates).filter(k => updates[k] === null);
