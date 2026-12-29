@@ -11,6 +11,7 @@ export default defineConfig({
   testDir: '.',
   testMatch: '*.spec.js',
   timeout: 60_000,
+  expect: { timeout: 10_000 }, // opening the app takes over 5 s when several browsers share a busy machine
   fullyParallel: true, // one emulator database, but every test makes its own accounts and campaigns
   workers: 4,
   reporter: 'list',

@@ -345,7 +345,7 @@ test('impactTime: longer over a longer way, within bounds', () => {
   assert.equal(impactTime(fire, 1000), 1200);
 });
 
-test('painted effects: every frame draws real numbers in the chosen colour, and a miss has no impact', t => {
+test('painted effects: every frame draws real numbers in the chosen colour, and a miss has no impact', () => {
   globalThis.Path2D ??= class { constructor(d) { assert.doesNotMatch(d, /NaN|undefined|Infinity/); } };
   let calls, colors;
   const g = new Proxy({ globalAlpha: 1 }, {

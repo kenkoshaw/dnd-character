@@ -30,7 +30,7 @@ export async function moveCharacter(charId, room, x, y, cost = 0) {
   if (pos) recordMove({ kind: 'char', id: charId, label: ch.name, before: { room: from, x: pos.x, y: pos.y, dark }, cost });
 }
 
-export async function undoLastMove() {
+async function undoLastMove() {
   const entry = history.pop();
   if (!entry) { toast('Nothing to undo.'); return; }
   if (entry.kind === 'restore') {

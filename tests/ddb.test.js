@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  parseCharacterId, abilityScores, hitPoints, walkSpeed, jump, attacks, actionList, boardAttacks, summarize, effective, ago,
+  parseCharacterId, abilityScores, walkSpeed, jump, attacks, actionList, boardAttacks, summarize, effective, ago,
   syncUpdates, overrideUpdates, newCharacterSheetUpdates, avatarUrl, tokenImage, attackText, hpText, boardActions, SHOVE,
 } from '../js/ddb.js';
 

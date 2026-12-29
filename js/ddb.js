@@ -17,7 +17,7 @@ export function parseCharacterId(input) {
   return match ? match[1] : null;
 }
 
-export const abilityMod = score => Math.floor((score - 10) / 2);
+const abilityMod = score => Math.floor((score - 10) / 2);
 
 const sum = values => values.reduce((a, b) => a + b, 0);
 const num = value => Number(value) || 0;
@@ -36,7 +36,7 @@ function itemIsActive(item) {
 }
 
 // The modifiers that count (docs/ddb-calculations.md §1).
-export function countedModifiers(c) {
+function countedModifiers(c) {
   const featureIds = new Set(c.classes.flatMap(k => (k.classFeatures || []).map(f => f.definition.id)));
   const optionIds = new Set((c.options?.class || []).map(o => o.componentId));
   const cls = (c.modifiers.class || []).filter(m => featureIds.has(m.componentId) || optionIds.has(m.componentId));

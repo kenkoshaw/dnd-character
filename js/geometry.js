@@ -6,10 +6,6 @@ export function screenToWorld(sx, sy, view) {
   return { x: (sx - view.panX) / view.zoom, y: (sy - view.panY) / view.zoom };
 }
 
-export function worldToScreen(x, y, view) {
-  return { x: x * view.zoom + view.panX, y: y * view.zoom + view.panY };
-}
-
 export function cellOf(x, y, grid) {
   return {
     col: Math.floor((x - grid.offX) / grid.cellPx),

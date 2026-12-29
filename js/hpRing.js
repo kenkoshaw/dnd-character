@@ -2,7 +2,7 @@
 // The arc starts at 12 o'clock and runs clockwise for cur/max of the circle;
 // losing HP shrinks it back anticlockwise towards 12.
 
-export const RING_WIDTH = 8;    // in a 100×100 viewBox: 8% of the token's size
+const RING_WIDTH = 8;    // in a 100×100 viewBox: 8% of the token's size
 export const RING_RADIUS = 50 - RING_WIDTH / 2; // the ring hugs the token's edge
 const CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 

@@ -6,17 +6,16 @@ export function fitDimensions(w, h, maxSide) {
   return { w: Math.round(w * scale), h: Math.round(h * scale) };
 }
 
-function loadImage(file) {
+// A picked file → an <img>, or an error to show when it is too big or no picture.
+export async function loadImage(file) {
+  if (file.size > MAX_SOURCE_BYTES) throw new Error('Image larger than 8 MB — please resize it first.');
+  const url = URL.createObjectURL(file);
+  const img = new Image();
   return new Promise((resolve, reject) => {
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error('Could not load image — file may be corrupt or unsupported.'));
-    };
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('Could not load image — file may be corrupt or unsupported.'));
     img.src = url;
-  });
+  }).finally(() => URL.revokeObjectURL(url));
 }
 
 function encode(img, maxSide, type, quality, background = '#fff') {
@@ -33,19 +32,10 @@ function encode(img, maxSide, type, quality, background = '#fff') {
   return { b64: canvas.toDataURL(type, quality), w, h };
 }
 
-// Map: JPEG, retry at lower quality/size until base64 ≤ ~2.8M chars (~2 MB binary).
-export async function processMapImage(file) {
-  if (file.size > MAX_SOURCE_BYTES) throw new Error('Image larger than 8 MB — please resize it first.');
-  return compressMap(await loadImage(file));
-}
-
-// A room cropped from a bigger picture (a canvas) gets the same treatment.
+// A room cropped from a picture (a canvas): JPEG, retry at lower quality/size
+// until base64 ≤ ~2.8M chars (~2 MB binary).
 export async function processMapCanvas(canvas) {
-  return compressMap(canvas);
-}
-
-function compressMap(src) {
-  const out = compress(src, [[3000, 0.85], [3000, 0.7], [2048, 0.7], [1600, 0.6]], 2_800_000);
+  const out = compress(canvas, [[3000, 0.85], [3000, 0.7], [2048, 0.7], [1600, 0.6]], 2_800_000);
   if (!out) throw new Error('Could not compress map under 2 MB.');
   return out;
 }
@@ -62,7 +52,6 @@ function compress(src, attempts, limit, background) {
 // A handout's picture for the whole screen, with a small one for the DM's list.
 // See-through parts take the colour of the dark screen it is shown on.
 export async function processHandoutImage(file) {
-  if (file.size > MAX_SOURCE_BYTES) throw new Error('Image larger than 8 MB — please resize it first.');
   const img = await loadImage(file);
   const out = compress(img, [[1600, 0.85], [1600, 0.7], [1200, 0.7], [1000, 0.6]], 1_200_000, '#14141a');
   if (!out) throw new Error('Could not make this picture small enough. Try another one.');

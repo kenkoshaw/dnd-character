@@ -8,7 +8,7 @@ import {
 } from './accounts.js';
 
 // The signed-in user's display name, for meta.ownerName.
-export async function myName() {
+async function myName() {
   return (await store.readOnce(`users/${store.uid()}/name`)) || 'Dungeon Master';
 }
 

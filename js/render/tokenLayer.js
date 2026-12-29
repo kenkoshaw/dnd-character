@@ -1,28 +1,24 @@
-import { cellRect, cellOf, cellKey, distanceFt, CHARACTER_SIZE } from '../geometry.js';
+// The tokens on the map: characters and NPCs, with their rings, conditions and
+// looks being tried out. Where they were and how they get to a new place is in
+// tokenPlaces.js, their label in tokenTip.js, dragging them in tools/dragToken.js.
+import { cellRect, cellOf, cellKey, CHARACTER_SIZE } from '../geometry.js';
 import * as store from '../store.js';
-import { sessionId } from '../session.js';
-import { ctx, fallbackRoom, toast } from '../campaign.js';
+import { ctx, fallbackRoom } from '../campaign.js';
 import { roomOf, moveUpdate } from '../rooms.js';
-import { recordMove } from '../moves.js';
-import { myMove, monsterMoveNow, spendMove } from '../battleOps.js';
-import { charKey, monsterKey, walkSpeed } from '../battle.js';
-import { slideTo, wallClearance } from '../walls.js';
-import { portalEntered, portalPressed, cameInDark } from '../portals.js';
-import { goThrough } from '../portalOps.js';
+import { charKey, monsterKey } from '../battle.js';
+import { cameInDark } from '../portals.js';
 import { esc } from '../ui/esc.js';
 import { ringSvg, ringColor, enemyRingSvg } from '../hpRing.js';
 import { effective, tokenImage, hpText } from '../ddb.js';
 import { resumeHit } from '../fx/effects.js';
-import { playMoveSound } from '../fx/sounds.js';
-import { eventPushes, playableEvent, FX_MAX_AGE_MS } from '../attack.js';
 import { conditionsOf } from '../conditionOps.js';
 import { leftText } from '../conditions.js';
 import { conditionsSvg, conditionClasses } from '../conditionArt.js';
-import { drift, driftAt, driftMs, driftDone, DRIFT_EASING } from '../drift.js';
+import { driftAt, driftDone, DRIFT_EASING } from '../drift.js';
+import { createTokenPlaces } from './tokenPlaces.js';
+import { createTokenTip } from './tokenTip.js';
+import { createTokenDrag, CLICK_SLOP_PX } from '../tools/dragToken.js';
 
-const THROTTLE_MS = 100;
-const CLICK_SLOP_PX = 5;     // a press that moves further than this is a drag
-const HEARD_MOVING = ['char']; // whose moves have footsteps: add 'monster' for NPCs
 const HOLD_MS = 500;         // on a touch screen a longer press is a ping (pingTool.js)
 
 // onMoved(): a character may stand somewhere else now, or is about to drift there.
@@ -34,23 +30,22 @@ export function createTokenLayer(worldEl, { onMoved = () => {} } = {}) {
   worldEl.appendChild(monstersEl); // fog canvas (Task 12) inserts between these
   worldEl.appendChild(charsEl);
 
-  const tooltip = document.createElement('div');
-  tooltip.className = 'tooltip';
-  tooltip.style.display = 'none';
-  document.body.appendChild(tooltip);
-  let tipOwner = null;
-  let hideTimer = null;
-  let pointer = { x: -1, y: -1 };
-  const track = e => { pointer = { x: e.clientX, y: e.clientY }; };
-  addEventListener('pointermove', track, { passive: true });
-  // Panning, zooming and dragging move tokens away from a tooltip.
-  const viewport = document.querySelector('#viewport') || document;
-  viewport.addEventListener('pointerdown', () => hideTip());
-  viewport.addEventListener('wheel', () => hideTip(), { passive: true });
+  // While I drag a token, anyone else's change redraws the tokens; a naive full
+  // re-render would move the element holding pointer capture and kill the
+  // drag. draggingId guards against that.
+  let draggingId = null;
+
+  const { placeAt, putAt, stepsTo, playSteps, expectPushes, forgetOthers, forgetPlaces } = createTokenPlaces();
+  const { showTip, hideTip, hideTipSoon, refreshTip, dispose } = createTokenTip(worldEl, id => Boolean(draggingId) && id === draggingId);
+  const dragHandler = createTokenDrag({
+    hold: id => { draggingId = id; }, jumpTo, putAt, onMoved,
+    redraw: kind => (kind === 'char' ? renderCharacters(ctx.characters) : renderMonsters(ctx.monsterData)),
+  });
 
   // A plain click on a token opens its board (tokenBoard.js); moving first is
   // a drag. Judged here, from press to release, because a press can also pan
   // the map or be replaced by a redraw. Not while a tool or an aim has the map.
+  const viewport = document.querySelector('#viewport') || document;
   let press = null;
   viewport.addEventListener('pointerdown', e => {
     press = null;
@@ -123,25 +118,6 @@ export function createTokenLayer(worldEl, { onMoved = () => {} } = {}) {
     if (who) elementOf(who)?.classList.add('selected');
   }
 
-  // A token whose place changes drifts there in a straight line, whoever moved
-  // it and however. The drift carries on when a redraw replaces the element.
-  let lastAt = new Map();    // 'char:<id>' | 'monster:<id>' → {x, y}, as last drawn
-  const drifts = new Map();  // same keys → the drift under way (drift.js)
-  // Note where a token belongs now → its drift, or null when it stands still.
-  // hop: a new one says that it came out of a portal, and is there at once.
-  const hops = new Map(); // same keys → the hop last seen
-  function placeAt(key, x, y, hop = null) {
-    const hopped = hop && hop !== hops.get(key);
-    hops.set(key, hop);
-    if (hopped) { drifts.delete(key); lastAt.set(key, { x, y }); savedAt.delete(key); return null; }
-    const before = lastAt.get(key), now = performance.now();
-    lastAt.set(key, { x, y });
-    let d = drifts.get(key);
-    if (before && (before.x !== x || before.y !== y))
-      drifts.set(key, d = drift(d ? driftAt(d, now) : before, { x, y }, ctx.grid.cellPx, now));
-    if (d && driftDone(d, now)) { drifts.delete(key); d = null; }
-    return d || null;
-  }
   function playDrift(el, d) {
     const a = el.animate([{ translate: `${d.from.x - d.to.x}px ${d.from.y - d.to.y}px` }, { translate: '0px 0px' }],
       { duration: d.ms, easing: DRIFT_EASING, id: 'drift' });
@@ -150,8 +126,7 @@ export function createTokenLayer(worldEl, { onMoved = () => {} } = {}) {
   }
   // Put a token somewhere without a drift: it is being carried by hand.
   function jumpTo(el, key, x, y) {
-    drifts.delete(key);
-    lastAt.set(key, { x, y });
+    putAt(key, { x, y });
     const it = drawn.get(key);
     if (it?.el === el) { it.playing?.cancel(); it.playing = it.drift = null; }
     el.style.left = `${x - parseFloat(el.style.width) / 2}px`;
@@ -172,41 +147,6 @@ export function createTokenLayer(worldEl, { onMoved = () => {} } = {}) {
     }
     return { list, moving };
   }
-  // Footsteps, once a character's saved place has changed: also for whoever
-  // dragged it, who sees no drift. Being pushed isn't walking: that makes none.
-  let savedAt = new Map();   // same keys → {x, y}, as last saved
-  const pushedAt = new Map(); // same keys → {x, y, until}: where a push will find it
-  let steppedAt = -Infinity;
-  // Note where a token is saved now → how long its move takes, or 0 for no steps.
-  function stepsTo(key, { x, y }) {
-    const before = savedAt.get(key), push = pushedAt.get(key);
-    savedAt.set(key, { x, y });
-    if (!before || (before.x === x && before.y === y)) return 0;
-    pushedAt.delete(key);
-    if (!HEARD_MOVING.includes(key.split(':')[0])) return 0;
-    if (push && performance.now() < push.until && Math.hypot(push.x - before.x, push.y - before.y) <= 1) return 0;
-    return driftMs(Math.hypot(x - before.x, y - before.y), ctx.grid.cellPx);
-  }
-  function playSteps(ms) {
-    const now = performance.now();
-    if (!ms || now - steppedAt < 50) return; // several at once sound like one
-    steppedAt = now;
-    playMoveSound(ms);
-  }
-  // An attack event came in: the tokens it pushes are about to move.
-  function expectPushes(ev) {
-    if (!playableEvent(ev, { now: store.serverNow(), viewMapId: ctx.viewMapId })) return;
-    for (const { kind, id, x, y } of eventPushes(ev)) pushedAt.set(`${kind}:${id}`, { x, y, until: performance.now() + FX_MAX_AGE_MS });
-  }
-
-  // Tokens that were not drawn this time (gone, or in another room) start
-  // afresh when they come back, instead of drifting from an old place.
-  function forgetOthers(kind, seen) {
-    for (const key of [...lastAt.keys()])
-      if (key.startsWith(`${kind}:`) && !seen.has(key)) { lastAt.delete(key); savedAt.delete(key); drifts.delete(key); }
-  }
-  // Another room is opening: nothing drifts from where it was in this one.
-  function forgetPlaces() { lastAt = new Map(); savedAt = new Map(); drifts.clear(); pushedAt.clear(); }
 
   // Tokens other people are dragging right now, for the Dungeon Master only:
   // drawn in their hand. What is saved changes when they let go.
@@ -222,11 +162,6 @@ export function createTokenLayer(worldEl, { onMoved = () => {} } = {}) {
     renderCharacters(ctx.characters);
     renderMonsters(ctx.monsterData);
   }
-
-  // While I drag a token, anyone else's change redraws the tokens; a naive full
-  // re-render would move the element holding pointer capture and kill the
-  // drag. draggingId guards against that.
-  let draggingId = null;
 
   // Looks being tried out in an open panel (ring colour, picture, size): drawn
   // on this screen only, over what is saved, until the panel closes.
@@ -377,172 +312,6 @@ export function createTokenLayer(worldEl, { onMoved = () => {} } = {}) {
     forgetOthers('monster', seen);
     refreshTip();
   }
-
-  function showTip(el) {
-    clearTimeout(hideTimer);
-    tipOwner = el;
-    tooltip.innerHTML = el.tipHtml();
-    tooltip.style.display = 'block';
-    const r = el.getBoundingClientRect();
-    const w = tooltip.offsetWidth;
-    tooltip.style.left = `${r.right + 4 + w > innerWidth ? Math.max(4, r.left - 4 - w) : r.right + 4}px`;
-    tooltip.style.top = `${r.top + r.height / 2 - tooltip.offsetHeight / 2}px`;
-  }
-  function hideTipSoon() { clearTimeout(hideTimer); hideTimer = setTimeout(hideTip, 80); }
-  function hideTip() { clearTimeout(hideTimer); tooltip.style.display = 'none'; tipOwner = null; }
-
-  // A redraw can replace or move the tooltip's token, which then never gets
-  // its mouseleave. Follow the same token if the pointer is still on it (HP
-  // may have changed); otherwise close, as when undo moves it away.
-  function refreshTip() {
-    if (!tipOwner) return;
-    const { charId, monsterId } = tipOwner.dataset;
-    if (!charId && !monsterId) { if (!tipOwner.isConnected) hideTip(); return; } // a pin's (pinLayer.js)
-    if (draggingId && (charId || monsterId) === draggingId) return;
-    const next = worldEl.querySelector(charId ? `[data-char-id="${charId}"]` : `[data-monster-id="${monsterId}"]`);
-    const under = el => {
-      const r = el.getBoundingClientRect();
-      return pointer.x >= r.left && pointer.x <= r.right && pointer.y >= r.top && pointer.y <= r.bottom;
-    };
-    if (next && under(next)) showTip(next);
-    else hideTip();
-  }
-
-  // ---- dragging (registered as a world pointer handler) ----
-  // Players drag their own character; the DM drags monsters. The DM moves a
-  // character on purpose only: "Move <name> here" (moveHere.js).
-  function dragHandler(e) {
-    const el = e.target.closest('.token');
-    if (!el) return false;
-    const isDm = ctx.role?.kind === 'dm';
-    const charId = el.dataset.charId;
-    const monsterId = el.dataset.monsterId;
-    if (isDm ? !monsterId : !(charId && ctx.role?.kind === 'char' && ctx.role.charId === charId)) return false;
-    // In a battle a token moves only on its own turn, and only as far as the
-    // movement it has left (battle.js).
-    const battle = charId ? myMove(charId) : monsterMoveNow(monsterId);
-    const feetLeft = battle.free || battle.locked ? null : battle.left;
-
-    const posPath = charId
-      ? `campaigns/${ctx.cid}/characters/${charId}/positions/${ctx.viewMapId}`
-      : `campaigns/${ctx.cid}/maps/${ctx.viewMapId}/monsters/${monsterId}`;
-    const key = charId ? `char:${charId}` : `monster:${monsterId}`;
-    const start = { x: parseFloat(el.style.left) + el.offsetWidth / 2, y: parseFloat(el.style.top) + el.offsetHeight / 2 };
-    let last = { ...start };
-    let pointed = last;  // where the pointer was last
-    let moving = false; // still only a press
-    draggingId = charId || monsterId;
-    const stream = createStream(start);
-    try { el.setPointerCapture(e.pointerId); } catch {} // inactive pointer: listeners still drive the drag
-    const speed = feetLeft ?? walkSpeed(charId ? ctx.characters?.[charId] : ctx.monsterLib?.[ctx.monsterData?.[monsterId]?.libRef]);
-
-    // The press became a drag → false when this token may not move now.
-    function begin() {
-      if (battle.locked) { toast(battle.reason); return false; }
-      if (feetLeft === 0) { toast(charId ? 'You have no movement left this turn.' : 'It has no movement left this turn.'); return false; }
-      moving = true;
-      // Presence cleanup: a killed tab mid-drag must not leave a ghost ruler.
-      store.dropOnDisconnect(`campaigns/${ctx.cid}/drags/${sessionId}`);
-      jumpTo(el, key, start.x, start.y); // it may still be drifting from its last move
-      el.classList.add('dragging');
-      return true;
-    }
-
-    const move = ev => {
-      if (ev.pointerId !== e.pointerId) return;
-      if (!moving) {
-        if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) <= CLICK_SLOP_PX) return;
-        if (!begin()) { finish(true); return; }
-      }
-      let w = ctx.world.toWorld(ev);
-      // Walls stop the token's edge, the DM's monsters too. Fog stops a player's
-      // token: only Move here gets to the far side of it. The map's edge is as fog.
-      pointed = w;
-      const from = last, aim = w, clearance = wallClearance(parseFloat(el.style.width));
-      const open = isDm ? null : (col, row) => ctx.revealed.has(cellKey(col, row));
-      w = slideTo(last, w, clearance, ctx.walls, ctx.grid, open, ctx.mapSize.w > 0 ? ctx.mapSize : null);
-      let portal = portalEntered(from, aim, { portals: ctx.portals, walls: ctx.walls, grid: ctx.grid, clearance, isOpen: open, at: w });
-      // Out of movement: stay at the last point within it.
-      if (feetLeft !== null && distanceFt(start, w, ctx.grid) > feetLeft) { w = { x: last.x, y: last.y }; portal = null; }
-      last = w;
-      el.style.left = `${w.x - el.offsetWidth / 2}px`;
-      el.style.top = `${w.y - el.offsetHeight / 2}px`;
-      onMoved();
-      ctx.onDragUpdate?.({ start, current: w, speed, active: true });
-      stream.send(last);
-      if (portal) finish(false, portal); // into it: the drag is over, and the token comes out at the other end
-    };
-    // cancelled = pointer lost (alt-tab, touch cancel): nothing is saved, and the
-    // token drifts back to where it was.
-    // portal: the one it was dragged into.
-    const finish = (cancelled, portal = null) => {
-      el.removeEventListener('pointermove', move);
-      el.removeEventListener('pointerup', onUp);
-      el.removeEventListener('pointercancel', onCancel);
-      el.removeEventListener('lostpointercapture', onCancel);
-      try { el.releasePointerCapture(e.pointerId); } catch {}
-      el.classList.remove('dragging');
-      const moved = !cancelled && moving;
-      // Let go right up against a portal is into it, too.
-      if (moved) portal ||= portalPressed(last, pointed, { portals: ctx.portals, clearance: wallClearance(parseFloat(el.style.width)), grid: ctx.grid });
-      draggingId = null;
-      if (moving) lastAt.set(key, { x: last.x, y: last.y }); // where I let go: no drift there
-      stream.stop();
-      if (moved) store.patch(posPath, { x: last.x, y: last.y });
-      // A battle move costs its distance, and undoing it gives that back.
-      const cost = moved && feetLeft !== null ? distanceFt(start, last, ctx.grid) : 0;
-      if (cost) spendMove(cost, monsterId).catch(err => toast(err.message));
-      const entry = moved && (charId
-        ? { kind: 'char', id: charId, label: ctx.characters[charId]?.name || 'character',
-            before: { room: ctx.viewMapId, x: start.x, y: start.y }, cost }
-        : { kind: 'monster', mapId: ctx.viewMapId, id: monsterId,
-            label: ctx.monsterLib?.[ctx.monsterData?.[monsterId]?.libRef]?.label || 'NPC',
-            before: { x: start.x, y: start.y }, cost, turn: battle.n });
-      if (entry && portal) goThrough(portal, ctx.viewMapId, { charId, monsterId, entry });
-      else if (entry) recordMove(entry);
-      if (moving) {
-        store.del(`campaigns/${ctx.cid}/drags/${sessionId}`);
-        ctx.onDragUpdate?.({ active: false });
-      }
-      // Not moved: draw whatever changed under the held token meanwhile.
-      if (!moved) { if (charId) renderCharacters(ctx.characters); else renderMonsters(ctx.monsterData); }
-    };
-    const onUp = ev => { if (ev.pointerId === e.pointerId) finish(false); };
-    const onCancel = ev => { if (ev.pointerId === e.pointerId) finish(true); };
-    el.addEventListener('pointermove', move);
-    el.addEventListener('pointerup', onUp);
-    el.addEventListener('pointercancel', onCancel);
-    el.addEventListener('lostpointercapture', onCancel);
-    return true;
-  }
-
-  // Sends where the token I drag is, for the Dungeon Master's window. The saved
-  // position is written on release only, so players see nothing until then.
-  function createStream(start) {
-    const mapId = ctx.viewMapId, tokenId = draggingId;
-    let lastWrite = 0;
-    let pending = null; // timer for the newest place not yet sent
-    return {
-      send(w) {
-        const write = () => {
-          lastWrite = performance.now();
-          store.write(`campaigns/${ctx.cid}/drags/${sessionId}`, {
-            by: ctx.uid, // the rules only accept your own uid here
-            startX: start.x, startY: start.y, x: w.x, y: w.y,
-            charId: tokenId, // a character's or an NPC's
-            mapId, // rulers only show in their own room
-          });
-        };
-        clearTimeout(pending);
-        const wait = THROTTLE_MS - (performance.now() - lastWrite);
-        if (wait <= 0) write();
-        else pending = setTimeout(write, wait);
-      },
-      stop() { clearTimeout(pending); },
-    };
-  }
-
-  const dispose = () => { removeEventListener('pointermove', track); clearTimeout(hideTimer); tooltip.remove(); };
 
   return { dispose, charactersNow, renderCharacters, renderMonsters, dragHandler, monstersEl, charsEl, showTip, hideTip, select, setCarried, forgetPlaces, expectPushes, preview, ringColorOf };
 }

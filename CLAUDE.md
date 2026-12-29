@@ -59,10 +59,10 @@ python3 -m http.server 8080                            # serve the site; there i
 - Walls block movement, attacks and torchlight. Only the DM sees them.
 - A window is a wall that lets light through: `walls/<key>` holds `'window'` instead of `true`. Whatever stops at walls asks `ctx.walls`, which has the windows too; light asks `ctx.darkWalls`, which hasn't (`readWalls` in `js/walls.js`).
 - A portal's edge is also stored in `walls`, so whatever stops at walls needs to know nothing of portals. The browser that moves the token takes it through. A character that comes out where its player can't see has `dark: <room>` on its board record until it can (`createDarkWatch` in `js/portalOps.js`); meanwhile nothing on that player's screen may tell where it is: `ctx.inDark` is `'screen'` (an empty window), then `'looking'` (they look round the open rooms).
-- A player must not be able to tell hidden map from no map: fog is the page's background colour, and their view reaches only as far as the revealed squares and a border of a set size on screen (`VIEW_BORDER` in `js/geometry.js`, `refreshArea` in `js/campaign.js`).
+- A player must not be able to tell hidden map from no map: fog is the page's background colour, and their view reaches only as far as the revealed squares and a border of a set size on screen (`VIEW_BORDER` in `js/geometry.js`, `refreshArea` in `js/roomView.js`).
 - Fog stops a player's drag as a wall does, at any speed (`slideTo` in `js/walls.js`). The map's edge stops drags and attacks exactly as fog does, so that a player can't tell which it was. **Move here** is the only way to revealed squares beyond it.
 - A drag in progress is shown to the DM only (`setCarried` in `js/render/tokenLayer.js`): it streams to `drags`, and the token's position is written on release. A token whose position changes drifts there in a straight line (`js/drift.js`).
-- Fog is painted in a session (`ctx.fogSession`). Players get it all at once when the DM presses **Finished**.
+- Fog is painted in a session (`ctx.fogSession`, made by `js/tools/painting.js` for every tool that paints squares). Players get it all at once when the DM presses **Finished**.
 - One tool or panel at a time (`js/ui/rail.js`). A tool's button goes through `rail.chooseTool`, a panel's through `rail.togglePopover`, anything else that would end what is on through `rail.leave`: it asks to save first. A panel with a Save button of its own gives `showPopover` its `work`.
 - Newly revealed squares light up gradually for players only (`js/spread.js`). Meanwhile their `ctx.revealed` holds just the squares the light has reached, so whatever asks it follows the light. Opening a room, hiding squares and the DM's own screen are at once.
 - A prepared reveal lives in `reveals/<mapId>`, never under `maps/` (every player's browser loads that). Only the DM's browser reads it. While one is being painted it holds `ctx.fogSession`, like the fog tool.
@@ -81,6 +81,9 @@ python3 -m http.server 8080                            # serve the site; there i
 |---|---|
 | Start-up and routing | `js/main.js`, `js/ui/authScreen.js`, `js/ui/lobby.js` |
 | The board and its shared state (`ctx`) | `js/campaign.js`, `js/world.js` (pan, zoom, pointer events) |
+| Which room is on screen, and what a change of its map redraws | `js/roomView.js` |
+| The buttons and their keys, and the tools and panels each role has | `js/ui/boardUi.js` |
+| Tokens | `js/render/tokenLayer.js` (drawing them), `js/render/tokenPlaces.js` (drifts, footsteps), `js/render/tokenTip.js` (their label), `js/tools/dragToken.js` (dragging), `js/dragStream.js` (what the others see of a drag or ruler) |
 | Following a room's map, its picture kept in the browser | `js/mapFeed.js` |
 | Drawing, one file per layer | `js/render/` |
 | DM and player tools | `js/tools/` |

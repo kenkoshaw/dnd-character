@@ -9,12 +9,12 @@
 //     torchFt }   how far torchlight spreads
 import { AMBIENCE } from './fx/recordings.js';
 
-export const MAP_LIGHTS = [
+const MAP_LIGHTS = [
   { id: 'dusk', label: 'Dawn or dusk', icon: '🌇' },
   { id: 'moon', label: 'Moonlight', icon: '🌙' },
   { id: 'dark', label: 'Darkness', icon: '⚫' },
 ];
-export const WEATHERS = [
+const WEATHERS = [
   { id: 'rain', label: 'Rain', icon: '🌧' },
   { id: 'snow', label: 'Snow', icon: '❄' },
   { id: 'mist', label: 'Mist', icon: '🌫' },
