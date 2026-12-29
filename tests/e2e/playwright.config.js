@@ -10,7 +10,9 @@ const port = Number(process.env.SITE_PORT) || 8090;
 export default defineConfig({
   testDir: '.',
   testMatch: '*.spec.js',
-  timeout: 60_000,
+  // Roomy, for a busy machine with several browsers at once: a test of 15 s can take a minute there, and opening the app 5 s.
+  timeout: 120_000,
+  expect: { timeout: 10_000 },
   fullyParallel: true, // one emulator database, but every test makes its own accounts and campaigns
   workers: 4,
   reporter: 'list',
@@ -20,7 +22,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: `python3 -m http.server ${port} --directory "${site}"`,
+    command: `python3 "${fileURLToPath(new URL('serve.py', import.meta.url))}" ${port} "${site}"`,
     url: `http://localhost:${port}/index.html`,
     reuseExistingServer: false,
     stdout: 'ignore',

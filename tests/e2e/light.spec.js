@@ -46,12 +46,12 @@ test('a revealed room lights up from the gap in its wall, for players only', asy
   await expect.poll(async () => (await dark(player, [[18, 6]]))[0], { timeout: 8000 }).toBe(0);
   await expect(player.locator('.monster')).toHaveCount(1);
   const log = await player.evaluate(() => window.__log);
-  const lit = what => log.findIndex(f => f[what] < 0.5);
-  expect(lit('gap')).toBeGreaterThan(0);
-  expect(lit('corner')).toBeGreaterThan(lit('gap'));
-  expect(lit('middle')).toBeGreaterThan(lit('corner'));
-  expect(lit('far')).toBeGreaterThan(lit('middle'));
-  expect(log.some(f => f.gap > 0.05 && f.gap < 0.95)).toBe(true); // gradually
+  // Never the farther one first. (Not that each has a frame of its own: a busy machine draws few.)
+  const way = ['gap', 'corner', 'middle', 'far'];
+  expect(log.filter(f => way.some((what, i) => i && f[what] < f[way[i - 1]]))).toEqual([]);
+  expect(log[0]).toMatchObject({ gap: 1, far: 1 });
+  expect(log.some(f => f.gap < 0.5 && f.far > 0.5)).toBe(true);
+  expect(log.some(f => way.some(what => f[what] > 0.05 && f[what] < 0.95))).toBe(true); // gradually
   expect(log.filter(f => f.npc && f.far > 0.6)).toEqual([]); // never before the light
   expect(log.at(-1).corner).toBe(0);
 

@@ -10,7 +10,7 @@
 // record holds everything.
 
 // The fields that live on the board record; everything else is character data.
-export const BOARD_FIELDS = ['owner', 'room', 'positions', 'hidden', 'joinedAt', 'conditions', 'spells', 'dark'];
+const BOARD_FIELDS = ['owner', 'room', 'positions', 'hidden', 'joinedAt', 'conditions', 'spells', 'dark'];
 
 // ctx.characters: one object per character on the board, board record plus
 // character doc, so every reader keeps working. Board fields win, so a doc

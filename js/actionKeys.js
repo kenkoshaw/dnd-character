@@ -2,7 +2,7 @@
 // Q, the next W, and so on along the keyboard; a person may give one another
 // letter or number. Pure: no DOM, no Firebase. Held to aim: js/ui/hotkeys.js.
 
-// Keys every player already uses for something else (campaign.js).
+// Keys every player already uses for something else (ui/boardUi.js).
 export const TAKEN = ['v', 'c', 'p'];
 // A key down for this long is held: the aim shows. Let go before, it was a tap.
 export const HOLD_MS = 200;

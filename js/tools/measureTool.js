@@ -1,9 +1,6 @@
-import * as store from '../store.js';
 import { ctx } from '../campaign.js';
-import { sessionId } from '../session.js';
+import { createDragStream } from '../dragStream.js';
 import { measureDrag } from '../measure.js';
-
-const THROTTLE_MS = 100; // as token drags
 
 // Everyone has it (📏). While it is on, press on the map and drag: a ruler
 // runs from the point pressed to the pointer, free of the grid, and reads the
@@ -14,12 +11,9 @@ export function createMeasureTool(rail, viewport) {
     // rail !== ctx.rail: stale closure from a released role must self-disable
     if (rail !== ctx.rail || rail.getTool() !== 'measure' || !ctx.grid || !ctx.viewMapId) return false;
     const mapId = ctx.viewMapId;
-    const path = `campaigns/${ctx.cid}/drags/${sessionId}`;
     const start = ctx.world.toWorld(e);
-    let lastWrite = 0;
-    let pending = null; // timer for the newest end not yet sent
-    // Presence cleanup: a killed tab mid-measure must not leave a ghost ruler.
-    store.dropOnDisconnect(path);
+    const stream = createDragStream(current => measureDrag({ uid: ctx.uid, mapId, start, current }));
+    stream.begin();
     try { viewport.setPointerCapture(e.pointerId); } catch {}
     ctx.onDragUpdate?.({ start, current: start, measure: true, active: true });
 
@@ -27,17 +21,7 @@ export function createMeasureTool(rail, viewport) {
       if (ev.pointerId !== e.pointerId) return;
       const current = ctx.world.toWorld(ev);
       ctx.onDragUpdate?.({ start, current, measure: true, active: true });
-      // At most one write per THROTTLE_MS, and the last position always goes
-      // out: nothing follows a pointer held still to correct a stale ruler.
-      const send = () => {
-        pending = null;
-        lastWrite = performance.now();
-        store.write(path, measureDrag({ uid: ctx.uid, mapId, start, current }));
-      };
-      clearTimeout(pending);
-      const wait = THROTTLE_MS - (performance.now() - lastWrite);
-      if (wait <= 0) send();
-      else pending = setTimeout(send, wait);
+      stream.send(current);
     };
     const stop = ev => {
       if (ev.pointerId !== e.pointerId) return;
@@ -46,8 +30,8 @@ export function createMeasureTool(rail, viewport) {
       viewport.removeEventListener('pointercancel', stop);
       viewport.removeEventListener('lostpointercapture', stop);
       try { viewport.releasePointerCapture(e.pointerId); } catch {}
-      clearTimeout(pending);
-      store.del(path);
+      stream.stop();
+      stream.remove();
       ctx.onDragUpdate?.({ active: false });
     };
     viewport.addEventListener('pointermove', move);

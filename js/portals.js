@@ -44,7 +44,7 @@ function inFront(key, side, p, grid) {
 export const sideAt = (key, p, grid) => (inFront(key, 1, p, grid) < 0 ? -1 : 1);
 
 // The point `d` world px in front of the middle of an edge.
-export function pointBefore(key, side, d, grid) {
+function pointBefore(key, side, d, grid) {
   const s = edgeSegment(key, grid), x = (s.x1 + s.x2) / 2, y = (s.y1 + s.y2) / 2;
   return parseEdgeKey(key).kind === 'h' ? { x, y: y + side * d } : { x: x + side * d, y };
 }
@@ -142,7 +142,7 @@ export function isLit({ unlocked, grid, revealed, pos }) {
 // What a player is shown from when their character comes out in the dark: first the
 // dark screen for a while, even if the DM is quick to reveal the place, then the
 // open rooms to look round in until the character can see.
-export const DARK_MS = 7000;
+const DARK_MS = 7000;
 export function createDarkScreen({ ms = DARK_MS, now = () => performance.now() } = {}) {
   let at = null, until = 0; // the dark spot it stands on
   return {

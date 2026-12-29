@@ -24,7 +24,7 @@ export function regridCells(marks, from, to, size) {
 }
 
 // One edge → the one new edge that is nearest to its place.
-export function moveEdge(key, from, to) {
+function moveEdge(key, from, to) {
   const { kind, col, row } = parseEdgeKey(key), a = cornerPoint({ col, row }, from), across = kind === 'h';
   const corner = snapCorner(a.x, a.y, to), half = from.cellPx / 2;
   const cell = cellOf(a.x + (across ? half : 0), a.y + (across ? 0 : half), to);

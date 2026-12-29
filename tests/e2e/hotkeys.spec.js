@@ -266,9 +266,10 @@ test('a dozen attacks at once all play to the end, on every screen', async ({ br
     seen.observe(document.querySelector('#fx'), { childList: true });
   }); });
   for (const page of [dm, player]) await watch(page); // before the first one starts
-  await Promise.all(effects.map((effect, i) => dbPut(`campaigns/${cid}/fx/many${i}`, {
+  // In one write: a dozen of them reach a busy machine so far apart that the first is over before the last.
+  await dbPut(`campaigns/${cid}/fx`, Object.fromEntries(effects.map((effect, i) => [`many${i}`, {
     sid: 'x', mapId, from: { x: ax, y: ay }, to: { x: bx, y: by }, effect, fxSpeed: 0.5, targetKind: 'monster', targetId: 'g1', attackName: 'Many', at: Date.now(),
-  })));
+  }])));
   for (const lived of await Promise.all([dm, player].map(page => page.evaluate(() => window.lived)))) expect(Math.min(...lived)).toBeGreaterThan(400);
   for (const page of [dm, player]) expect(await page.evaluate(() => window.most)).toBe(12);
   expect(errors).toEqual([]);

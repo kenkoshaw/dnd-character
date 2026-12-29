@@ -1,7 +1,7 @@
 // When the new-area sound plays: a room is unlocked, more squares of the open
 // room are revealed, or a character's player can see again after a portal led
 // into the dark. Every browser works it out from what it is sent, so nothing is
-// written for it. Pure: campaign.js says what it hears and gives `play`.
+// written for it. Pure: roomView.js says what it hears and gives `play`.
 
 const AGAIN_MS = 1000; // one reveal can open a room and a square: still one sound
 

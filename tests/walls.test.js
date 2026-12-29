@@ -296,7 +296,7 @@ test('reachable: a walled-in square is closed from both sides, horizontal walls 
 });
 
 test('reachable: isOpen closes squares to the search', () => {
-  const hidden = (c, r) => c !== 2; // column 2 is fogged all the way down
+  const hidden = c => c !== 2; // column 2 is fogged all the way down
   const opts = { walls: set(), isOpen: hidden, inMap: bounds(5, 5) };
   assert.equal(reachable({ col: 0, row: 0 }, { col: 4, row: 0 }, opts), false);
   assert.equal(reachable({ col: 0, row: 0 }, { col: 2, row: 0 }, opts), false); // the target itself is closed

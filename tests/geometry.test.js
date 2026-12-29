@@ -1,17 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  screenToWorld, worldToScreen, cellOf, cellKey, parseCellKey, cellRect,
+  screenToWorld, cellOf, cellKey, parseCellKey, cellRect,
   distanceFt, clampView, fitZoom, borderFor, calibrate, squareCentre,
 } from '../js/geometry.js';
 
 const view = { panX: 100, panY: 50, zoom: 2 };
 const grid = { cellPx: 50, offX: 10, offY: 20 };
 
-test('screenToWorld inverts worldToScreen', () => {
-  const w = screenToWorld(300, 250, view);
-  assert.deepEqual(w, { x: 100, y: 100 });
-  assert.deepEqual(worldToScreen(w.x, w.y, view), { x: 300, y: 250 });
+test('screenToWorld takes the pan and the zoom back out', () => {
+  assert.deepEqual(screenToWorld(300, 250, view), { x: 100, y: 100 });
 });
 
 test('cellOf maps world px to grid cell', () => {

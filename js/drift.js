@@ -1,5 +1,5 @@
 // The glide of a token from its old place to its new one, in a straight line.
-// Only the numbers: tokenLayer.js keeps the glides and draws them.
+// Only the numbers: tokenPlaces.js keeps the glides and tokenLayer.js draws them.
 
 export const DRIFT_EASING = 'cubic-bezier(.3333, .6667, .6667, 1)'; // the curve of `eased` below
 
